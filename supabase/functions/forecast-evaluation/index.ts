@@ -4,6 +4,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { fetchPagedRows } from "../_shared/utils/pagination.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
@@ -116,17 +117,25 @@ Deno.serve(async (req) => {
     )
     const today = new Date().toISOString().split('T')[0]
 
-    const { data: matured, error: forecastError } = await supabase
-      .from('demand_forecasts')
-      .select('store_id, material_id, forecast_date, model_version, p10_qty, p50_qty, p90_qty')
-      .eq('tenant_id', tenantId)
-      .lt('forecast_date', today)
-      .order('forecast_date', { ascending: true })
-      .limit(5000)
-    if (forecastError) throw forecastError
+    // Page the matured set: PostgREST caps a response (~1000 rows by default),
+    // so a single `.limit(5000)` silently evaluates only the first slice.
+    const maturedResult = await fetchPagedRows<ForecastRow>((from, to) =>
+      supabase
+        .from('demand_forecasts')
+        .select('store_id, material_id, forecast_date, model_version, p10_qty, p50_qty, p90_qty')
+        .eq('tenant_id', tenantId)
+        .lt('forecast_date', today)
+        .order('forecast_date', { ascending: true })
+        .order('store_id', { ascending: true })
+        .order('material_id', { ascending: true })
+        .order('model_version', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to)
+    )
+    const matured = maturedResult.rows
 
     const groups = new Map<string, ForecastRow[]>()
-    for (const row of (matured ?? []) as ForecastRow[]) {
+    for (const row of matured) {
       const key = `${row.store_id}|${row.material_id}|${row.model_version}`
       const list = groups.get(key) ?? []
       list.push(row)
@@ -137,12 +146,15 @@ Deno.serve(async (req) => {
       Array.from(groups.values()).flatMap((rows) => rows.map((r) => r.material_id)),
     ))
     const skuByMaterial = new Map<string, string>()
-    if (materialIds.length) {
+    // `.in()` accepts a bounded list; chunk instead of slicing, otherwise
+    // materials beyond 500 are silently treated as "insufficient data".
+    for (let i = 0; i < materialIds.length; i += 500) {
+      const chunk = materialIds.slice(i, i + 500)
       const { data: materials } = await supabase
         .from('material_master')
         .select('id, sku')
         .eq('tenant_id', tenantId)
-        .in('id', materialIds.slice(0, 500))
+        .in('id', chunk)
       for (const m of materials ?? []) skuByMaterial.set(m.id, m.sku)
     }
 
@@ -161,15 +173,21 @@ Deno.serve(async (req) => {
 
       const firstDate = rows.reduce((a, r) => (r.forecast_date < a ? r.forecast_date : a), rows[0].forecast_date)
       const lastDate = rows.reduce((a, r) => (r.forecast_date > a ? r.forecast_date : a), rows[0].forecast_date)
-      const { data: sales } = await supabase
-        .from('inventory_movements')
-        .select('created_at, quantity')
-        .eq('tenant_id', tenantId)
-        .eq('store_id', storeId)
-        .eq('sku', sku)
-        .eq('movement_type', 'SALE')
-        .gte('created_at', `${firstDate}T00:00:00Z`)
-        .lte('created_at', `${lastDate}T23:59:59Z`)
+      const salesResult = await fetchPagedRows<{ created_at: string; quantity: number }>((from, to) =>
+        supabase
+          .from('inventory_movements')
+          .select('created_at, quantity')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', storeId)
+          .eq('sku', sku)
+          .eq('movement_type', 'SALE')
+          .gte('created_at', `${firstDate}T00:00:00Z`)
+          .lte('created_at', `${lastDate}T23:59:59Z`)
+          .order('created_at', { ascending: true })
+          .order('movement_id', { ascending: true })
+          .range(from, to)
+      )
+      const sales = salesResult.rows
 
       const actualByDate = new Map<string, number>()
       for (const sale of sales ?? []) {
@@ -222,6 +240,8 @@ Deno.serve(async (req) => {
       status: 'completed',
       tenant_id: tenantId,
       groups_seen: groups.size,
+      groups_skipped: Math.max(0, groups.size - MAX_GROUPS),
+      history_truncated: maturedResult.truncated,
       evaluated,
       drifted,
       insufficient_data: insufficient,

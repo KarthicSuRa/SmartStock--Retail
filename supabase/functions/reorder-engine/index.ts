@@ -17,6 +17,11 @@ import { ContextMultipliers, ContextualResult } from "../_shared/reorder-engine/
 import { SafetyStockFormula } from "../_shared/reorder-engine/safety-stock-formula.ts"
 import { STOOptimizer } from "../_shared/reorder-engine/sto-optimizer.ts"
 import { ProcurementGenerator } from "../_shared/reorder-engine/procurement-generator.ts"
+import {
+  evaluateForecastTrust,
+  PersistedForecastRow,
+  selectForecastVersion,
+} from "../_shared/reorder-engine/forecast-trust.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
@@ -130,19 +135,20 @@ Deno.serve(async (req) => {
         })
 
         // A persisted P50/P90 forecast replaces the statistical formula ONLY
-        // when its measured accuracy is inside the agreed thresholds.
+        // when a persisted accuracy record shows measured error inside the
+        // agreed thresholds. `forecast-trust.ts` keeps that rule testable.
         const todayIso = new Date().toISOString().split('T')[0]
         const horizonEnd = new Date(Date.now() + (leadTimeDays + 30) * 86400000).toISOString().split('T')[0]
         const { data: forecastRows } = await supabase
           .from('demand_forecasts')
-          .select('horizon_days, model_version, p50_qty, p90_qty')
+          .select('horizon_days, model_version, p50_qty, p90_qty, generated_at, forecast_date')
           .eq('tenant_id', tenantId)
           .eq('store_id', stoId)
           .eq('material_id', matId)
           .gte('forecast_date', todayIso)
           .lte('forecast_date', horizonEnd)
           .order('forecast_date', { ascending: true })
-          .limit(60)
+          .limit(120)
 
         let quantilePlan: {
           expectedVelocity: number;
@@ -157,44 +163,27 @@ Deno.serve(async (req) => {
         let forecastDrifted = false
 
         if (forecastRows?.length) {
-          // A model-version change leaves the previous version's rows in the
-          // table for auditability. Select ONE version (the one with the most
-          // horizon rows, newest on a tie) so P50/P90 are never summed across
-          // two model versions for the same date.
-          const rowsByVersion = new Map<string, Array<{
-            horizon_days: number;
-            model_version: string;
-            p50_qty: number;
-            p90_qty: number;
-          }>>()
-          for (const row of forecastRows) {
-            const version = String(row.model_version ?? '')
-            const list = rowsByVersion.get(version) ?? []
-            list.push(row)
-            rowsByVersion.set(version, list)
-          }
-          const [modelVersion, versionRows] = Array.from(rowsByVersion.entries())
-            .sort((a, b) => b[1].length - a[1].length || b[0].localeCompare(a[0]))[0]
+          const selected = selectForecastVersion(forecastRows as PersistedForecastRow[])
           const { data: accuracy } = await supabase
             .from('forecast_accuracy')
             .select('status, backtest_wape, backtest_p90_coverage, wape, p90_coverage')
             .eq('tenant_id', tenantId)
             .eq('store_id', stoId)
             .eq('material_id', matId)
-            .eq('model_version', modelVersion)
+            .eq('model_version', selected?.version ?? '')
             .order('evaluation_date', { ascending: false })
             .limit(1)
             .maybeSingle()
 
-          forecastDrifted = accuracy?.status === 'DRIFT'
-          const wape = accuracy?.backtest_wape ?? accuracy?.wape
-          const coverage = accuracy?.backtest_p90_coverage ?? accuracy?.p90_coverage
-          const trusted = !forecastDrifted &&
-            (wape === null || wape === undefined || Number(wape) <= 0.35) &&
-            (coverage === null || coverage === undefined || Number(coverage) >= 0.8)
-          const windowRows = versionRows.filter((r) => Number(r.horizon_days) <= leadTimeDays)
+          const trust = evaluateForecastTrust({
+            rows: forecastRows as PersistedForecastRow[],
+            accuracy,
+            leadTimeDays,
+          })
+          forecastDrifted = trust.drifted
 
-          if (trusted && windowRows.length >= Math.min(leadTimeDays, 3)) {
+          if (trust.trusted && trust.modelVersion) {
+            const windowRows = trust.windowRows
             const p50 = windowRows.reduce((s, r) => s + Number(r.p50_qty ?? 0), 0)
             const p90 = windowRows.reduce((s, r) => s + Number(r.p90_qty ?? 0), 0)
             const expectedVelocity = p50 / leadTimeDays
@@ -205,7 +194,7 @@ Deno.serve(async (req) => {
               reorderPoint: p90,
               targetLevel: target,
               formula: `Quantile forecast over ${windowRows.length} day(s): P90 ${p90.toFixed(2)} - P50 ${p50.toFixed(2)}`,
-              modelVersion,
+              modelVersion: trust.modelVersion,
               p50,
               p90,
             }

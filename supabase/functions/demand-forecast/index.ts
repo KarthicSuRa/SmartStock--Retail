@@ -8,6 +8,7 @@ import {
   ContextFeature, forecastDemand,
 } from "../_shared/forecast/baseline-forecaster.ts"
 import { ContextMultipliers, ContextualResult } from "../_shared/reorder-engine/context-multipliers.ts"
+import { fetchPagedRows } from "../_shared/utils/pagination.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
@@ -42,16 +43,8 @@ async function fetchPaged(
   pageSize = PAGE_SIZE,
   maxPages = MAX_PAGES,
 ): Promise<any[]> {
-  const rows: any[] = []
-  for (let page = 0; page < maxPages; page++) {
-    const from = page * pageSize
-    const { data, error } = await queryFactory(from, from + pageSize - 1)
-    if (error) throw error
-    const batch = data ?? []
-    rows.push(...batch)
-    if (batch.length < pageSize) break
-  }
-  return rows
+  const result = await fetchPagedRows(queryFactory, pageSize, maxPages)
+  return result.rows
 }
 
 Deno.serve(async (req) => {

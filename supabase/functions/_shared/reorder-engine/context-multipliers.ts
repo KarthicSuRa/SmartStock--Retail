@@ -111,6 +111,7 @@ interface LegacyPromotionRow {
   uplift_factor: number | string | null;
   synced_from_erp_at: string | null;
   promotion_name: string | null;
+  store_id?: string | null;
   valid_from?: string | null;
   valid_to?: string | null;
 }
@@ -165,7 +166,7 @@ export class ContextMultipliers {
       loadLocalEventsRange(this.supabase, input.tenantId, input.storeId, from, to),
     ]);
 
-    const promotions = await this.loadPromotions(input.tenantId, input.materialId, from, to);
+    const promotions = await this.loadPromotions(input.tenantId, input.storeId, input.materialId, from, to);
 
     // Legacy fallbacks are loaded lazily: a healthy lake means zero legacy reads.
     // Per-date fallback is capped so a 400-day history never becomes 400 queries.
@@ -453,20 +454,32 @@ export class ContextMultipliers {
 
   private async loadPromotions(
     tenantId: string,
+    storeId: string,
     materialId: string,
     from: string,
     to: string,
   ): Promise<LegacyPromotionRow[]> {
     try {
-      const { data, error } = await this.supabase
+      let query = this.supabase
         .from('promotional_calendar')
-        .select('uplift_factor, synced_from_erp_at, promotion_name, valid_from, valid_to')
+        .select('uplift_factor, synced_from_erp_at, promotion_name, store_id, valid_from, valid_to')
         .eq('tenant_id', tenantId)
         .eq('material_id', materialId)
         .eq('is_active', true)
         .lte('valid_from', to)
         .gte('valid_to', from)
         .limit(500);
+
+      // A promotion row is either store-specific or global (store_id NULL).
+      // Applying a store-B promotion at store A would invent uplift. The value
+      // is interpolated into a PostgREST `or` filter, so validate it first.
+      if (/^[A-Za-z0-9_-]{1,64}$/.test(storeId)) {
+        query = query.or(`store_id.eq.${storeId},store_id.is.null`);
+      } else {
+        query = query.is('store_id', null);
+      }
+
+      const { data, error } = await query;
       if (error) return [];
       return (data ?? []) as LegacyPromotionRow[];
     } catch {

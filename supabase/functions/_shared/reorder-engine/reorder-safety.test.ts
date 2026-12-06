@@ -45,6 +45,10 @@ function fakeSupabase(tables: Record<string, { single?: any; rows?: any[] }>) {
       lte: () => builder,
       gte: () => builder,
       limit: () => builder,
+      order: () => builder,
+      is: () => builder,
+      or: () => builder,
+      range: () => builder,
       maybeSingle: () => Promise.resolve({ data: tables[table]?.single ?? null, error: null }),
       then: (resolve: (v: any) => any, reject?: (e: any) => any) =>
         Promise.resolve({ data: tables[table]?.rows ?? [], error: null }).then(resolve, reject),

@@ -16,8 +16,8 @@ import {
   fetchOpenMeteoArchive,
   fetchOpenMeteoEnsembleSpread,
   fetchOpenMeteoForecast,
-  weatherCodeToCondition,
 } from './providers/open-meteo.ts';
+import { buildLegacyWeatherRow } from './legacy-rows.ts';
 import { fetchNagerPublicHolidays, fetchOpenHolidays, generatePaydays } from './providers/holidays.ts';
 
 const UPSERT_CHUNK = 250;
@@ -63,7 +63,7 @@ function isoDate(date: Date): string {
 async function upsertRows(
   supabase: any,
   table: string,
-  rows: Record<string, unknown>[],
+  rows: object[],
   onConflict: string,
   options: { ignoreDuplicates?: boolean } = {},
 ): Promise<{ written: number; error: string | null }> {
@@ -217,23 +217,11 @@ export async function ingestWeather(
       if (lakeWrite.error) warnings.push(`Lake write failed for store ${store.id}: ${lakeWrite.error}`);
 
       // Keep the legacy cache populated so existing planner code keeps working
-      // during the transition. Uplift stays unset (null), never guessed.
+      // during the transition. The builder omits `retail_impact_score` so a
+      // business-configured override is never reset by a provider refresh.
       const legacyRows = forecast
         .filter((row: WeatherDay) => row.date >= isoDate(new Date(Date.now() - 86400000)))
-        .map((row: WeatherDay) => ({
-          tenant_id: tenantId,
-          store_id: store.id,
-          forecast_for_date: row.date,
-          temp_max_c: row.tempMaxC,
-          temp_min_c: row.tempMinC,
-          temp_avg_c: row.tempAvgC,
-          humidity_pct: null,
-          precipitation_mm: row.precipitationMm,
-          weather_condition: weatherCodeToCondition(row.weatherCode),
-          retail_impact_score: null,
-          raw_api_response: row,
-          fetched_at: new Date().toISOString(),
-        }));
+        .map((row: WeatherDay) => buildLegacyWeatherRow({ tenantId, storeId: store.id, row }));
       if (legacyRows.length) {
         const legacyWrite = await upsertRows(
           supabase,
