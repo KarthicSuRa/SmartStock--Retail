@@ -7,6 +7,8 @@ import {
 } from './types.ts';
 
 export class MockAdapter extends BaseERPAdapter {
+  override readonly simulated: boolean = true;
+
   private mockDelay = 200; // ms
 
   async connect(): Promise<{ success: boolean; message: string }> {
@@ -51,8 +53,10 @@ export class MockAdapter extends BaseERPAdapter {
         quantity_unrestricted: 150, 
         quantity_in_quality_inspection: 0,
         quantity_blocked: 0,
+        quantity_in_transit: 0,
         atp_quantity: 150, 
-        last_updated: new Date().toISOString() 
+        last_updated: new Date().toISOString(),
+        stock_type: '01',
       }
     ];
   }
@@ -81,6 +85,10 @@ export class MockAdapter extends BaseERPAdapter {
   async postPurchaseOrder(po: PurchaseOrder): Promise<{ success: boolean; erp_po_number?: string; errors?: string[] }> {
     await this.delay();
     return { success: true, erp_po_number: `PO-${Date.now()}` };
+  }
+
+  async postEmergencyPO(po: PurchaseOrder): Promise<{ success: boolean; erp_po_number?: string; errors?: string[] }> {
+    return this.postPurchaseOrder(po);
   }
 
   async fetchPurchaseOrders(filters?: POFilter): Promise<PurchaseOrder[]> { return []; }

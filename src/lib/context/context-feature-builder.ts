@@ -1,4 +1,9 @@
 // /src/lib/context/context-feature-builder.ts
+// DEMO ONLY — this builder hardcodes weather/holiday/promotion values for the
+// UI prototype. The live planning path uses
+// `supabase/functions/_shared/reorder-engine/context-multipliers.ts` with the
+// `context_*` lake tables. Do not use these multipliers for ordering.
+//
 // SmartStock Context Intelligence V1 — Unified Context Feature Builder & Sensitivity Multiplier
 
 import { WeatherAdapter } from './weather-adapter';

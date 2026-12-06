@@ -1,6 +1,9 @@
 """
 SmartStock Context Intelligence V1 — Python Context Feature Processor
-Constructs exogenous feature regressors for Prophet and LightGBM models.
+
+DEMO ONLY: the regressors below are constant lookups, not a trained model.
+Production forecasting lives in
+`supabase/functions/_shared/forecast/baseline-forecaster.ts`.
 """
 
 from typing import Dict, Any, List
