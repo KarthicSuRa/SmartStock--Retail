@@ -157,7 +157,24 @@ Deno.serve(async (req) => {
         let forecastDrifted = false
 
         if (forecastRows?.length) {
-          const modelVersion = String(forecastRows[0].model_version)
+          // A model-version change leaves the previous version's rows in the
+          // table for auditability. Select ONE version (the one with the most
+          // horizon rows, newest on a tie) so P50/P90 are never summed across
+          // two model versions for the same date.
+          const rowsByVersion = new Map<string, Array<{
+            horizon_days: number;
+            model_version: string;
+            p50_qty: number;
+            p90_qty: number;
+          }>>()
+          for (const row of forecastRows) {
+            const version = String(row.model_version ?? '')
+            const list = rowsByVersion.get(version) ?? []
+            list.push(row)
+            rowsByVersion.set(version, list)
+          }
+          const [modelVersion, versionRows] = Array.from(rowsByVersion.entries())
+            .sort((a, b) => b[1].length - a[1].length || b[0].localeCompare(a[0]))[0]
           const { data: accuracy } = await supabase
             .from('forecast_accuracy')
             .select('status, backtest_wape, backtest_p90_coverage, wape, p90_coverage')
@@ -175,7 +192,7 @@ Deno.serve(async (req) => {
           const trusted = !forecastDrifted &&
             (wape === null || wape === undefined || Number(wape) <= 0.35) &&
             (coverage === null || coverage === undefined || Number(coverage) >= 0.8)
-          const windowRows = forecastRows.filter((r) => Number(r.horizon_days) <= leadTimeDays)
+          const windowRows = versionRows.filter((r) => Number(r.horizon_days) <= leadTimeDays)
 
           if (trusted && windowRows.length >= Math.min(leadTimeDays, 3)) {
             const p50 = windowRows.reduce((s, r) => s + Number(r.p50_qty ?? 0), 0)
@@ -305,6 +322,7 @@ Deno.serve(async (req) => {
             weather: context.weatherMultiplier,
             holiday: context.holidayMultiplier,
             promotion: context.promotionMultiplier,
+            local_event: context.localEventMultiplier,
             composite: context.compositeMultiplier,
           },
           data_quality: context.dataQuality,

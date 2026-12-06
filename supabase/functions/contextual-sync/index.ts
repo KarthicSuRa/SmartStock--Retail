@@ -1,6 +1,10 @@
 // Supabase Edge Function: contextual-sync
 // Refresh weather, holiday and promotion context used by the planning engine.
 //
+// Weather and calendar ingestion is delegated to `_shared/context/ingest.ts`,
+// which writes the vintage-aware context lake and the legacy caches. Open-Meteo
+// and OpenHolidays are keyless; promotions still require a verified feed.
+//
 // Honesty rule: no signal is fabricated. Missing API keys or failed upstream
 // calls leave the cache empty; the planning engine reports those factors as
 // UNAVAILABLE instead of applying an invented multiplier.
@@ -8,6 +12,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { ingestHolidays, ingestWeather } from "../_shared/context/ingest.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -65,122 +70,17 @@ Deno.serve(async (req) => {
   }
 })
 
-/**
- * Writes ONLY verified forecasts. Without an API key, or for stores without
- * coordinates, nothing is written — the planning engine will see no row and
- * will report the weather factor as UNAVAILABLE.
- */
 async function syncWeather(supabase: any, tenantId: string, warnings: string[]): Promise<string> {
-  const apiKey = Deno.env.get('OPENWEATHER_API_KEY')
-  if (!apiKey) {
-    warnings.push('OPENWEATHER_API_KEY not configured; no weather rows written (factor will be UNAVAILABLE).')
-    return 'not_configured'
-  }
-
-  const { data: stores, error } = await supabase
-    .from('stores')
-    .select('id, lat, lng')
-    .eq('tenant_id', tenantId)
-  if (error) throw error
-  if (!stores?.length) return 'no_stores'
-
-  let written = 0
-  for (const store of stores) {
-    if (store.lat === null || store.lng === null || store.lat === undefined || store.lng === undefined) {
-      warnings.push(`Store ${store.id} has no lat/lng; weather skipped.`)
-      continue
-    }
-    try {
-      const response = await fetch(
-        `https://api.openweathermap.org/data/2.5/forecast?lat=${store.lat}&lon=${store.lng}&units=metric&appid=${apiKey}`,
-      )
-      if (!response.ok) {
-        warnings.push(`Weather upstream returned HTTP ${response.status} for store ${store.id}.`)
-        continue
-      }
-      const data = await response.json()
-      const forecasts = (data.list ?? []).map((item: any) => ({
-        tenant_id: tenantId,
-        store_id: store.id,
-        forecast_for_date: String(item.dt_txt).split(' ')[0],
-        temp_max_c: item.main?.temp_max ?? null,
-        temp_min_c: item.main?.temp_min ?? null,
-        temp_avg_c: item.main?.temp ?? null,
-        humidity_pct: item.main?.humidity ?? null,
-        precipitation_mm: item.rain?.['3h'] ?? 0,
-        weather_condition: item.weather?.[0]?.main ?? 'UNKNOWN',
-        // The weather provider does not know this retailer's demand response.
-        // Leaving the score null forces the (configurable, visible) temperature
-        // proxy rather than pretending a commercial uplift was measured.
-        retail_impact_score: null,
-        raw_api_response: item,
-        fetched_at: new Date().toISOString(),
-      }))
-      if (!forecasts.length) continue
-      await supabase.from('weather_cache').upsert(forecasts, {
-        onConflict: 'tenant_id,store_id,forecast_for_date',
-      })
-      written += forecasts.length
-    } catch (err) {
-      warnings.push(`Weather fetch failed for store ${store.id}: ${(err as Error).message}`)
-    }
-  }
-  return written ? `synced:${written}` : 'no_data'
+  const result = await ingestWeather(supabase, tenantId, { forecastDays: 16 })
+  warnings.push(...result.warnings.slice(0, 5))
+  if (result.rowsWritten > 0) return `synced:${result.rowsWritten}`
+  return result.storesProcessed > 0 ? 'no_data' : 'no_geocoded_stores'
 }
 
-/**
- * Real public-holiday dates from Nager.Date. The provider gives DATES, not
- * commercial uplift, so sales_uplift_factor is stored as neutral 1.0 and can
- * be configured by a business user. Existing configured rows are preserved.
- */
 async function syncHolidays(supabase: any, tenantId: string, warnings: string[]): Promise<string> {
-  const { data: stores, error } = await supabase
-    .from('stores')
-    .select('id, country_code, region_code')
-    .eq('tenant_id', tenantId)
-  if (error) throw error
-
-  const countries = new Set<string>(
-    (stores ?? []).map((s: any) => String(s.country_code ?? '').trim().toUpperCase()).filter(Boolean),
-  )
-  if (!countries.size) {
-    warnings.push('No store country_code values; holiday calendar skipped.')
-    return 'no_country_codes'
-  }
-
-  const year = new Date().getUTCFullYear()
-  let written = 0
-  for (const country of countries) {
-    try {
-      const response = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`)
-      if (!response.ok) {
-        warnings.push(`Holiday provider returned HTTP ${response.status} for ${country}.`)
-        continue
-      }
-      const holidays = await response.json() as Array<{ date: string; localName?: string; name?: string }>
-      const rows = holidays.map((h) => ({
-        tenant_id: tenantId,
-        holiday_date: h.date,
-        holiday_name: h.localName ?? h.name ?? h.date,
-        country_code: country,
-        region_code: '',
-        is_retail_peak: false,
-        is_store_closed: false,
-        sales_uplift_factor: 1.0,
-        category: 'public_holiday',
-      }))
-      if (!rows.length) continue
-      await supabase.from('holiday_calendar').upsert(rows, {
-        onConflict: 'tenant_id,country_code,region_code,holiday_date',
-        ignoreDuplicates: true,
-      })
-      written += rows.length
-    } catch (err) {
-      warnings.push(`Holiday fetch failed for ${country}: ${(err as Error).message}`)
-    }
-  }
-  if (written) warnings.push('Holiday rows carry neutral uplift 1.0; configure commercial uplift per event in holiday_calendar.')
-  return written ? `synced:${written}` : 'no_data'
+  const result = await ingestHolidays(supabase, tenantId, { includeSchool: true, includePayday: true })
+  warnings.push(...result.warnings.slice(0, 5))
+  return result.rowsWritten > 0 ? `synced:${result.rowsWritten}` : 'no_data'
 }
 
 /**

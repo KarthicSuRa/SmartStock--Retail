@@ -1,4 +1,8 @@
 // /src/lib/context/calendar-adapter.ts
+// DEMO ONLY — static holiday dates for the UI prototype. Production calendar
+// data comes from `supabase/functions/context-ingest` (OpenHolidays →
+// `context_calendar_events`). Commercial uplift is never set by a provider.
+//
 // SmartStock Context Intelligence V1 — Holiday & School Calendar Adapter
 
 import { CalendarEvent } from './types';

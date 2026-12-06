@@ -28,6 +28,7 @@ interface ForecastRow {
   material_sku?: string;
   forecast_date: string;
   model_version: string;
+  p10_qty?: number | null;
   p50_qty: number;
   p90_qty: number;
 }
@@ -35,8 +36,11 @@ interface ForecastRow {
 interface Metrics {
   wape: number;
   bias: number;
+  p10Coverage: number;
   p50Coverage: number;
   p90Coverage: number;
+  pinballLoss: number;
+  intervalWidth: number;
   sampleDays: number;
 }
 
@@ -45,11 +49,17 @@ function measure(rows: ForecastRow[], actualByDate: Map<string, number>): Metric
   let absError = 0
   let signedError = 0
   let actualTotal = 0
+  let p10Hits = 0
   let p50Hits = 0
   let p90Hits = 0
+  let p10Samples = 0
+  let pinball = 0
+  let intervalWidth = 0
+  let intervalSamples = 0
 
   for (const row of rows) {
     const actual = actualByDate.get(row.forecast_date) ?? 0
+    const p10 = row.p10_qty === null || row.p10_qty === undefined ? null : Number(row.p10_qty)
     const p50 = Number(row.p50_qty)
     const p90 = Number(row.p90_qty)
     absError += Math.abs(actual - p50)
@@ -57,6 +67,17 @@ function measure(rows: ForecastRow[], actualByDate: Map<string, number>): Metric
     actualTotal += actual
     if (actual <= p50) p50Hits++
     if (actual <= p90) p90Hits++
+    if (p10 !== null && Number.isFinite(p10)) {
+      p10Samples++
+      if (actual <= p10) p10Hits++
+      pinball += (
+        pinballLoss(actual, p10, 0.1) +
+        pinballLoss(actual, p50, 0.5) +
+        pinballLoss(actual, p90, 0.9)
+      ) / 3
+      intervalWidth += p90 - p10
+      intervalSamples++
+    }
   }
 
   const wape = actualTotal > 0
@@ -66,10 +87,17 @@ function measure(rows: ForecastRow[], actualByDate: Map<string, number>): Metric
   return {
     wape: Number(wape.toFixed(4)),
     bias: Number(bias.toFixed(4)),
+    p10Coverage: p10Samples ? Number((p10Hits / p10Samples).toFixed(4)) : 0,
     p50Coverage: Number((p50Hits / rows.length).toFixed(4)),
     p90Coverage: Number((p90Hits / rows.length).toFixed(4)),
+    pinballLoss: intervalSamples ? Number((pinball / intervalSamples).toFixed(4)) : 0,
+    intervalWidth: intervalSamples ? Number((intervalWidth / intervalSamples).toFixed(3)) : 0,
     sampleDays: rows.length,
   }
+}
+
+function pinballLoss(actual: number, predicted: number, q: number): number {
+  return actual >= predicted ? q * (actual - predicted) : (1 - q) * (predicted - actual)
 }
 
 Deno.serve(async (req) => {
@@ -90,7 +118,7 @@ Deno.serve(async (req) => {
 
     const { data: matured, error: forecastError } = await supabase
       .from('demand_forecasts')
-      .select('store_id, material_id, forecast_date, model_version, p50_qty, p90_qty')
+      .select('store_id, material_id, forecast_date, model_version, p10_qty, p50_qty, p90_qty')
       .eq('tenant_id', tenantId)
       .lt('forecast_date', today)
       .order('forecast_date', { ascending: true })
@@ -169,8 +197,11 @@ Deno.serve(async (req) => {
         sample_days: metrics.sampleDays,
         wape: metrics.wape,
         bias: metrics.bias,
+        p10_coverage: metrics.p10Coverage,
         p50_coverage: metrics.p50Coverage,
         p90_coverage: metrics.p90Coverage,
+        pinball_loss: metrics.pinballLoss,
+        interval_width: metrics.intervalWidth,
         status: drift ? 'DRIFT' : 'MEASURED',
         note: drift
           ? `WAPE ${metrics.wape} / P90 coverage ${metrics.p90Coverage} breached thresholds for auto-replenishment.`

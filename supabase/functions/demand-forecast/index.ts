@@ -1,13 +1,13 @@
 // Supabase Edge Function: demand-forecast
-// Generates P50/P90 store-material demand forecasts with an out-of-sample
-// backtest, and persists both for later accuracy measurement.
+// Generates P10/P50/P90/P95 store-material demand forecasts with a
+// rolling-origin backtest, and persists both for later accuracy measurement.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import {
   ContextFeature, forecastDemand,
 } from "../_shared/forecast/baseline-forecaster.ts"
-import { ContextMultipliers } from "../_shared/reorder-engine/context-multipliers.ts"
+import { ContextMultipliers, ContextualResult } from "../_shared/reorder-engine/context-multipliers.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
@@ -15,14 +15,43 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-tenant-id',
 }
 
-const HISTORY_DAYS = 84
+// Annual seasonality needs roughly a year of history. The query is paged, so
+// this is a bounded number of round trips rather than one silent 1000-row cut.
+const HISTORY_DAYS = 400
 const DEFAULT_HORIZON = 14
+const PAGE_SIZE = 1000
+const MAX_PAGES = 40
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     status,
   })
+}
+
+function iso(date: Date): string {
+  return date.toISOString().split('T')[0]
+}
+
+function addDays(dateStr: string, days: number): string {
+  return iso(new Date(new Date(`${dateStr}T00:00:00Z`).getTime() + days * 86400000))
+}
+
+async function fetchPaged(
+  queryFactory: (from: number, to: number) => any,
+  pageSize = PAGE_SIZE,
+  maxPages = MAX_PAGES,
+): Promise<any[]> {
+  const rows: any[] = []
+  for (let page = 0; page < maxPages; page++) {
+    const from = page * pageSize
+    const { data, error } = await queryFactory(from, from + pageSize - 1)
+    if (error) throw error
+    const batch = data ?? []
+    rows.push(...batch)
+    if (batch.length < pageSize) break
+  }
+  return rows
 }
 
 Deno.serve(async (req) => {
@@ -57,32 +86,38 @@ Deno.serve(async (req) => {
     if (!material?.sku) return json({ error: 'material not found for this tenant' }, 404)
 
     const since = new Date(Date.now() - HISTORY_DAYS * 86400000).toISOString()
-    const { data: sales, error: salesError } = await supabase
-      .from('inventory_movements')
-      .select('created_at, quantity')
-      .eq('tenant_id', tenantId)
-      .eq('store_id', storeId)
-      .eq('sku', material.sku)
-      .eq('movement_type', 'SALE')
-      .gte('created_at', since)
-      .order('created_at', { ascending: true })
-    if (salesError) throw salesError
+    const sales = await fetchPaged((from, to) =>
+      supabase
+        .from('inventory_movements')
+        .select('created_at, quantity')
+        .eq('tenant_id', tenantId)
+        .eq('store_id', storeId)
+        .eq('sku', material.sku)
+        .eq('movement_type', 'SALE')
+        .gte('created_at', since)
+        .order('created_at', { ascending: true })
+        .range(from, to)
+    )
 
-    const { data: stockHistory } = await supabase
-      .from('stock_baselines')
-      .select('last_synced_at, qty_unrestricted')
-      .eq('tenant_id', tenantId)
-      .eq('store_id', storeId)
-      .eq('material_id', materialId)
-      .gte('last_synced_at', since)
+    const stockHistory = await fetchPaged((from, to) =>
+      supabase
+        .from('stock_baselines')
+        .select('last_synced_at, qty_unrestricted')
+        .eq('tenant_id', tenantId)
+        .eq('store_id', storeId)
+        .eq('material_id', materialId)
+        .gte('last_synced_at', since)
+        .order('last_synced_at', { ascending: true })
+        .range(from, to)
+    )
 
     const stockoutDays = new Set<string>(
-      (stockHistory ?? [])
+      stockHistory
         .filter((row: any) => Number(row.qty_unrestricted ?? 0) <= 1)
         .map((row: any) => String(row.last_synced_at).split('T')[0]),
     )
     const byDate = new Map<string, number>()
-    for (const row of sales ?? []) {
+    for (const row of sales) {
       const date = String(row.created_at).split('T')[0]
       byDate.set(date, (byDate.get(date) ?? 0) + Math.abs(Number(row.quantity ?? 0)))
     }
@@ -98,24 +133,43 @@ Deno.serve(async (req) => {
       }, 422)
     }
 
-    // Context factors for each future day. Missing signals stay neutral and
-    // are reported by ContextMultipliers rather than being invented.
+    // Context factors are built for the whole evaluation span (history plus
+    // horizon) so the model can remove past promotions/weather from the level
+    // and the backtest sees the same features production will use. Missing
+    // signals stay neutral and are reported, never invented.
     const context = new ContextMultipliers(supabase)
+    const firstHistoryDate = history[0].date
+    const lastHistoryDate = history[history.length - 1].date
+    const contextEnd = addDays(lastHistoryDate, horizonDays)
+    const contextDates: Date[] = []
+    for (let d = 0; d <= HISTORY_DAYS + 120; d++) {
+      const date = addDays(firstHistoryDate, d)
+      if (date > contextEnd) break
+      contextDates.push(new Date(`${date}T00:00:00Z`))
+    }
+
+    const contextResults = await context.calculateRange({
+      tenantId,
+      storeId,
+      materialId,
+      dates: contextDates,
+    })
+
     const features: ContextFeature[] = []
-    for (let h = 1; h <= horizonDays; h++) {
-      const date = new Date(Date.now() + h * 86400000).toISOString().split('T')[0]
-      const result = await context.calculate({
-        tenantId,
-        storeId,
-        materialId,
-        forecastDate: new Date(`${date}T00:00:00Z`),
-        baseVelocity: 0,
-      })
+    let appliedWeather = 0
+    let appliedPromotion = 0
+    let appliedCalendar = 0
+    for (const [date, result] of contextResults) {
+      const factor = result as ContextualResult
+      if (factor.dataQuality.weather === 'APPLIED') appliedWeather++
+      if (factor.dataQuality.promotion === 'APPLIED') appliedPromotion++
+      if (factor.dataQuality.holiday === 'APPLIED') appliedCalendar++
       features.push({
         date,
-        weather: result.weatherMultiplier,
-        holiday: result.holidayMultiplier,
-        promotion: result.promotionMultiplier,
+        weather: factor.weatherMultiplier,
+        holiday: factor.holidayMultiplier,
+        promotion: factor.promotionMultiplier,
+        localEvent: factor.localEventMultiplier,
       })
     }
 
@@ -129,14 +183,21 @@ Deno.serve(async (req) => {
       forecast_date: p.date,
       horizon_days: p.horizonDays,
       model_version: forecast.modelVersion,
+      p10_qty: p.p10,
       p50_qty: p.p50,
       p90_qty: p.p90,
+      p95_qty: p.p95,
+      interval_calibration: forecast.diagnostics.quantileOffsets.p90,
+      is_cold_start: history.length < 56,
       feature_snapshot: {
         level: p.level,
         weekday_factor: p.weekdayFactor,
         trend_factor: p.trendFactor,
+        annual_factor: p.annualFactor,
         context_factor: p.contextFactor,
         uncertainty_multiplier: forecast.diagnostics.uncertaintyMultiplier,
+        annual_seasonality_enabled: forecast.diagnostics.annualSeasonalityEnabled,
+        quantile_offsets: forecast.diagnostics.quantileOffsets,
       },
     }))
     const { error: upsertError } = await supabase
@@ -160,6 +221,8 @@ Deno.serve(async (req) => {
         backtest_wape: backtest.wape,
         backtest_bias: backtest.bias,
         backtest_p90_coverage: backtest.p90Coverage,
+        backtest_pinball_loss: backtest.pinballLoss,
+        backtest_mase: backtest.mase,
         status: drift ? 'DRIFT' : 'PENDING',
         note: drift
           ? 'Backtest did not beat the naive baseline or missed the P90 coverage target; do not use for automation.'
@@ -175,7 +238,14 @@ Deno.serve(async (req) => {
       store_id: storeId,
       material_id: materialId,
       model_version: forecast.modelVersion,
-      diagnostics: forecast.diagnostics,
+      diagnostics: {
+        ...forecast.diagnostics,
+        context_applied: {
+          weather_days: appliedWeather,
+          calendar_days: appliedCalendar,
+          promotion_days: appliedPromotion,
+        },
+      },
       backtest: backtest ?? { status: 'insufficient_data' },
       forecast_points: forecast.points.length,
       first_points: forecast.points.slice(0, 7),

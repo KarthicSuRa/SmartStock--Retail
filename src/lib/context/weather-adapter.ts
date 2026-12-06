@@ -1,4 +1,8 @@
 // /src/lib/context/weather-adapter.ts
+// DEMO ONLY — this adapter returns hardcoded values for the UI prototype.
+// Production weather comes from `supabase/functions/context-ingest`
+// (Open-Meteo → `context_weather_daily`). Do not use this for planning.
+//
 // SmartStock Context Intelligence V1 — Open-Meteo Weather Adapter with Climatological Fallbacks
 
 import { GeoPoint, WeatherForecastVintage } from './types';
