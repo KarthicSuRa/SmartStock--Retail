@@ -18,7 +18,7 @@ import { IdempotencyStore } from "../_shared/execution/idempotency-store.ts"
 import { DeadLetterQueue } from "../_shared/execution/dead-letter-queue.ts"
 import { BatchExecutor } from "../_shared/execution/batch-executor.ts"
 import { isOutcomeUnknown } from "../_shared/erp-adapter/errors.ts"
-import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,6 +34,13 @@ Deno.serve(async (req) => {
   // anonymously.
   const auth = await requireAuth(req, { allowService: true })
   if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  // A user may release the batch early only with a manager role; the
+  // scheduled run uses the service role.
+  if (auth.ctx.kind === 'user' && !hasRole(auth.ctx, MANAGER_ROLES)) {
+    return new Response(JSON.stringify({ status: 'failed', error: 'Forbidden: only a manager can send requisitions to SAP' }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403,
+    })
+  }
 
   try {
     const supabase = createClient(
@@ -89,6 +96,9 @@ Deno.serve(async (req) => {
       .eq('tenant_id', tenantId)
       .eq('status', 'approved')
       .eq('execution_mode', 'BATCH')
+      // Store-to-store transfers are not purchase requisitions; the SAP
+      // adapter refuses stock transport orders, so they never go in the batch.
+      .or('fulfillment_method.is.null,fulfillment_method.neq.STO')
       .is('erp_pr_number', null)
       .order('created_at')
 
@@ -324,6 +334,7 @@ Deno.serve(async (req) => {
         const cat = executorHelper.categorizeError(message)
         if (cat === 'SAP_BUSINESS_ERROR' || cat === 'VALIDATION') {
           await dlq.enqueue(
+            tenantId,
             batchRecord.id,
             stagedItem.id,
             'PurchaseRequisition',

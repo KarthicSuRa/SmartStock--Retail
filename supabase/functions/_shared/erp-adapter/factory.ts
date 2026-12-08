@@ -77,7 +77,7 @@ export class AdapterFactory {
       console.warn(`No active ERP configuration found for tenant ${tenantId}. ALLOW_MOCK_ERP=true: using the Mock ERP adapter.`);
       const defaultConfig: ERPConfig = {
         id: 'default-mock',
-        tenant_id: tenantId || 'default-tenant',
+        tenant_id: tenantId,
         erp_type: 'mock',
         base_url: 'https://mock-erp.local',
         auth_method: 'basic',

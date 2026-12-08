@@ -25,7 +25,8 @@ Deno.serve(async (req) => {
     )
 
     const payload = await req.json().catch(() => ({}))
-    const tenantId = req.headers.get('x-tenant-id') || payload.tenant_id || 'default-tenant'
+    // The materialized views cover every tenant (RLS filters on read), so a
+    // refresh is not tenant-scoped.
     const views = payload.views || ['all']
 
     const results: Record<string, string> = {}
@@ -37,10 +38,12 @@ Deno.serve(async (req) => {
       const start = Date.now()
       const { error } = await supabase.rpc('refresh_materialized_view', {
         view_name: view,
-        tenant_filter: tenantId
+        tenant_filter: null
       })
       
-      if (error) {
+      if (!['mv_protected_revenue', 'mv_vendor_scorecards', 'mv_store_health'].includes(view)) {
+        results[view] = 'FAILED: unknown view'
+      } else if (error) {
         results[view] = `FAILED: ${error.message}`
       } else {
         results[view] = `OK (${Date.now() - start}ms)`
@@ -49,7 +52,6 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({
       status: 'refreshed',
-      tenant_id: tenantId,
       results,
       refreshed_at: new Date().toISOString()
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 })

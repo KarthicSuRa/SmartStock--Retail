@@ -4,6 +4,7 @@ export class DeadLetterQueue {
   constructor(private supabase: any) {}
 
   async enqueue(
+    tenantId: string,
     batchId: string,
     stagedPrId: string,
     entityType: string,
@@ -13,7 +14,7 @@ export class DeadLetterQueue {
     retryHistory: any[]
   ): Promise<void> {
     await this.supabase.from('dead_letter_queue').insert({
-      tenant_id: payload.tenant_id || payload.tenantId || 'default-tenant',
+      tenant_id: tenantId,
       original_batch_id: batchId,
       original_staged_pr_id: stagedPrId,
       erp_entity_type: entityType,

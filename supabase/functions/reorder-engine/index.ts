@@ -30,7 +30,8 @@ const corsHeaders = {
 }
 
 const MODEL_VERSION = 'reorder-v2-gated'
-const OPEN_PR_STATUSES = ['staged', 'approved', 'submitted']
+// Requisitions still on order: staged, in review, approved, or sent to SAP and accepted.
+const OPEN_PR_STATUSES = ['staged', 'manager_review', 'approved', 'submitted_to_erp', 'erp_accepted']
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

@@ -39,7 +39,7 @@ export type AuthOutcome =
 export interface RequireAuthOptions {
   /** Permit the service-role key (or INTERNAL_SERVICE_TOKEN) as a caller. */
   allowService?: boolean;
-  /** Default tenant when the caller does not assert one. */
+  /** Tenant for a service caller that asserts none. Empty = none. */
   defaultTenantId?: string;
 }
 
@@ -53,7 +53,7 @@ export async function requireAuth(
   req: Request,
   options: RequireAuthOptions = {},
 ): Promise<AuthOutcome> {
-  const { allowService = false, defaultTenantId = "default-tenant" } = options;
+  const { allowService = false, defaultTenantId = "" } = options;
 
   const header = req.headers.get("Authorization") ?? req.headers.get("authorization");
   if (!header) return unauthorized("Unauthorized: missing Authorization header");
@@ -143,7 +143,12 @@ export function resolveTenantScope(
   const asserted = assertedTenant?.trim() || undefined;
 
   if (auth.kind === "service") {
-    return { ok: true, tenantId: asserted ?? auth.tenantId };
+    const tenantId = asserted ?? auth.tenantId;
+    // A service call must name its tenant: there is no default tenant.
+    if (!tenantId || !UUID_RE.test(tenantId)) {
+      return { ok: false, status: 403, error: "Forbidden: service calls must assert a valid x-tenant-id" };
+    }
+    return { ok: true, tenantId };
   }
 
   if (asserted && asserted !== auth.tenantId) {
@@ -153,7 +158,19 @@ export function resolveTenantScope(
   return { ok: true, tenantId: auth.tenantId };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const ADMIN_ROLES = new Set(["integration_admin", "system_admin", "tenant_admin", "admin"]);
+
+/** Roles that may approve operational decisions for a store. */
+export const MANAGER_ROLES = new Set(["store_manager", "district_manager", "regional_manager", "system_admin", "tenant_admin", "admin"]);
+/** Roles that plan replenishment (stage requisitions) without approving them. */
+export const PLANNER_ROLES = new Set([...MANAGER_ROLES, "buyer", "supply_chain"]);
+
+/** True for service callers and users holding one of `roles`. */
+export function hasRole(ctx: AuthContext, roles: Set<string>): boolean {
+  return ctx.kind === "service" || (!!ctx.role && roles.has(ctx.role));
+}
 
 /**
  * Guard for operations that can change SAP connection configuration.

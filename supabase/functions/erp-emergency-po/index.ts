@@ -4,7 +4,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { AdapterFactory } from "../_shared/erp-adapter/factory.ts"
-import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -30,8 +30,23 @@ Deno.serve(async (req) => {
     if (!scope.ok) return authFailureResponse(scope, corsHeaders)
     const tenantId = scope.tenantId
 
-    const payload = await req.json()
-    const { staged_pr_id, manager_user_id, business_justification } = payload
+    // An emergency PO bypasses the daily batch and creates a document in SAP
+    // straight away: only managers may do it, and they must say why.
+    if (!hasRole(auth.ctx, MANAGER_ROLES)) {
+      return new Response(JSON.stringify({ error: 'Forbidden: a manager role is required to create an emergency purchase order' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403,
+      })
+    }
+
+    const payload = await req.json().catch(() => ({}))
+    const { staged_pr_id, business_justification } = payload
+    // The approver is the authenticated user, never a body field.
+    const manager_user_id = auth.ctx.kind === 'user' ? auth.ctx.userId! : (payload.manager_user_id ?? null)
+    if (!business_justification || String(business_justification).trim().length < 5) {
+      return new Response(JSON.stringify({ error: 'business_justification is required' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400,
+      })
+    }
 
     if (!staged_pr_id) {
       return new Response(JSON.stringify({ error: 'staged_pr_id is required' }), {
@@ -40,21 +55,50 @@ Deno.serve(async (req) => {
       })
     }
 
-    // Fetch staged PR record, scoped to the authenticated tenant. The
-    // `default-tenant` placeholder is not a real tenant filter.
-    let stagedQuery = supabase
+    const { data: staged, error: prError } = await supabase
       .from('staged_prs')
       .select('*')
       .eq('id', staged_pr_id)
-    if (tenantId && tenantId !== 'default-tenant') {
-      stagedQuery = stagedQuery.eq('tenant_id', tenantId)
-    }
-    const { data: staged, error: prError } = await stagedQuery.single()
+      .eq('tenant_id', tenantId)
+      .maybeSingle()
 
     if (prError || !staged) {
       return new Response(JSON.stringify({ error: 'Staged PR record not found' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 404
+      })
+    }
+
+    if (!['staged', 'manager_review', 'approved'].includes(staged.status)) {
+      return new Response(JSON.stringify({ error: `This requisition is ${staged.status}; only an open requisition can become an emergency PO` }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 409,
+      })
+    }
+
+    if (staged.fulfillment_method === 'STO') {
+      return new Response(JSON.stringify({ error: 'This is a transfer between stores, not a purchase. Approve it as a transfer instead.' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 409,
+      })
+    }
+
+    // Real vendor and plant: an SAP PO without them would be rejected or,
+    // worse, created against the wrong ones.
+    const [{ data: vendor }, { data: store }, { data: erpConfig }] = await Promise.all([
+      staged.vendor_id
+        ? supabase.from('vendor_master').select('vendor_code, vendor_name, is_blocked_for_purchasing').eq('id', staged.vendor_id).eq('tenant_id', tenantId).maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabase.from('stores').select('sap_plant_code').eq('id', staged.store_id).eq('tenant_id', tenantId).maybeSingle(),
+      supabase.from('erp_configurations').select('id').eq('tenant_id', tenantId).eq('connection_status', 'active').maybeSingle(),
+    ])
+    const problem =
+      !vendor ? 'The requisition has no vendor from the material-vendor link' :
+      vendor.is_blocked_for_purchasing ? `Vendor ${vendor.vendor_code} is blocked for purchasing in SAP` :
+      !store?.sap_plant_code ? 'The store has no SAP plant code' :
+      !erpConfig ? 'No active SAP connection is configured' :
+      !(Number(staged.estimated_unit_price) > 0) ? 'The requisition has no contract price' : null
+    if (problem) {
+      return new Response(JSON.stringify({ status: 'failed', error: problem }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 422,
       })
     }
 
@@ -65,8 +109,8 @@ Deno.serve(async (req) => {
     const poPayload = {
       po_id: staged.id,
       erp_po_number: '',
-      vendor_code: staged.vendor_id || 'V001',
-      vendor_name: 'Primary Wholesale Vendor',
+      vendor_code: vendor!.vendor_code,
+      vendor_name: vendor!.vendor_name,
       items: [{
         item_id: crypto.randomUUID(),
         sku: staged.sku,
@@ -74,9 +118,9 @@ Deno.serve(async (req) => {
         quantity_delivered: 0,
         quantity_invoiced: 0,
         uom: staged.uom,
-        net_price: staged.estimated_unit_price || 0,
+        net_price: Number(staged.estimated_unit_price),
         delivery_date: new Date(Date.now() + 2 * 86400000).toISOString().split('T')[0],
-        plant: '1001',
+        plant: store!.sap_plant_code,
         store_id: staged.store_id
       }],
       total_value: staged.estimated_total_price || 0,
@@ -95,7 +139,7 @@ Deno.serve(async (req) => {
     // Record execution batch
     const { data: batchRecord } = await supabase.from('execution_batches').insert({
       tenant_id: tenantId,
-      erp_config_id: staged.erp_config_id || 'default-mock',
+      erp_config_id: erpConfig!.id,
       batch_type: 'EMERGENCY_PO',
       status: poSucceeded ? 'success' : 'failed',
       items_total: 1,
@@ -130,6 +174,7 @@ Deno.serve(async (req) => {
       await supabase.from('staged_prs').update({
         status: 'completed',
         execution_mode: 'IMMEDIATE',
+        fulfillment_method: 'EMERGENCY_PO',
         erp_po_number: confirmedPONumber,
         erp_document_status: 'PO_CREATED_EMERGENCY',
         approved_by: manager_user_id,
@@ -138,7 +183,7 @@ Deno.serve(async (req) => {
 
       await supabase.from('sync_audit_log').insert({
         tenant_id: tenantId,
-        erp_config_id: staged.erp_config_id || 'default-mock',
+        erp_config_id: erpConfig!.id,
         entity_type: 'emergency_po_bypass',
         erp_key: confirmedPONumber,
         action: 'INSERT',

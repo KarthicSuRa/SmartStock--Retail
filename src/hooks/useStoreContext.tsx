@@ -27,6 +27,13 @@ export interface StoreContextType {
   activeStoreId: string | null;
   setActiveStoreId: (id: string) => void;
   availableStores: StoreClaim[];
+  activeStoreName: string | null;
+  /** Display name (full name or email) of the signed-in user. */
+  userName: string | null;
+  /** True once the user's claims have been read (or found missing). */
+  loaded: boolean;
+  /** Role granted by an administrator (app_metadata); `role` may be a preview. */
+  verifiedRole: string | null;
   role: string;
   setRole: (role: string) => void;
   density: 'compact' | 'comfortable';
@@ -49,21 +56,13 @@ const MANAGER_ROLES = new Set([
 const AUDIT_ROLES = new Set(['auditor', 'tenant_admin', 'system_admin', 'admin']);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [claims, setClaims] = useState<LiveRetailClaims | null>({
-    tenant_id: 'default-tenant',
-    role: 'store_manager',
-    stores: [
-      { store_id: '1001', store_name: 'Amsterdam Central', level: 'manager', perms: { approve: true, emergency: true, adjust_safety: true } },
-      { store_id: '1002', store_name: 'Rotterdam Centraal', level: 'read', perms: { approve: false, emergency: false, adjust_safety: false } },
-      { store_id: '1004', store_name: 'Utrecht Station', level: 'manager', perms: { approve: true, emergency: true, adjust_safety: true } },
-    ],
-    global_perms: { view_all: true, audit: true, financials: true }
-  });
-
-  // The store list above is sample data for simulated screens; it never
-  // supplies a tenant id for real queries.
+  // Nothing is assumed before the user's verified claims load: no sample
+  // tenant, no sample stores.
+  const [claims, setClaims] = useState<LiveRetailClaims | null>(null);
   const [hasVerifiedClaims, setHasVerifiedClaims] = useState(false);
-  const [activeStoreId, setActiveStoreId] = useState<string | null>('1001');
+  const [loaded, setLoaded] = useState(false);
+  const [activeStoreId, setActiveStoreIdState] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string | null>(null);
   const [role, setRoleState] = useState<string>('store_manager');
   const [density, setDensityState] = useState<'compact' | 'comfortable'>('comfortable');
 
@@ -74,15 +73,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       const { data } = await supabase.auth.getUser();
       const user = data?.user;
-      if (!user || cancelled) return;
+      if (!user || cancelled) { if (!cancelled) setLoaded(true); return; }
       setUserId(user.id);
+      setUserName((user.user_metadata?.full_name as string | undefined) ?? user.email ?? null);
 
       // Tenant and role are trusted only from app_metadata (set by an admin or
       // by auth-store-claims), never from user_metadata.
       const appMeta = (user.app_metadata ?? {}) as Record<string, any>;
       const userClaims = appMeta.live_retail_claims as LiveRetailClaims | undefined;
       const tenant = userClaims?.tenant_id ?? appMeta.tenant_id;
-      if (!tenant) return;
+      if (!tenant) { setLoaded(true); return; }
       const verifiedRole: string = userClaims?.role ?? appMeta.role ?? 'floor_staff';
 
       let stores: StoreClaim[] = userClaims?.stores ?? [];
@@ -111,12 +111,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       setHasVerifiedClaims(true);
       setRoleState(verifiedRole);
-      setActiveStoreId(stores[0]?.store_id ?? null);
+      // Keep the store the user last picked, if they still have access to it.
+      let remembered: string | null = null;
+      try { remembered = window.localStorage.getItem('ss.activeStore'); } catch { /* storage blocked */ }
+      setActiveStoreIdState(stores.some((s) => s.store_id === remembered) ? remembered : stores[0]?.store_id ?? null);
+      setLoaded(true);
     })();
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const setActiveStoreId = (id: string) => {
+    setActiveStoreIdState(id);
+    try { window.localStorage.setItem('ss.activeStore', id); } catch { /* storage blocked */ }
+  };
 
   const setRole = (newRole: string) => {
     setRoleState(newRole);
@@ -146,6 +155,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         activeStoreId,
         setActiveStoreId,
         availableStores: claims?.stores || [],
+        activeStoreName: claims?.stores.find((s) => s.store_id === activeStoreId)?.store_name ?? null,
+        userName,
+        loaded,
+        verifiedRole: hasVerifiedClaims ? claims?.role ?? null : null,
         role,
         setRole,
         density,
