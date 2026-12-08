@@ -47,6 +47,7 @@ export default function PoliciesPage() {
       <PageHeader
         title="Replenishment Policies"
         subtitle="The ordering rules currently configured for your items, and the switches that pause automatic actions."
+        actions={<Link href="/admin/policies/item-settings" className="inline-flex items-center px-3 h-8 rounded-lg border border-[#D0D5DD] text-xs font-semibold">Edit item settings</Link>}
       />
       <AutomationControls />
       <ErrorBanner error={data.error} onRetry={data.refresh} />

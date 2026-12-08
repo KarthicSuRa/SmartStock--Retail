@@ -7,6 +7,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ClipboardList, QrCode, Search } from 'lucide-react';
+import { useFloorTasks } from '@/hooks/useFloorTasks';
 
 export interface BottomNavProps {
   role?: string;
@@ -15,9 +16,12 @@ export interface BottomNavProps {
 
 export const BottomNav: React.FC<BottomNavProps> = ({ role, className = '' }) => {
   const pathname = usePathname();
+  const { tasks } = useFloorTasks();
+  const openTasks = tasks.length;
+  const taskBadge = openTasks === 0 ? undefined : openTasks > 99 ? '99+' : String(openTasks);
 
   const items = [
-    { label: 'Tasks', href: '/floor', icon: ClipboardList, badge: undefined as string | undefined },
+    { label: 'Tasks', href: '/floor', icon: ClipboardList, badge: taskBadge as string | undefined },
     { label: 'Scan', href: '/floor/scan', icon: QrCode },
     { label: 'Search', href: '/inventory', icon: Search },
   ];
