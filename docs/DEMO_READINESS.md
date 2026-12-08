@@ -70,6 +70,8 @@ from auth.users order by 2 nulls last;
 
 ## 3. Applying migrations to the existing project
 
+**Shortcut:** `scripts/deploy-supabase.sh` does all of this section, plus the Edge Function deploy, and asks for confirmation at each step. It detects which migration-history state the project is in. Alternatively, run the **Deploy to Supabase** GitHub Actions workflow. It needs the repository secrets `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD`, and it only appears in the Actions tab once the workflow file is on the default branch. The manual steps below are for reference.
+
 Migration files were renamed from `NN_name.sql` to `NNNN_name.sql`. The old names had a duplicate version (`73`) that blocks `supabase db push`, and the `018`–`023` files sorted before the tables they depend on. **The SQL inside the existing files is unchanged.**
 
 The live database was built partly through the SQL editor, so its migration history may be empty or partial. Before pushing:
