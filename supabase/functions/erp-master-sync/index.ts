@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     const orchestrator = new SyncOrchestrator(supabase, adapter)
     const job: SyncJob = {
       tenantId,
-      erpConfigId: config?.id || 'default-mock',
+      erpConfigId: config?.id ?? AdapterFactory.configIdOf(adapter) ?? '',
       entityTypes,
       mode,
       triggeredBy: (req.headers.get('x-triggered-by') as any) || requestData.triggered_by || 'schedule'

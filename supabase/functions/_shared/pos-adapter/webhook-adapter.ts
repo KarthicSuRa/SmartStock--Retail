@@ -184,11 +184,13 @@ export class WebhookPOSAdapter implements IPOSAdapter {
     return movements;
   }
 
-  async checkPrice(ean: string, storeId: string): Promise<any> {
-    return { sku: 'MOCK-SKU', price: 9.99, currency: 'EUR' };
+  // A webhook POS only pushes events; it cannot be queried. Price and stock
+  // come from SmartStock's own tables, never from an invented answer here.
+  async checkPrice(_ean: string, _storeId: string): Promise<null> {
+    return null;
   }
 
-  async checkStock(ean: string, storeId: string): Promise<any> {
-    return { available: true, qty: 100 };
+  async checkStock(_ean: string, _storeId: string): Promise<{ available: boolean; qty: number }> {
+    throw new Error('A webhook POS cannot be queried for stock; read v_inventory_planning instead.');
   }
 }

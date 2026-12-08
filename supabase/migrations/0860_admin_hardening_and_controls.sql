@@ -246,3 +246,71 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.retry_outbox_message(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.retry_outbox_message(uuid) TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 7. Closing failed SAP work (administrators)
+--    Outbox postings with an unknown outcome are never retried automatically
+--    (a second post would create a duplicate document): an administrator
+--    checks SAP and records either the document that exists (COMPLETED) or
+--    that it was not posted (CANCELLED). Failed requisitions in
+--    dead_letter_queue are closed as handled manually or rejected.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.resolve_failed_posting(
+    p_source   text,
+    p_id       uuid,
+    p_outcome  text,
+    p_note     text,
+    p_document text DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE n integer;
+BEGIN
+    IF NOT public.is_tenant_admin() THEN
+        RAISE EXCEPTION 'only administrators can close failed SAP work' USING ERRCODE = '42501';
+    END IF;
+    IF length(trim(coalesce(p_note, ''))) < 5 THEN
+        RAISE EXCEPTION 'a note of at least 5 characters is required' USING ERRCODE = '22023';
+    END IF;
+
+    IF p_source = 'outbox' THEN
+        IF p_outcome NOT IN ('COMPLETED', 'CANCELLED') THEN
+            RAISE EXCEPTION 'outcome must be COMPLETED or CANCELLED' USING ERRCODE = '22023';
+        END IF;
+        IF p_outcome = 'COMPLETED' AND length(trim(coalesce(p_document, ''))) = 0 THEN
+            RAISE EXCEPTION 'the SAP document number is required' USING ERRCODE = '22023';
+        END IF;
+        UPDATE public.integration_outbox
+           SET status = p_outcome,
+               external_document_id = CASE WHEN p_outcome = 'COMPLETED' THEN trim(p_document) ELSE external_document_id END,
+               completed_at = now(),
+               last_error_details = coalesce(last_error_details, '{}'::jsonb)
+                   || jsonb_build_object('resolved_by', auth.uid(), 'resolved_at', now(), 'resolution_note', p_note)
+         WHERE id = p_id
+           AND tenant_id::text = public.current_tenant_id()
+           AND status IN ('OUTCOME_UNKNOWN', 'DEAD_LETTER', 'MANUAL_REVIEW');
+    ELSIF p_source = 'dlq' THEN
+        IF p_outcome NOT IN ('resolved_manual', 'rejected') THEN
+            RAISE EXCEPTION 'outcome must be resolved_manual or rejected' USING ERRCODE = '22023';
+        END IF;
+        UPDATE public.dead_letter_queue
+           SET status = p_outcome, resolution_notes = p_note, resolved_at = now(), resolved_by = auth.uid()
+         WHERE id = p_id
+           AND tenant_id::text = public.current_tenant_id()
+           AND status IN ('open', 'under_review');
+    ELSE
+        RAISE EXCEPTION 'source must be outbox or dlq' USING ERRCODE = '22023';
+    END IF;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    IF n = 0 THEN
+        RAISE EXCEPTION 'item not found or already closed' USING ERRCODE = 'P0002';
+    END IF;
+    PERFORM public.log_user_action('sap', 'Failed SAP work closed', p_source || ' ' || p_id::text, 'success',
+                                   p_outcome || ': ' || p_note || coalesce(' (document ' || p_document || ')', ''), p_id::text);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.resolve_failed_posting(text, uuid, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.resolve_failed_posting(text, uuid, text, text, text) TO authenticated;

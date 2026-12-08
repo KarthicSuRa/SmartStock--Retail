@@ -8,35 +8,9 @@ import React from 'react';
 import { usePathname } from 'next/navigation';
 import { FlaskConical } from 'lucide-react';
 
-const SIMULATED_ROUTES: string[] = [
-  '/home',
-  '/inventory',
-  '/counts',
-  '/replenishment',
-  '/insights',
-  '/reports',
-  '/tasks',
-  '/backstore',
-  '/shelf-health',
-  '/demo',
-  '/admin',
-  '/admin/quarantine',
-  '/admin/pos-control-tower',
-  '/admin/compatibility',
-  '/admin/categories',
-  '/admin/org-structure',
-  '/admin/roles',
-  '/admin/users',
-  '/admin/stores',
-  '/admin/audit',
-  '/admin/transaction-logs',
-  '/admin/policies',
-  '/admin/context-intelligence',
-  '/admin/decision-governance',
-  '/admin/pos-connections/new',
-  '/manager',
-  '/manager/analytics',
-];
+// Every operational screen reads live data. The only scripted screen left is
+// the /demo storyboard, which walks through a fixed example scenario.
+const SIMULATED_ROUTES: string[] = ['/demo'];
 
 export function isSimulatedRoute(pathname: string | null): boolean {
   if (!pathname) return false;

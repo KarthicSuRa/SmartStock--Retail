@@ -3,40 +3,12 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
-import { supabase } from '@/lib/supabase';
 import { useStoreContext } from '@/hooks/useStoreContext';
-import {
-  Flashlight,
-  FlashlightOff,
-  Scan,
-  ScanBarcode,
-  PackagePlus,
-  AlertCircle,
-  CheckCircle2,
-  Boxes,
-  Plus,
-  Minus,
-  RotateCcw,
-  Sparkles,
-  ArrowRight,
-  ShieldAlert
-} from 'lucide-react';
+import { resolveBarcode as lookupBarcode, reportUnknownBarcode, type Resolved } from '@/lib/barcode';
+import { ScanBarcode, PackagePlus, CheckCircle2, Plus, Minus } from 'lucide-react';
 
-export interface ScanResult {
-  rawBarcode: string;
-  format: string;
-  materialId?: string;
-  sku?: string;
-  description?: string;
-  aliasType?: string;
-  quantityMultiplier: number;
-  isVariableWeight: boolean;
-  extractedWeight?: number;
-  isUnknown: boolean;
-  systemStock?: number;
-  lot?: string;
-  expiry?: string;
-}
+/** A resolved scan (see src/lib/barcode.ts). */
+export type ScanResult = Resolved;
 
 interface Props {
   mode: 'single' | 'batch' | 'damage' | 'receiving';
@@ -46,9 +18,11 @@ interface Props {
 
 export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Props) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
-  const { tenantId, activeStoreId } = useStoreContext();
+  const { tenantId, activeStoreId, activeStoreName, userId } = useStoreContext();
+  const [manual, setManual] = useState('');
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [reported, setReported] = useState<string | null>(null);
 
-  const [torchOn, setTorchOn] = useState(false);
   const [batchAccumulator, setBatchAccumulator] = useState<ScanResult[]>([]);
   const [lastScan, setLastScan] = useState<ScanResult | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -56,118 +30,13 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
   const [scanQty, setScanQty] = useState(1);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
-  // Pre-configured catalog map for instant offline/deterministic simulation
-  const localCatalog: Record<string, Partial<ScanResult>> = {
-    '8710400000012': {
-      sku: 'SKU-DRINK-001',
-      materialId: 'MAT-1001',
-      description: 'Coca Cola Zero 330ml Can (24 Pack)',
-      aliasType: 'EAN13_PRIMARY',
-      quantityMultiplier: 1,
-      isVariableWeight: false,
-      systemStock: 12,
-    },
-    '8710400000043': {
-      sku: 'SKU-SNACK-004',
-      materialId: 'MAT-1002',
-      description: 'Doritos Tangy Cheese 150g (12 Pack)',
-      aliasType: 'EAN13_PRIMARY',
-      quantityMultiplier: 1,
-      isVariableWeight: false,
-      systemStock: 8,
-    },
-    '2801450014201': {
-      sku: 'SKU-DAIRY-009',
-      materialId: 'MAT-1003',
-      description: 'Organic Fresh Whole Milk 2L (Variable Batch)',
-      aliasType: 'VARIABLE_WEIGHT',
-      quantityMultiplier: 1,
-      isVariableWeight: true,
-      extractedWeight: 1.42,
-      systemStock: 35,
-    },
-    '(01)08710400000129(10)LOT-9921(17)261231': {
-      sku: 'SKU-DRINK-001',
-      materialId: 'MAT-1001',
-      description: 'Coca Cola Zero 330ml Can (Master Case)',
-      aliasType: 'GS1_128_CASE',
-      quantityMultiplier: 24,
-      isVariableWeight: false,
-      lot: 'LOT-9921',
-      expiry: '2026-12-31',
-      systemStock: 12,
-    },
-    'UNKNOWN_998877': {
-      sku: 'UNRESOLVED-BARCODE',
-      description: 'Unmapped External Vendor Barcode',
-      aliasType: 'UNRESOLVED',
-      quantityMultiplier: 1,
-      isVariableWeight: false,
-      isUnknown: true,
-    }
+  const report = async (r: ScanResult) => {
+    if (!tenantId) return;
+    const err = await reportUnknownBarcode(tenantId, activeStoreId, userId, r, mode);
+    setReported(err ? `Not reported: ${err}` : 'Reported to the back office for identification.');
   };
 
-  const resolveBarcode = async (rawBarcode: string, formatName?: string): Promise<ScanResult> => {
-    // 1. Check local instant catalog
-    if (localCatalog[rawBarcode]) {
-      const match = localCatalog[rawBarcode];
-      return {
-        rawBarcode,
-        format: formatName || (match.isVariableWeight ? 'EAN13_VARIABLE' : 'EAN13'),
-        materialId: match.materialId || 'MAT-LOCAL',
-        sku: match.sku || 'SKU-LOCAL',
-        description: match.description || 'Simulated Product',
-        aliasType: match.aliasType || 'PRIMARY_BARCODE',
-        quantityMultiplier: match.quantityMultiplier || 1,
-        isVariableWeight: match.isVariableWeight || false,
-        extractedWeight: match.extractedWeight,
-        lot: match.lot,
-        expiry: match.expiry,
-        isUnknown: Boolean(match.isUnknown),
-        systemStock: match.systemStock ?? 10,
-      };
-    }
-
-    // 2. Try Supabase lookup
-    try {
-      const { data: alias } = await supabase
-        .from('barcode_aliases')
-        .select('*, material_master:material_id (id, sku, description, base_uom)')
-        .eq('tenant_id', tenantId || 'default-tenant')
-        .eq('barcode', rawBarcode)
-        .eq('is_active', true)
-        .maybeSingle();
-
-      if (alias) {
-        return {
-          rawBarcode,
-          format: formatName || 'EAN13',
-          materialId: alias.material_id,
-          sku: alias.material_master?.sku,
-          description: alias.material_master?.description,
-          aliasType: alias.alias_type,
-          quantityMultiplier: alias.quantity_multiplier || 1,
-          isVariableWeight: alias.is_variable_weight || false,
-          isUnknown: false,
-          systemStock: 15,
-        };
-      }
-    } catch {
-      // fallback
-    }
-
-    // 3. Return Unknown
-    return {
-      rawBarcode,
-      format: formatName || 'UNKNOWN',
-      quantityMultiplier: 1,
-      isVariableWeight: false,
-      isUnknown: true,
-      description: 'Unresolved Barcode — Routed to Quarantine Store',
-    };
-  };
-
-  const handleExecuteScan = async (rawBarcode: string, formatName = 'EAN13') => {
+  const handleExecuteScan = async (rawBarcode: string, formatName?: string) => {
     setIsResolving(true);
     setSuccessToast(null);
 
@@ -175,8 +44,10 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
       navigator.vibrate(40);
     }
 
+    setLookupError(null);
+    setReported(null);
     try {
-      const resolved = await resolveBarcode(rawBarcode, formatName);
+      const resolved = await lookupBarcode(rawBarcode, formatName, activeStoreId);
       setLastScan(resolved);
       setScanQty(resolved.quantityMultiplier || 1);
 
@@ -186,8 +57,12 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
 
       onScan(resolved);
 
-      setSuccessToast(`✓ Scanned ${resolved.sku || resolved.rawBarcode}`);
-      setTimeout(() => setSuccessToast(null), 3000);
+      if (!resolved.isUnknown) {
+        setSuccessToast(`✓ ${resolved.sku}`);
+        setTimeout(() => setSuccessToast(null), 3000);
+      }
+    } catch (e) {
+      setLookupError(`Could not look up ${rawBarcode}: ${(e as Error).message}`);
     } finally {
       setIsResolving(false);
     }
@@ -255,7 +130,7 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
   return (
     <div className="flex flex-col h-full bg-[#0B0F19] text-white p-4 space-y-4 overflow-y-auto">
       
-      {/* ── SIMULATION & CAMERA HEADER ── */}
+      {/* ── CAMERA HEADER ── */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -265,75 +140,26 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
             </h2>
           </div>
           <span className="text-[10px] font-mono bg-slate-800 text-emerald-400 px-2 py-0.5 rounded border border-slate-700">
-            Store {activeStoreId || '1001'}
+            {activeStoreName ?? 'No store selected'}
           </span>
         </div>
 
-        {/* Quick Simulation Barcode Triggers */}
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold text-slate-400">Instant Barcode Test Feeds:</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <button
-              onClick={() => handleExecuteScan('8710400000012', 'EAN13')}
-              className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-[#14706B] border border-slate-700 text-left transition-all group"
-            >
-              <span className="block text-[11px] font-bold text-white group-hover:text-white truncate">
-                🥤 Coca Cola Zero
-              </span>
-              <span className="block text-[9px] font-mono text-slate-400">8710400000012 (EAN13)</span>
-            </button>
-
-            <button
-              onClick={() => handleExecuteScan('8710400000043', 'EAN13')}
-              className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-[#14706B] border border-slate-700 text-left transition-all group"
-            >
-              <span className="block text-[11px] font-bold text-white group-hover:text-white truncate">
-                🧀 Doritos Cheese
-              </span>
-              <span className="block text-[9px] font-mono text-slate-400">8710400000043 (EAN13)</span>
-            </button>
-
-            <button
-              onClick={() => handleExecuteScan('2801450014201', 'EAN13_VARIABLE_WEIGHT')}
-              className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-[#14706B] border border-slate-700 text-left transition-all group"
-            >
-              <span className="block text-[11px] font-bold text-white group-hover:text-white truncate">
-                🥛 Milk 1.42kg
-              </span>
-              <span className="block text-[9px] font-mono text-slate-400">Variable Weight EAN</span>
-            </button>
-
-            <button
-              onClick={() => handleExecuteScan('(01)08710400000129(10)LOT-9921(17)261231', 'GS1_128')}
-              className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-[#14706B] border border-slate-700 text-left transition-all group"
-            >
-              <span className="block text-[11px] font-bold text-white group-hover:text-white truncate">
-                📦 GS1 Master Case
-              </span>
-              <span className="block text-[9px] font-mono text-slate-400">GTIN + Lot + Expiry</span>
-            </button>
-
-            <button
-              onClick={() => handleExecuteScan('UNKNOWN_998877', 'UNKNOWN')}
-              className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-900 border border-slate-700 text-left transition-all group"
-            >
-              <span className="block text-[11px] font-bold text-rose-300 group-hover:text-white truncate">
-                ❓ Unmapped Barcode
-              </span>
-              <span className="block text-[9px] font-mono text-slate-400">Trigger Quarantine</span>
-            </button>
-
-            {cameraError && (
-              <button
-                onClick={initScanner}
-                className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left transition-all"
-              >
-                <span className="block text-[11px] font-bold text-slate-300">📷 Retry Camera</span>
-                <span className="block text-[9px] font-mono text-slate-400">Re-init Hardware</span>
-              </button>
-            )}
+        {/* Manual entry: for damaged labels, or when there is no camera */}
+        <form
+          onSubmit={(e) => { e.preventDefault(); if (manual.trim()) { handleExecuteScan(manual.trim()); setManual(''); } }}
+          className="flex gap-2"
+        >
+          <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Type a barcode or SKU" inputMode="text"
+            className="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm font-mono text-white placeholder-slate-500" />
+          <button type="submit" disabled={!manual.trim() || isResolving} className="px-3 py-2 rounded-xl bg-[#14706B] text-xs font-bold disabled:opacity-40">Look up</button>
+        </form>
+        {cameraError && (
+          <div className="flex items-center justify-between gap-2 text-[11px] text-amber-300">
+            <span>Camera unavailable: {cameraError}</span>
+            <button onClick={initScanner} className="underline">Retry camera</button>
           </div>
-        </div>
+        )}
+        {lookupError && <p className="text-[11px] text-rose-300">{lookupError}</p>}
       </div>
 
       {/* Camera Preview Box (when hardware camera is active) */}
@@ -370,13 +196,18 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
               </div>
               <h3 className="text-base font-black text-white">{lastScan.description}</h3>
               <p className="text-xs font-mono text-slate-400">Raw: {lastScan.rawBarcode}</p>
+              {lastScan.isUnknown && (
+                reported ? <p className="text-[11px] text-amber-300">{reported}</p> : (
+                  <button onClick={() => report(lastScan)} className="mt-1 px-3 py-1.5 rounded-lg bg-rose-900 border border-rose-700 text-[11px] font-bold text-rose-100">Report to back office</button>
+                )
+              )}
             </div>
 
             {!lastScan.isUnknown && (
               <div className="text-right p-2.5 bg-slate-800 rounded-xl border border-slate-700">
-                <span className="text-[10px] text-slate-400 font-mono uppercase block">System Stock</span>
-                <span className="text-lg font-black text-white font-mono">{lastScan.systemStock}</span>
-                <span className="text-[10px] text-slate-400 block">Units</span>
+                <span className="text-[10px] text-slate-400 font-mono uppercase block">Available here</span>
+                <span className="text-lg font-black text-white font-mono">{lastScan.systemStock ?? '—'}</span>
+                <span className="text-[10px] text-slate-400 block">{lastScan.uom ?? 'units'}</span>
               </div>
             )}
           </div>
@@ -445,7 +276,7 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
       ) : (
         <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center text-slate-500 space-y-2">
           <ScanBarcode className="w-10 h-10 text-slate-600 mx-auto" />
-          <p className="text-xs font-semibold text-slate-400">Click any barcode trigger above or point camera to scan</p>
+          <p className="text-xs font-semibold text-slate-400">Point the camera at a barcode, or type it above</p>
           <p className="text-[10px] text-slate-600">Supports EAN-13, GS1-128, UPC-A, and Variable Weight Barcodes</p>
         </div>
       )}

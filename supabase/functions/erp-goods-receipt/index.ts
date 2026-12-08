@@ -36,6 +36,8 @@ Deno.serve(async (req) => {
 
     const adapter = await AdapterFactory.getAdapterForTenant(tenantId, supabase)
     const grs = await adapter.fetchGoodsReceipts(since)
+    // goods_receipts.erp_config_id is a uuid: record the real configuration.
+    const erpConfigId = AdapterFactory.configIdOf(adapter)
 
     const matcher = new GoodsReceiptMatcher(supabase)
     const results = []
@@ -44,7 +46,7 @@ Deno.serve(async (req) => {
       const enrichedGR = {
         ...gr,
         tenant_id: tenantId,
-        erp_config_id: 'default-mock'
+        erp_config_id: erpConfigId
       }
 
       const matchResult = await matcher.matchIncomingGR(enrichedGR)

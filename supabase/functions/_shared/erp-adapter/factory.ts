@@ -35,6 +35,12 @@ export class AdapterFactory {
     return config;
   }
 
+  /** The erp_configurations id behind an adapter; null for the local mock fallback. */
+  static configIdOf(adapter: IERPAdapter): string | null {
+    const id = (adapter as unknown as { config?: { id?: string } }).config?.id ?? null;
+    return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null;
+  }
+
   static createAdapter(config: ERPConfig): IERPAdapter {
     switch (config.erp_type) {
       case 'sap_s4hana':

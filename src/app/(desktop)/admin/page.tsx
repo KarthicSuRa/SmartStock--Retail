@@ -6,6 +6,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/Badge';
+import { supabase } from '@/lib/supabase';
+import { useLive } from '@/lib/live';
+import { roleLabel } from '@/lib/roles';
+import { useStoreContext } from '@/hooks/useStoreContext';
 import {
   Shield,
   Layers,
@@ -31,7 +35,26 @@ import {
   BookOpen
 } from 'lucide-react';
 
+async function countOf(q: PromiseLike<{ count: number | null; error: { message: string } | null }>): Promise<number | null> {
+  const { count, error } = await q;
+  return error ? null : count ?? 0;
+}
+
 export default function AdminHubPage() {
+  const { tenantId, verifiedRole, activeStoreName } = useStoreContext();
+  // Live counts for the cards; null when a count cannot be read.
+  const counts = useLive(async () => {
+    const [stores, quarantine, outbox, dlq] = await Promise.all([
+      countOf(supabase.from('stores').select('id', { count: 'exact', head: true }) as any),
+      countOf(supabase.from('pos_identity_quarantine').select('id', { count: 'exact', head: true }).eq('status', 'PENDING') as any),
+      countOf(supabase.from('integration_outbox').select('id', { count: 'exact', head: true }).in('status', ['DEAD_LETTER', 'OUTCOME_UNKNOWN', 'MANUAL_REVIEW']) as any),
+      countOf(supabase.from('dead_letter_queue').select('id', { count: 'exact', head: true }).in('status', ['open', 'under_review']) as any),
+    ]);
+    return { stores, quarantine, failed: outbox == null || dlq == null ? null : outbox + dlq };
+  }, [], { stores: null as number | null, quarantine: null as number | null, failed: null as number | null }, Boolean(tenantId));
+  const c = counts.data;
+  const n = (v: number | null, one: string, many: string) => (v == null ? '—' : `${v} ${v === 1 ? one : many}`);
+
   const adminModules = [
     {
       title: 'Org Structure',
@@ -54,7 +77,7 @@ export default function AdminHubPage() {
       description: 'Role catalog, role × module access matrix (view / edit / approve) and user role assignment.',
       href: '/admin/roles',
       icon: KeyRound,
-      badge: '9 Roles',
+      badge: 'Matrix',
       badgeStatus: 'healthy' as const,
     },
     {
@@ -115,10 +138,10 @@ export default function AdminHubPage() {
     },
     {
       title: 'POS Control Tower',
-      description: 'Real-time telemetry and feed health for Shopify, Square, and Lightspeed X-Series.',
+      description: 'Feed health for every POS connection: last event, reconciliation, gaps and unmapped products.',
       href: '/admin/pos-control-tower',
       icon: Shield,
-      badge: 'Live Feeds',
+      badge: 'Feed health',
       badgeStatus: 'healthy' as const,
     },
     {
@@ -138,19 +161,19 @@ export default function AdminHubPage() {
       badgeStatus: 'neutral' as const,
     },
     {
-      title: 'Quarantine & Dead-Letter Isolation',
-      description: 'Isolate malformed payloads, payload schema violations, and review replay audit trails.',
+      title: 'POS Quarantine',
+      description: 'Map POS products, locations and units SmartStock does not know yet, then replay the parked transactions.',
       href: '/admin/quarantine',
       icon: AlertTriangle,
-      badge: '0 Blocked',
-      badgeStatus: 'healthy' as const,
+      badge: n(c.quarantine, 'waiting', 'waiting'),
+      badgeStatus: (c.quarantine ? 'warning' : 'neutral') as 'warning' | 'neutral',
     },
     {
       title: 'Decision Governance & ML Policies',
       description: 'Tune automated reorder thresholds, confidence calibration weights, and approval hierarchies.',
       href: '/admin/decision-governance',
       icon: Sliders,
-      badge: 'SOC2 / CoSo',
+      badge: 'Pause switches',
       badgeStatus: 'neutral' as const,
     },
     {
@@ -166,7 +189,7 @@ export default function AdminHubPage() {
       description: 'Manage roles, floor worker permissions, and two-person approval requirements.',
       href: '/admin/users',
       icon: Users,
-      badge: 'RBAC Active',
+      badge: 'Invite & roles',
       badgeStatus: 'neutral' as const,
     },
     {
@@ -174,7 +197,31 @@ export default function AdminHubPage() {
       description: 'Manage SAP plant codes, storage locations (LGORT), and distribution routing topology.',
       href: '/admin/stores',
       icon: Building,
-      badge: '3 Stores',
+      badge: n(c.stores, 'store', 'stores'),
+      badgeStatus: 'neutral' as const,
+    },
+    {
+      title: 'Failed SAP Work',
+      description: 'Postings SAP refused or whose outcome is unknown, and requisitions the batch could not create.',
+      href: '/admin/dead-letter',
+      icon: AlertTriangle,
+      badge: n(c.failed, 'open', 'open'),
+      badgeStatus: (c.failed ? 'critical' : 'neutral') as 'critical' | 'neutral',
+    },
+    {
+      title: 'Replenishment Policies',
+      description: 'Ordering rules configured for your items and the automation pause switches.',
+      href: '/admin/policies',
+      icon: Sliders,
+      badge: 'Rules',
+      badgeStatus: 'neutral' as const,
+    },
+    {
+      title: 'SAP S/4HANA Integration',
+      description: 'SAP connection, preflight checks, sync status, onboarding and API performance.',
+      href: '/admin/integrations',
+      icon: Network,
+      badge: 'Connection',
       badgeStatus: 'neutral' as const,
     },
     {
@@ -182,7 +229,7 @@ export default function AdminHubPage() {
       description: 'Who did which transaction, in which module, and when — filterable and exportable.',
       href: '/admin/audit',
       icon: FileText,
-      badge: 'Immutable',
+      badge: 'Server-written',
       badgeStatus: 'healthy' as const,
     },
   ];
@@ -193,10 +240,8 @@ export default function AdminHubPage() {
       <div className="op-card p-6 bg-white flex flex-col md:flex-row md:items-center justify-between gap-4 border-l-4 border-l-[#14706B]">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <Badge status="healthy" size="sm">
-              Enterprise Admin Active
-            </Badge>
-            <span className="text-xs font-mono text-[#667085]">Tenant: default-tenant</span>
+            <Badge status="neutral" size="sm">{roleLabel(verifiedRole ?? 'unknown')}</Badge>
+            {activeStoreName && <span className="text-xs text-[#667085]">Current store: {activeStoreName}</span>}
           </div>
           <h1 className="text-xl font-bold text-[#101828] tracking-tight">System & Integration Administration</h1>
           <p className="text-xs text-[#475467]">

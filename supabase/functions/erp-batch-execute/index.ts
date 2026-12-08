@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
       .from('execution_batches')
       .insert({
         tenant_id: tenantId,
-        erp_config_id: config?.id || 'default-mock',
+        erp_config_id: config?.id ?? AdapterFactory.configIdOf(adapter),
         batch_type: 'DAILY_PR_BATCH',
         status: 'running',
         idempotency_key: idempotencyKey,

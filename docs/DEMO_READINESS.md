@@ -104,10 +104,33 @@ Every planning engine now reads the event-sourced stock (`inventory_position`) t
 ### Store context
 Users provisioned the documented way (`app_metadata.tenant_id` only) now get their tenant and role in the app. Their store list is loaded from `stores`. Previously the app ignored them unless `auth-store-claims` had run, and it showed three sample stores.
 
+### Every screen on live data (migration 0860, admin-users function)
+- All screens read Supabase. The only scripted screens are `/demo` (labelled "Simulated data") and the preview on the public landing page (labelled "Illustrative preview — sample data").
+- Reports compute from live tables: sales from `pos_transactions`, stock position, count variance, task completion, stockouts and transaction errors.
+- Admin screens are live:
+  - **Users:** invite people, change their role, store access and active status through the `admin-users` Edge Function. Every change is audit-logged, and you cannot lock yourself out.
+  - **Roles:** the permission matrix is stored in `role_module_permissions`.
+  - **Master data:** org structure, categories and stores are edited as master-data tables.
+  - **Monitoring:** the POS control tower, quarantine (map, replay or ignore), unknown barcodes, failed SAP work (re-queue or close with a document number) and context feeds.
+- **Automation controls** (`automation_controls`) are real switches that the engines check:
+  - pausing `auto_reorder` stops the reorder engine from creating proposals;
+  - pausing `auto_release_critical` forces critical orders into the batch;
+  - pausing `sap_batch_execute` makes `erp-batch-execute` refuse live runs (HTTP 423).
+  - A paused control needs a reason. If the controls cannot be read, the engines treat them as paused.
+- The activity log is the server `audit_log`, written with `log_user_action`. The transaction log is `transaction_log`.
+- The floor scanner resolves real codes against the catalogue: GS1-128 and DataMatrix (GTIN, lot, expiry, weight), variable-weight EAN-13, barcode aliases, EAN/GTIN, then SKU. Unknown codes go to `unknown_barcodes`, and the back office links them to products.
+- Security in 0860:
+  - Clients can no longer write membership and store-assignment tables, which could previously be used to grant yourself a role.
+  - Clients can no longer write stock, the outbox or event tables.
+  - Master data is admin-write only. Replenishment settings can be written by planners only.
+  - The SAP credentials column (`erp_configurations.auth_config`) is no longer readable from the browser.
+  - Replaying quarantined POS events needs an administrator.
+- Fixed: `erp-goods-receipt`, `erp-master-sync` and `erp-batch-execute` wrote the text `default-mock` into uuid columns, so those inserts failed.
+
 ### Build, tests, deployment
 - Migrations renumbered to a 4-digit sequence (section 3).
 - A single `next.config.js`. The ignored `next.config.ts` was merged in, with `optimizePackageImports` corrected.
-- `npm test` (Vitest, 35 tests) and `npm run test:edge` (Deno, 67 tests) both pass. CI is in `.github/workflows/ci.yml`.
+- `npm test` (Vitest, 42 tests) and `npm run test:edge` (Deno, 67 tests) both pass. CI is in `.github/workflows/ci.yml`.
 - `.env.example`, `supabase/config.toml`, and opt-in job scheduling (`0830_job_scheduling.sql`).
 - CLI and Netlify local state (`supabase/.temp`, `.netlify`) are no longer committed.
 
@@ -156,7 +179,7 @@ If the remote lists old versions (`01`, `02`, … `81`), mark them reverted and 
 ```bash
 supabase migration repair --status reverted 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 018 019 020 021 022 023 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81
 supabase migration repair --status applied 0010 0020 0030 0040 0050 0060 0070 0080 0090 0100 0110 0120 0130 0140 0150 0160 0170 0180 0190 0200 0210 0220 0230 0240 0241 0242 0243 0244 0245 0246 0250 0260 0270 0280 0290 0300 0310 0320 0330 0340 0350 0360 0370 0380 0390 0400 0410 0420 0430 0440 0450 0460 0470 0480 0490 0500 0510 0520 0530 0540 0550 0560 0570 0580 0590 0600 0610 0620 0630 0640 0650 0660 0670 0680 0690 0700 0710 0720 0730 0735 0740 0750 0760 0770 0780 0790 0800 0810
-supabase db push                   # applies 0820, 0830 and 0840
+supabase db push                   # applies 0820 to 0860
 ```
 
 If the history is empty, run only the `--status applied` line. Apply `0820` in a quiet period: users must be provisioned (section 2) right after, or they will see empty screens.
@@ -187,8 +210,11 @@ Jobs that create SAP documents (`erp-batch-execute`, `sap-batch-sync`) are delib
 |---|---|---|
 | Nothing fills `inventory_batches` yet | Needs goods receipts with batch and expiry from SAP (`ShelfLifeExpirationDate`) and first-expiry-first-out depletion on sale | Expiry cases, the FEFO screen and the brief's expiry list stay empty until it is fed |
 | Stock never shown below zero | `estimated_on_hand` is kept at ≥ 0 by design (a property test requires it), so a sale past zero is absorbed rather than shown as negative stock | A count or SAP comparison corrects it; mention if asked |
-| Migration `0840` must be applied | Adds `v_inventory_planning`, `apply_projection_event_v2`, `inventory_batches`, store contact columns, count view and policy | Engines and floor screens fail until it is applied (deploy script) |
-| ~25 screens on sample data (Inventory, Replenishment, Insights, Manager analytics, admin screens, `/demo`) | Need new queries and, for some, new backend views | Labelled "Simulated data"; covered in Part B of the demo script |
+| Migrations `0840`, `0850` and `0860` and the changed Edge Functions must be deployed | They add the planning view, the read policies for the live screens, automation controls, admin RPCs and the `admin-users` function. Functions changed in this round: `procurement-actions`, `admin-users`, `auth-store-claims`, `reorder-engine`, `erp-batch-execute`, `pos-replay-quarantine`, `erp-goods-receipt`, `erp-master-sync` | Screens show a load error until deployed. Run `scripts/deploy-supabase.sh` |
+| Inviting users by email | `admin-users` uses Supabase `inviteUserByEmail`, which needs SMTP and the site URL / redirect URLs set in Supabase Auth settings | Without SMTP, create the user in the Supabase dashboard and then grant access in `/admin/users` |
+| No screen to edit replenishment settings per item (`reorder_config`) | Planners can read the settings on `/admin/policies`; the table is writable only by planners through the API, and there is no editor form yet | Edit through SQL or import for now |
+| Scheduled jobs are off until enabled | Section 4 | Feeds, POS health and context stay empty until the jobs run |
+| `/demo` is a scripted storyboard | By design | Labelled "Simulated data" |
 | Returns and transfers in flight are not used to explain SAP differences | Only unposted scraps are tracked today | The console says "not tracked yet"; such differences show as unexplained |
 | Count corrections and accepted SAP quantities are not posted to SAP | See the next row | Say "corrects SmartStock", not "posts to SAP" |
 | STO posting to SAP | Needs SAP's stock-transport-order API; not implemented | Do not claim it |
@@ -196,4 +222,3 @@ Jobs that create SAP documents (`erp-batch-execute`, `sap-batch-sync`) are delib
 | Migration files cannot rebuild the schema from scratch | Schema drift (section 3) | None for the demo; blocks staging/DR from migrations |
 | `docs/LOAD_TEST_RESULTS.md` figures | No raw results or run logs in the repository to reproduce them | Do not quote them |
 | Supabase URL/key fallback in `src/lib/supabase.ts` | Kept so the deployed site keeps working if Netlify env vars are missing (the key is a public publishable key) | Set `NEXT_PUBLIC_SUPABASE_*` in Netlify, then the fallback can be removed |
-| Sample admin screens contain a real name and email (`/admin/users`, `/admin/roles`) | Sample content | Replace before showing those screens to an outside audience |

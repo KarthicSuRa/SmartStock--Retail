@@ -20,7 +20,7 @@ import {
   UUID_RE,
 } from "../_shared/pos/ingest.ts";
 import type { CanonicalPOSTransaction } from "../_shared/pos/canonical-schema.ts";
-import { authFailureResponse, requireAuth } from "../_shared/security/require-auth.ts";
+import { authFailureResponse, isAdmin, requireAuth } from "../_shared/security/require-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,6 +49,9 @@ Deno.serve(async (req) => {
   }
   if (!UUID_RE.test(auth.ctx.tenantId)) {
     return json(403, { error: "no_tenant_context" });
+  }
+  if (!isAdmin(auth.ctx)) {
+    return json(403, { error: "Only an administrator can replay quarantined POS transactions." });
   }
 
   const supabase = createClient(
