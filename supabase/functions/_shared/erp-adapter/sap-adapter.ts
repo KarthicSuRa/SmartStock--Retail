@@ -59,6 +59,8 @@ import {
   isNonRetryable, isTransportFailure,
 } from './errors.ts';
 
+import type { PhysicalInventoryDifference, PhysicalInventoryPostResult } from './types.ts';
+
 // ==================== SERVICE PATHS (verified) ====================
 
 const SVC_MATERIAL_DOCUMENT = '/sap/opu/odata/sap/API_MATERIAL_DOCUMENT_SRV';
@@ -67,10 +69,13 @@ const SVC_PURCHASE_ORDER = '/sap/opu/odata/sap/API_PURCHASEORDER_PROCESS_SRV';
 const SVC_PURCHASE_REQ = '/sap/opu/odata/sap/API_PURCHASEREQ_PROCESS_SRV';
 const SVC_PRODUCT = '/sap/opu/odata/sap/API_PRODUCT_SRV';
 const SVC_BUSINESS_PARTNER = '/sap/opu/odata/sap/API_BUSINESS_PARTNER';
+const SVC_PHYSICAL_INVENTORY = '/sap/opu/odata/sap/API_PHYSICAL_INVENTORY_DOC_SRV';
 
 const ENTITY_MATERIAL_DOCUMENT = 'A_MaterialDocumentHeader';
 const ENTITY_PURCHASE_ORDER = 'A_PurchaseOrder';
 const ENTITY_PURCHASE_REQ = 'A_PurchaseRequisitionHeader';
+const ENTITY_PI_HEADER = 'A_PhysInventoryDocHeader';
+const ENTITY_PI_ITEM = 'A_PhysInventoryDocItem';
 
 // ==================== HELPERS ====================
 
@@ -1259,6 +1264,169 @@ export class SAPAdapter extends BaseERPAdapter {
     return this.postPurchaseOrder(po);
   }
 
+  // ==================== PHYSICAL INVENTORY ====================
+
+  /**
+   * Posts a counted quantity as a SAP physical inventory document, using
+   * API_PHYSICAL_INVENTORY_DOC_SRV (names from SAP's published OData metadata):
+   *
+   *   1. POST  A_PhysInventoryDocHeader            deep insert with one item
+   *   2. PATCH A_PhysInventoryDocItem(key)         QuantityInUnitOfEntry, UnitOfEntry, counted
+   *   3. POST  PostDifferences?FiscalYear&PhysicalInventoryDocument
+   *
+   * These are three separate SAP commits and none may be blindly retried, so the
+   * writes bypass withRetry. After step 1 a document exists in SAP: every later
+   * failure carries its number and is non-retryable (a retry would create a second
+   * PI document); a transport failure at any step is outcome-unknown.
+   */
+  override async postPhysicalInventoryDifference(item: PhysicalInventoryDifference): Promise<PhysicalInventoryPostResult> {
+    const problems: string[] = [];
+    if (!item.plant) problems.push('plant is missing');
+    if (!item.storage_location) problems.push('storage location is missing');
+    if (!item.material) problems.push('SAP material number is missing');
+    if (!item.uom) problems.push('unit of measure is missing');
+    if (!Number.isFinite(item.counted_qty) || item.counted_qty < 0) problems.push('counted quantity must be a number >= 0');
+    if (problems.length > 0) {
+      return { success: false, errors: [`Physical inventory posting refused: ${problems.join('; ')}.`] };
+    }
+
+    if (this.isCircuitOpen()) {
+      throw new NonRetryableError(`Circuit breaker is OPEN for ${this.config.erp_type}`);
+    }
+
+    const reference = item.reference.slice(0, 16);
+    let doc: { number: string; year: string } | undefined;
+    const where = () => (doc ? ` (SAP physical inventory document ${doc.number}/${doc.year} already exists; check it in SAP before any retry)` : '');
+
+    /** One SAP write. Never retried; any ambiguity is outcome-unknown. */
+    const write = async (step: string, endpoint: string, options: RequestInit): Promise<Response> => {
+      let response: Response;
+      try {
+        response = await this.sapRequest(endpoint, options, { write: true });
+      } catch (err) {
+        this.recordFailure();
+        throw new OutcomeUnknownError(
+          `SAP physical inventory ${step} produced no response: ${(err as Error).message}${where()}. ` +
+          `The commit state is unknown; do not retry blindly.`,
+          err,
+        );
+      }
+      if (!response.ok) {
+        const detail = await this.readSapError(response);
+        this.recordFailure();
+        if (response.status >= 500) {
+          throw new OutcomeUnknownError(
+            `SAP physical inventory ${step} failed with HTTP ${response.status}: ${detail}${where()}. Commit state unknown.`,
+          );
+        }
+        throw new NonRetryableError(`SAP physical inventory ${step} rejected (HTTP ${response.status}): ${detail}${where()}`);
+      }
+      this.recordSuccess();
+      return response;
+    };
+
+    const keyOf = (d: { number: string; year: string }, itemNo?: string) =>
+      `FiscalYear='${encodeURIComponent(d.year)}',PhysicalInventoryDocument='${encodeURIComponent(d.number)}'` +
+      (itemNo ? `,PhysicalInventoryDocumentItem='${encodeURIComponent(itemNo)}'` : '');
+
+    // ---- 1. create the document with its single item ----------------------
+    const created = await write('document creation', `${SVC_PHYSICAL_INVENTORY}/${ENTITY_PI_HEADER}`, {
+      method: 'POST',
+      body: JSON.stringify({
+        Plant: item.plant,
+        StorageLocation: item.storage_location,
+        PhysInventoryReferenceNumber: reference,
+        to_PhysicalInventoryDocumentItem: {
+          results: [{ Plant: item.plant, StorageLocation: item.storage_location, Material: item.material }],
+        },
+      }),
+    });
+
+    let createdBody: any;
+    try {
+      createdBody = (await created.json())?.d;
+    } catch {
+      createdBody = undefined;
+    }
+    const docNumber = createdBody?.PhysicalInventoryDocument;
+    const docYear = createdBody?.FiscalYear;
+    if (!docNumber || !docYear) {
+      // SAP answered 2xx, so a document very likely exists, but we cannot name it.
+      throw new OutcomeUnknownError(
+        `SAP accepted the physical inventory document but returned no document number or fiscal year ` +
+        `(reference '${reference}'). Find it in SAP by that reference before any retry.`,
+      );
+    }
+    doc = { number: String(docNumber), year: String(docYear) };
+
+    // ---- item number: from the deep-insert response, else read it back ----
+    let itemNo: string | undefined = createdBody?.to_PhysicalInventoryDocumentItem?.results?.[0]?.PhysicalInventoryDocumentItem;
+    if (!itemNo) {
+      const itemsRes = await this.withRetry(
+        () => this.sapRequest(
+          `${SVC_PHYSICAL_INVENTORY}/${ENTITY_PI_HEADER}(${keyOf(doc!)})/to_PhysicalInventoryDocumentItem` +
+          `?$select=PhysicalInventoryDocumentItem`,
+        ),
+        'physical inventory item lookup',
+      ).catch((err) => { throw new NonRetryableError(`Could not read the new physical inventory item: ${(err as Error).message}${where()}`); });
+      if (!itemsRes.ok) {
+        throw new NonRetryableError(`Could not read the new physical inventory item (HTTP ${itemsRes.status})${where()}`);
+      }
+      const rows: any[] = (await itemsRes.json())?.d?.results ?? [];
+      if (rows.length !== 1 || !rows[0]?.PhysicalInventoryDocumentItem) {
+        throw new NonRetryableError(`Expected one physical inventory item, found ${rows.length}${where()}`);
+      }
+      itemNo = rows[0].PhysicalInventoryDocumentItem;
+    }
+
+    // ---- 2. enter the count ----------------------------------------------
+    await write('count entry', `${SVC_PHYSICAL_INVENTORY}/${ENTITY_PI_ITEM}(${keyOf(doc, itemNo)})`, {
+      method: 'PATCH',
+      headers: { 'If-Match': '*' },
+      body: JSON.stringify({
+        QuantityInUnitOfEntry: item.counted_qty.toFixed(3),
+        UnitOfEntry: item.uom,
+        PhysicalInventoryItemIsCounted: true,
+        ...(item.counted_qty === 0 ? { PhysicalInventoryItemIsZero: true } : {}),
+      }),
+    });
+
+    // ---- 3. post the difference ------------------------------------------
+    await write(
+      'difference posting',
+      `${SVC_PHYSICAL_INVENTORY}/PostDifferences?FiscalYear='${encodeURIComponent(doc.year)}'` +
+        `&PhysicalInventoryDocument='${encodeURIComponent(doc.number)}'`,
+      { method: 'POST' },
+    );
+
+    // ---- best effort: report the material document SAP created -----------
+    let materialDocument: string | undefined;
+    let materialDocumentYear: string | undefined;
+    try {
+      const itemRes = await this.withRetry(
+        () => this.sapRequest(
+          `${SVC_PHYSICAL_INVENTORY}/${ENTITY_PI_ITEM}(${keyOf(doc!, itemNo)})?$select=MaterialDocument,MaterialDocumentYear`,
+        ),
+        'physical inventory item readback',
+      );
+      if (itemRes.ok) {
+        const d = (await itemRes.json())?.d;
+        materialDocument = d?.MaterialDocument || undefined;
+        materialDocumentYear = d?.MaterialDocumentYear || undefined;
+      }
+    } catch {
+      // The difference is posted; the readback only enriches the record.
+    }
+
+    return {
+      success: true,
+      document_number: doc.number,
+      fiscal_year: doc.year,
+      material_document: materialDocument,
+      material_document_year: materialDocumentYear,
+    };
+  }
+
   // ==================== ATP & RECONCILIATION ====================
 
   async checkATP(
@@ -1350,6 +1518,11 @@ export class SAPAdapter extends BaseERPAdapter {
           quantity_received: parseFloat(item.QuantityInEntryUnit || 0),
           uom: item.EntryUnit,
           batch_number: item.Batch,
+          // A_MaterialDocumentItem returns these with the $expand above; OData v2 dates
+          // arrive as /Date(ms)/ and are parsed by the consumer (erp-goods-receipt).
+          shelf_life_expiration_date: item.ShelfLifeExpirationDate ?? undefined,
+          manufacture_date: item.ManufactureDate ?? undefined,
+          movement_type: item.GoodsMovementType ?? undefined,
           posted_at: header.PostingDate,
         }))
       );
@@ -1496,6 +1669,7 @@ export class SAPAdapter extends BaseERPAdapter {
         purchaseOrder: SVC_PURCHASE_ORDER,
         product: SVC_PRODUCT,
         businessPartner: SVC_BUSINESS_PARTNER,
+        physicalInventory: SVC_PHYSICAL_INVENTORY,
       },
       supportedMovementTypes: ['DAMAGE', 'GOODS_RECEIPT', 'TRANSFER_OUT'],
       unsupportedMovementGuidance: {

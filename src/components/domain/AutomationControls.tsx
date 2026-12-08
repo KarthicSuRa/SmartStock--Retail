@@ -7,6 +7,8 @@
 //   auto_release_critical  critical requisitions wait for the batch instead of
 //                          going to SAP immediately
 //   sap_batch_execute      erp-batch-execute sends nothing to SAP
+//   sap_post_count_differences  approved floor-count differences are not
+//                          queued for SAP (0870); off unless switched on
 // Alerts and recommendations keep being produced while paused.
 
 import React, { useState } from 'react';
@@ -21,7 +23,7 @@ import { useStoreContext } from '@/hooks/useStoreContext';
 
 const ADMINS = new Set(['system_admin', 'tenant_admin', 'admin', 'integration_admin']);
 
-export const CONTROLS: { key: string; title: string; running: string; paused: string }[] = [
+export const CONTROLS: { key: string; title: string; running: string; paused: string; defaultPaused?: boolean }[] = [
   {
     key: 'auto_reorder',
     title: 'Automatic ordering',
@@ -39,6 +41,13 @@ export const CONTROLS: { key: string; title: string; running: string; paused: st
     title: 'Sending requisitions to SAP',
     running: 'Approved requisitions are sent to SAP by the scheduled batch and the "Send approved to SAP now" button.',
     paused: 'Nothing is sent to SAP. Approved requisitions wait and are sent once this is resumed.',
+  },
+  {
+    key: 'sap_post_count_differences',
+    title: 'Posting count differences to SAP',
+    running: 'When a manager approves a floor count, the difference is posted to SAP as a physical inventory document (posting worker).',
+    paused: 'Approved counts correct SmartStock only; SAP is not changed. Counts approved while paused are not posted later. Turn on only after testing physical inventory posting in SAP.',
+    defaultPaused: true,
   },
 ];
 
@@ -78,7 +87,7 @@ export function AutomationControls() {
       <div className="divide-y divide-[#EAECF0] border border-[#EAECF0] rounded-lg">
         {CONTROLS.map((c) => {
           const r = rows.data.find((x) => x.control_key === c.key);
-          const paused = Boolean(r?.is_paused);
+          const paused = r ? Boolean(r.is_paused) : Boolean(c.defaultPaused);
           return (
             <div key={c.key} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="min-w-0">

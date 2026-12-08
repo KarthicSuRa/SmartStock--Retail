@@ -14,7 +14,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { AdapterFactory } from "../_shared/erp-adapter/factory.ts";
 import { PostingStatusResult } from "../_shared/erp-adapter/types.ts";
-import { isOutcomeUnknown, isNonRetryable } from "../_shared/erp-adapter/errors.ts";
+import { isOutcomeUnknown, isNonRetryable, NonRetryableError, OutcomeUnknownError } from "../_shared/erp-adapter/errors.ts";
 import { requireAuth, authFailureResponse } from "../_shared/security/require-auth.ts";
 
 const corsHeaders = {
@@ -172,6 +172,67 @@ Deno.serve(async (req: Request) => {
           } else {
             throw new Error((result.errors || ["ERP PO creation failed"]).join("; "));
           }
+        } else if (job.operation_type === "POST_PHYSICAL_INVENTORY_DIFF") {
+          const p = job.payload ?? {};
+          const qty = Number(p.counted_qty);
+          if (!p.plant || !p.storage_location || !p.material || !p.uom || p.counted_qty == null || !Number.isFinite(qty)) {
+            throw new NonRetryableError(
+              `Outbox job ${job.id} has an incomplete physical inventory payload (plant, storage_location, material, uom and counted_qty are required).`,
+            );
+          }
+
+          const result = await adapter.postPhysicalInventoryDifference({
+            idempotency_key: job.idempotency_key,
+            reference: String(p.reference ?? ""),
+            plant: String(p.plant),
+            storage_location: String(p.storage_location),
+            material: String(p.material),
+            counted_qty: qty,
+            uom: String(p.uom),
+            expected_qty: p.expected_qty == null ? undefined : Number(p.expected_qty),
+          });
+
+          if (result.success && (simulated || result.simulated)) {
+            // The mock adapter creates no SAP document and returns no number;
+            // none is recorded.
+            await supabase
+              .from("integration_outbox")
+              .update({
+                status: "COMPLETED",
+                completed_at: new Date().toISOString(),
+                external_document_id: null,
+                last_error_details: { simulated: true, note: "Mock adapter: no SAP physical inventory document was created." },
+              })
+              .eq("id", job.id);
+            successCount++;
+          } else if (result.success && result.document_number) {
+            await supabase
+              .from("integration_outbox")
+              .update({
+                status: "COMPLETED",
+                completed_at: new Date().toISOString(),
+                external_document_id: result.fiscal_year
+                  ? `${result.document_number}/${result.fiscal_year}`
+                  : result.document_number,
+                last_error_details: {
+                  physical_inventory_document: result.document_number,
+                  fiscal_year: result.fiscal_year ?? null,
+                  material_document: result.material_document ?? null,
+                  material_document_year: result.material_document_year ?? null,
+                },
+              })
+              .eq("id", job.id);
+            successCount++;
+          } else if (result.success) {
+            // "Success" without a document number is not a completion, and a
+            // document may exist: never retry it automatically.
+            throw new OutcomeUnknownError(
+              "SAP reported physical inventory success but returned no document number; check SAP before retrying.",
+            );
+          } else {
+            // The adapter refused or SAP rejected before creating anything.
+            throw new NonRetryableError((result.errors || ["SAP physical inventory posting failed"]).join("; "));
+          }
         } else {
           throw new Error(`Unsupported operation_type '${job.operation_type}' for outbox job ${job.id}.`);
         }
@@ -189,7 +250,17 @@ Deno.serve(async (req: Request) => {
             : (job.payload?.purchase_order?.po_id ?? job.id);
 
           let probe: PostingStatusResult | undefined;
-          try {
+          if (job.operation_type === "POST_PHYSICAL_INVENTORY_DIFF") {
+            // The probe looks for material documents by header text; a physical
+            // inventory document has none, so a probe could only say "not found"
+            // and would mislead. An administrator checks SAP by the reference.
+            probe = {
+              reference: String(job.payload?.reference ?? job.id),
+              found: false,
+              status: "FAILED",
+              error_message: "No automatic probe exists for physical inventory documents; search SAP by the reference.",
+            };
+          } else try {
             const probeAdapter = await AdapterFactory.getAdapterForTenant(job.tenant_id, supabase);
             if (!probeAdapter.simulated) probe = await probeAdapter.getPostingStatus(String(reference));
           } catch (probeErr) {

@@ -152,6 +152,8 @@ export default function ActionsPage() {
   const [closeNote, setCloseNote] = useState('');
   const [impactModalData, setImpactModalData] = useState<ActionImpactData | null>(null);
   const pendingApproval = useRef<{ caseId: string; taskId: string | null } | null>(null);
+  // automation_controls.sap_post_count_differences: a missing row or a failed read counts as paused.
+  const [sapCountPostingOn, setSapCountPostingOn] = useState(false);
 
   const isManager = MANAGER_ROLES.has(role);
   const storeFilter = scope === 'STORE' && activeStoreId && UUID_RE.test(activeStoreId) ? activeStoreId : null;
@@ -261,6 +263,20 @@ export default function ActionsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!tenantId) return;
+    let cancelled = false;
+    supabase
+      .from('automation_controls')
+      .select('is_paused')
+      .eq('control_key', 'sap_post_count_differences')
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!cancelled) setSapCountPostingOn(!error && data != null && data.is_paused === false);
+      });
+    return () => { cancelled = true; };
+  }, [tenantId]);
 
   // New or changed cases are announced, not pushed into the list under the
   // user's cursor.
@@ -418,7 +434,11 @@ export default function ActionsPage() {
       targetLabel: action.caseType === 'SAP_VARIANCE' && !taskId ? 'Target quantity (SAP)' : 'Target quantity (count)',
       reason: action.recommendationReason,
       erpActionType: 'INVENTORY_ADJUSTMENT',
-      notice: 'This corrects the stock record in SmartStock and closes the case. It does not post a document to SAP.',
+      notice: ra.counted_qty == null
+        ? 'This corrects the stock record in SmartStock and closes the case. SAP already holds this quantity, so nothing is posted to SAP.'
+        : sapCountPostingOn
+          ? 'This corrects the stock record in SmartStock, closes the case, and the difference will be posted to SAP as a physical inventory document.'
+          : 'This corrects the stock record in SmartStock and closes the case. SAP posting is paused by an administrator, so SAP is not updated.',
       confirmLabel: 'Apply adjustment',
     });
   };
@@ -437,7 +457,17 @@ export default function ActionsPage() {
     }
     UXTelemetry.track('action_approved', { caseId: pending.caseId });
     setImpactModalData(null);
-    await finish('Adjustment applied', `SmartStock stock changed by ${data?.variance_applied ?? 0} units.`);
+    const sap = data?.sap_posting as { status?: string; message?: string } | undefined;
+    const changed = `SmartStock stock changed by ${data?.variance_applied ?? 0} units.`;
+    if (sap?.status === 'error' || sap?.status === 'not_queued') {
+      // The adjustment is recorded; say clearly that SAP was not updated.
+      toast({ type: 'warning', title: 'SAP was not updated', description: `${sap.message ?? 'The difference could not be queued for SAP.'} Post it in SAP manually or ask an administrator.` });
+    }
+    const sapNote =
+      sap?.status === 'queued' || sap?.status === 'already_queued' ? ' The difference is queued for posting to SAP.'
+      : sap?.status === 'paused' ? ' SAP posting is paused by an administrator, so SAP was not updated.'
+      : '';
+    await finish('Adjustment applied', changed + sapNote);
   };
 
   const handleReject = async (action: ExtendedActionItem, taskId: string | null) => {

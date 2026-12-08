@@ -257,6 +257,38 @@ export interface PostingStatusResult {
   error_message?: string;
 }
 
+/**
+ * A physical-inventory difference to post to SAP (API_PHYSICAL_INVENTORY_DOC_SRV).
+ * `material` is the SAP material number (MATNR); nothing here is derived or guessed.
+ */
+export interface PhysicalInventoryDifference {
+  /** Stable key, identical on every retry (integration_outbox.idempotency_key). */
+  idempotency_key: string;
+  /** Short reference written to the PI document header so it can be found in SAP. */
+  reference: string;
+  plant: string;
+  storage_location: string;
+  material: string;
+  /** Absolute counted quantity (not the difference). */
+  counted_qty: number;
+  uom: string;
+  /** SmartStock's expected quantity at count time; informational, SAP computes its own book quantity. */
+  expected_qty?: number;
+}
+
+export interface PhysicalInventoryPostResult {
+  success: boolean;
+  /** True for a development stand-in: no SAP document exists. */
+  simulated?: boolean;
+  /** SAP physical inventory document number (IBLNR). Never invented. */
+  document_number?: string;
+  fiscal_year?: string;
+  /** Material document SAP created for the difference, when SAP reports one. */
+  material_document?: string;
+  material_document_year?: string;
+  errors?: string[];
+}
+
 // ==================== ADAPTER INTERFACE ====================
 
 export interface IERPAdapter {
@@ -298,6 +330,12 @@ export interface IERPAdapter {
   
   // Status check for OUTCOME_UNKNOWN resolution
   getPostingStatus(reference: string): Promise<PostingStatusResult>;
+
+  /**
+   * Posts a counted quantity to SAP as a physical inventory document
+   * (create, enter count, post difference). One call = one SAP PI document.
+   */
+  postPhysicalInventoryDifference(item: PhysicalInventoryDifference): Promise<PhysicalInventoryPostResult>;
 
   // Procurement (Inbound from ERP)
   fetchPurchaseOrders(filters?: POFilter): Promise<PurchaseOrder[]>;
@@ -350,6 +388,12 @@ export interface GoodsReceipt {
   erp_plant?: string;
   erp_storage_location?: string;
   batch_number?: string;
+  /** SAP ShelfLifeExpirationDate (SLED), raw: OData v2 `/Date(ms)/` or an ISO date. */
+  shelf_life_expiration_date?: string;
+  /** SAP ManufactureDate (HSDAT), raw like shelf_life_expiration_date. */
+  manufacture_date?: string;
+  /** SAP GoodsMovementType (BWART), e.g. '101' goods receipt, '102' its reversal. */
+  movement_type?: string;
 }
 
 export interface ReconciliationResult {

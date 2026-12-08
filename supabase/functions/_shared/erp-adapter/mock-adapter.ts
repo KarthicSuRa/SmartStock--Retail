@@ -3,7 +3,8 @@
 import { BaseERPAdapter } from './base-adapter.ts';
 import { 
   ERPConfig, InventoryMovement, PurchaseRequisition, PurchaseOrder, BatchResult, 
-  ReconciliationResult, MaterialMaster, StockBaseline, VendorInfo, GoodsReceipt, POFilter 
+  ReconciliationResult, MaterialMaster, StockBaseline, VendorInfo, GoodsReceipt, POFilter,
+  PhysicalInventoryDifference, PhysicalInventoryPostResult 
 } from './types.ts';
 
 export class MockAdapter extends BaseERPAdapter {
@@ -89,6 +90,12 @@ export class MockAdapter extends BaseERPAdapter {
 
   async postEmergencyPO(po: PurchaseOrder): Promise<{ success: boolean; erp_po_number?: string; errors?: string[] }> {
     return this.postPurchaseOrder(po);
+  }
+
+  /** Simulated: validates nothing against SAP and returns no document number. */
+  override async postPhysicalInventoryDifference(_item: PhysicalInventoryDifference): Promise<PhysicalInventoryPostResult> {
+    await this.delay();
+    return { success: true, simulated: true };
   }
 
   async fetchPurchaseOrders(filters?: POFilter): Promise<PurchaseOrder[]> { return []; }
