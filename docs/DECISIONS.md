@@ -20,6 +20,22 @@ So the test for every decision below is: **does it make the store's figure more 
 
 ---
 
+## Decision 0 (overrides parts of 1 and 2): SmartStock reads SAP, and writes only purchase requisitions
+
+Agreed with the product owner on 2026-12-08. SmartStock is a real-time stock keeper and demand predictor whose output is a timely purchase decision.
+
+- **From SAP it reads:** products, prices, vendors, goods receipts, open purchase orders, stock and batches.
+- **It keeps its own figure.** The stock figure is built from POS sales and returns, SAP goods receipts, damage and floor counts.
+  - It sets each item's opening stock from SAP once.
+  - After that, SAP's figure never overwrites it automatically. Only a manager's explicit "Accept SAP quantity" does.
+  - SAP's figure is used to show drift.
+- **It writes to SAP only purchase requisitions, and only in level 2.**
+  - **Level 1, "Recommend" (the default):** SmartStock recommends what to order, how much and by when. A planner approves the recommendation. A buyer raises it in SAP and marks it "Raised in SAP", optionally with the SAP number. Approved recommendations can be downloaded as CSV. Nothing is written to SAP.
+  - **Level 2, "SAP requisitions":** approved recommendations are created as purchase requisitions in SAP, and buyers convert them to orders with SAP's own controls. Urgent ones go immediately; the rest go in the batch. The administrator pause still stops everything.
+- **Not written to SAP:** stock corrections from counts, damage and scrap write-offs, purchase orders, and stock transfers. These stay with the retailer's existing SAP processes.
+  - The connector refuses these writes unless an administrator deliberately enables them in `erp_configurations.metadata.sap_write_policy`.
+  - **The count-posting design below (decisions 1 and 2) is therefore dormant.** It is kept in the code, refused by the connector, and not offered in the screens. Decision 3 (explaining SAP differences) still applies: it tells users whether SmartStock or SAP is wrong.
+
 ## Decision 1: which SAP storage location a floor count posts to, and with what quantity
 
 **Facts.**

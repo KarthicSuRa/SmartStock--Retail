@@ -216,3 +216,94 @@ The ground rules above still apply. Read `docs/DECISIONS.md` first: it states th
 4. **`src/app/(desktop)/admin/reconciliation/page.tsx`:** wait until WP-D is merged. The planner will do this part.
 
 **Your files:** `AutomationControls.tsx`, `admin/dead-letter/page.tsx`, `floor/count/[id]/page.tsx`.
+
+---
+
+# Phase 3: read-only to SAP except purchase requisitions (docs/DECISIONS.md, decision 0)
+
+The ground rules at the top still apply. Read decision 0 first.
+
+## WP-H (Sonnet): the SAP write policy
+
+1. **`_shared/erp-adapter/sap-adapter.ts`, write guard:**
+   - Add `private assertWriteAllowed(kind: 'PURCHASE_REQUISITION' | 'PURCHASE_ORDER' | 'GOODS_MOVEMENT' | 'PHYSICAL_INVENTORY')`.
+   - The allowed kinds are `this.config.metadata?.sap_write_policy?.allow`, default `['PURCHASE_REQUISITION']`.
+   - On refusal, throw a new `SapWriteNotAllowedError` (extends `NonRetryableError`, in `errors.ts`). The message says SmartStock is configured to write only purchase requisitions, and names the metadata key that would change it.
+   - Call the guard first in `postInventoryMovements`, `postPurchaseOrder`, `postEmergencyPO` and `postPhysicalInventoryDifference`, and in `postPurchaseRequisition` / `executeBatchPR` with `PURCHASE_REQUISITION`. Check whether other methods write (POST/PATCH/MERGE/DELETE) and guard them too.
+   - Add Deno tests.
+2. **`erp-emergency-po/index.ts`:** no longer creates a purchase order.
+   - Rename the behaviour to "urgent requisition" (keep the function name for compatibility).
+   - Stage or reuse a `staged_prs` row with priority critical.
+   - In level 1 (`purchasing_settings.mode = 'RECOMMEND'`, created by WP-I's migration 0910; treat a missing row as RECOMMEND), approve it and return `{status:'staged', staged_pr_id, note}`.
+   - In level 2, send it immediately as a purchase requisition. Reuse the requisition path that `erp-batch-execute` uses for one item: read `erp-batch-execute` and share code through a small `_shared` module if needed, without changing its behaviour otherwise. Return `{status:'sent', staged_pr_id, erp_pr_number}`.
+   - Respect the `sap_batch_execute` pause: if paused, stage only, and say so.
+   - Also respect `auto_release_critical` as it does today, if that matters for this path; read `_shared/automation.ts`.
+   - **API contract for the UI:** the response is `{ status: 'staged'|'sent'|'paused', staged_pr_id: string, erp_pr_number?: string, note?: string, error?: string }`.
+3. **`sap-batch-sync/index.ts`:** it posts goods movements and purchase orders, so make it refuse with HTTP 410 and a JSON message ("SmartStock does not post goods movements or purchase orders to SAP; see docs/DECISIONS.md decision 0"). Leave the rest of the file in place but unreachable, or reduce it to the refusal. Prefer the reduction, but keep the header comment explaining why.
+4. **`posting-worker/index.ts`:** jobs whose operation the policy refuses go to status `CANCELLED`, with `last_error_code = 'WRITE_NOT_ALLOWED'` and the message. They do not retry. Check that `CANCELLED` is a valid status (0350/0860).
+5. **`count-approval-handler/index.ts`:** remove the `enqueue_count_difference` call. The response's `sap_posting` becomes `{status:'not_posted', note:'SmartStock does not post stock corrections to SAP'}`, or remove it if nothing in `src/` reads it. Check with grep and report it; do not edit `src/`.
+6. **Verify:** deno check and deno test.
+
+**Your files:**
+- `sap-adapter.ts` and `errors.ts`, plus new tests;
+- `erp-emergency-po/`, `sap-batch-sync/`, `posting-worker/` and `count-approval-handler/`;
+- a new `_shared` module if needed.
+
+## WP-I (Sonnet): purchasing levels 1 and 2 end to end
+
+1. **Migration `0910_purchasing_levels.sql`:**
+   - `purchasing_settings` table (`tenant_id` PK, `mode text not null default 'RECOMMEND' check in ('RECOMMEND','SAP_REQUISITIONS')`, `changed_by`, `changed_at`, `reason`). RLS: tenant read; writes only through the RPC.
+   - `set_purchasing_mode(p_mode, p_reason)`: admin only, reason at least 5 characters. It upserts the row and audits through `log_user_action`.
+   - `staged_prs`: allow a new status `raised_in_sap`. Check the existing status check constraint and extend it. Add columns `raised_by`, `raised_at` and `sap_reference text`.
+   - `mark_raised_in_sap(p_staged_pr_id, p_sap_reference text default null)`: planner or manager roles (mirror who can approve in `procurement-actions`). Only `approved` → `raised_in_sap`. Audit it.
+2. **`erp-batch-execute/index.ts`:**
+   - In RECOMMEND mode, refuse live runs with 409: "Purchasing is in Recommend mode: raise approved requisitions in SAP and mark them Raised in SAP". Dry runs still work.
+   - In SAP_REQUISITIONS mode, send only `approved` requisitions whose `approved_at >= purchasing_settings.changed_at`. Older approvals may already have been raised by hand, so they are left for a person to mark or re-approve; report how many were left.
+3. **Reorder engine (`reorder-engine/` and `_shared/reorder-engine/`):**
+   - Make sure quantities in `staged_prs` with status `staged`, `manager_review`, `approved`, `raised_in_sap` or `sent` count as already on order, so the same need is not recommended twice. Read how inbound or open quantities are computed today, and change only what is needed.
+   - An item stops counting as on order when its goods receipt arrives, or after its lead time + review period has passed with no receipt. State which rule you implement.
+   - Add tests.
+4. **`procurement-actions`:** add an action `mark_raised` that calls the RPC (or performs the same checks) and returns `{status:'raised_in_sap'}`. Approval notes must match the mode: "Raise it in SAP and mark it Raised" (level 1) or "Sent to SAP in the next requisition batch" (level 2).
+5. **UI: `src/components/domain/ProcurementCenter.tsx` and `src/lib/procurement.ts`, plus other procurement screens that call these:**
+   - Show the current mode at the top. Admins change it through `set_purchasing_mode`, with a reason dialog (`ReasonDialog` from `@/components/ui/Live`).
+   - **Level 1:**
+     - approved rows get "Raised in SAP" (optional SAP number);
+     - "Download approved as CSV" (columns: plant, store, SKU, SAP material, description, quantity, unit, vendor, needed-by date, SmartStock reference);
+     - "Send to SAP" is hidden.
+   - **Level 2:** "Send approved to SAP now" (the existing button).
+   - **Urgent order** (`erp-emergency-po`): use the contract `{ status: 'staged'|'sent'|'paused', staged_pr_id, erp_pr_number?, note?, error? }` from WP-H, and stop showing a "PO number".
+   - Show `raised_in_sap` rows with who, when and the reference.
+6. **Verify:** deno check and deno test; apply 0910 twice to sstest, with a behaviour test; `npx tsc --noEmit -p .` and vitest.
+
+**Your files:**
+- `0910_purchasing_levels.sql`;
+- `erp-batch-execute/`, `reorder-engine/`, `_shared/reorder-engine/` and `procurement-actions/`;
+- `ProcurementCenter.tsx`, `src/lib/procurement.ts`, and any other procurement UI file you need. List them in your report.
+
+## WP-J (Sonnet): opening stock from SAP
+
+A new store's SmartStock figure starts at zero. The first SAP comparison would then flag every item, and every order recommendation would be wrong.
+
+1. **New Edge Function `supabase/functions/erp-opening-stock/index.ts`:** admin only, the same auth pattern as `erp-batch-stock-sync`. Body: `{ store_id, dry_run? }`.
+   - Read SAP unrestricted stock for the store's plant, summed over storage locations (`fetchStockBaselines`, stock type 01).
+   - Map SAP materials to `material_master`; reuse the padded and unpadded matching used in `erp-reconciliation`.
+   - For each material that SmartStock does **not** track yet at that store (no `inventory_position` row, or a row that has never had a checkpoint and has no events), apply an opening `SAP_CHECKPOINT` with SAP's quantity through the normal event path, so the ledger shows it. Read how `ingestion-gateway` and `projection-worker` accept events, and use the same insert into `inventory_events` that they process, with `source = 'SAP_OPENING_STOCK'` and an idempotency key `opening:<store>:<material>`.
+   - **Never touch an item SmartStock already tracks.**
+   - Return counts: `created`, `already_tracked`, `unmapped_sap_materials` (sample of 20), `zero_in_sap`.
+   - `dry_run` returns the same counts without writing.
+2. **Migration**, only if needed (`0920_opening_stock.sql`), for example an index or a uniqueness guard for the idempotency key.
+3. **UI, `src/app/(desktop)/admin/stores/page.tsx`:** for admins, add a "Load opening stock from SAP" button per store card. It runs a dry run first, shows the counts, then confirms and runs it.
+4. **Verify:** deno check and a deno test for the pure planning logic (put it in `plan.ts`, as `erp-batch-stock-sync` does); `npx tsc --noEmit -p .`; vitest.
+
+**Your files:** `erp-opening-stock/` (new), `0920_opening_stock.sql` if needed, `src/app/(desktop)/admin/stores/page.tsx`.
+
+## WP-K (Haiku): remove count posting from the screens
+
+1. **`src/components/domain/AutomationControls.tsx`:**
+   - Remove the `sap_post_count_differences` entry and its limit input.
+   - Update the `sap_batch_execute` texts: running is "Approved requisitions are created in SAP (purchasing level 2)"; paused is "Nothing is sent to SAP; approved requisitions wait".
+   - Keep the other controls unchanged.
+2. **`src/app/(desktop)/actions/page.tsx`:** remove the code that reads the `sap_post_count_differences` control and the messages about SAP posting. The approval notice says: "This corrects SmartStock's figure. SAP is not changed; SAP stock corrections stay with your SAP stocktake process." After approval, the toast must not mention SAP posting.
+3. **`src/app/(desktop)/admin/dead-letter/page.tsx`:** keep everything, but change the subtitle to "Purchase requisitions SAP refused or whose outcome is unknown, and earlier postings." Keep "Release to SAP".
+
+**Your files:** exactly these three.
