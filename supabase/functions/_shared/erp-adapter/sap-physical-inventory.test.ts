@@ -22,7 +22,7 @@ function setup(respond: (call: Call, n: number) => Response | Promise<Response>)
   const adapter = new SAPAdapter({
     base_url: "https://sap.example.test",
     auth_config: {},
-    metadata: {},
+    metadata: { sap_write_policy: { allow: ["PHYSICAL_INVENTORY"] } },
   } as any);
   (adapter as any).getAccessToken = async () => "test-token";
   const realFetch = globalThis.fetch;

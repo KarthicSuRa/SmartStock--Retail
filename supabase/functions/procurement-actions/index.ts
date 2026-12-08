@@ -4,7 +4,10 @@
 //   stage_from_alert  { alert_id, qty? }        planner  → staged_prs (BATCH)
 //   request_transfer  { alert_id, source_store_id, qty }
 //                                               planner  → staged_prs (STO)
-//   approve_pr        { staged_pr_id }          manager  → approved (sent in the daily SAP batch)
+//   approve_pr        { staged_pr_id }          manager  → approved (level 2: sent in the SAP batch;
+//                                                 level 1: a buyer raises it in SAP)
+//   mark_raised       { staged_pr_id, sap_reference? }
+//                                               planner  → raised_in_sap (approved only)
 //   reject_pr         { staged_pr_id, reason }  manager  → rejected
 //   acknowledge_alert { alert_id }              planner
 //   dismiss_alert     { alert_id, reason }      planner
@@ -20,6 +23,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { ProcurementGenerator } from "../_shared/reorder-engine/procurement-generator.ts"
+import { loadPurchasingSettings, approvalNote } from "../_shared/purchasing-mode.ts"
 import {
   requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES, PLANNER_ROLES,
 } from "../_shared/security/require-auth.ts"
@@ -156,6 +160,41 @@ Deno.serve(async (req) => {
       return json({ status: 'staged', staged_pr_id: stagedPrId })
     }
 
+    if (action === 'mark_raised') {
+      // Same checks as the mark_raised_in_sap RPC (0910); this function holds the
+      // service role, so it applies them itself and writes the audit row.
+      const denied = needs(PLANNER_ROLES, 'mark requisitions as raised in SAP')
+      if (denied) return denied
+      const reference = String(body.sap_reference ?? '').trim()
+      if (reference.length > 50) return json({ error: 'The SAP reference is at most 50 characters' }, 400)
+      const { data: pr, error } = await supabase
+        .from('staged_prs').select('id, status, fulfillment_method')
+        .eq('id', body.staged_pr_id ?? '').eq('tenant_id', tenantId).maybeSingle()
+      if (error) throw error
+      if (!pr) return json({ error: 'Requisition not found' }, 404)
+      if (pr.status !== 'approved') return json({ error: `Only an approved requisition can be marked raised in SAP (this one is ${pr.status})` }, 409)
+      if (pr.fulfillment_method === 'STO') return json({ error: 'A transfer is not a purchase requisition; book the stock transport in SAP' }, 409)
+      const { data: updated, error: updErr } = await supabase.from('staged_prs')
+        .update({ status: 'raised_in_sap', raised_by: userId, raised_at: new Date().toISOString(), sap_reference: reference || null })
+        .eq('id', pr.id).eq('status', 'approved').select('id')
+      if (updErr) throw updErr
+      if (!updated?.length) return json({ error: 'The requisition changed while you were marking it' }, 409)
+      const { error: auditErr } = await supabase.from('audit_log').insert({
+        tenant_id: tenantId,
+        actor_user_id: userId,
+        actor_name: userId ?? 'system',
+        actor_role: auth.ctx.role ?? null,
+        module_key: 'procurement',
+        action: 'Requisition marked raised in SAP',
+        entity_type: 'staged_pr',
+        entity_id: pr.id,
+        entity_label: reference || 'no SAP reference',
+        outcome: 'success',
+      })
+      if (auditErr) console.error('[procurement-actions] audit', auditErr)
+      return json({ status: 'raised_in_sap' })
+    }
+
     if (action === 'approve_pr' || action === 'reject_pr') {
       const denied = needs(MANAGER_ROLES, 'approve requisitions')
       if (denied) return denied
@@ -189,7 +228,9 @@ Deno.serve(async (req) => {
             note: `Transfer approved. Tasks created for ${from?.name ?? 'the sending store'} and ${to?.name ?? 'this store'}. Book the stock transport in SAP; it is not posted automatically.`,
           })
         }
-        return json({ status: 'approved', note: 'Sent to SAP in the next requisition batch' })
+        // The approval is already recorded; if the level cannot be read, say less.
+        const level = await loadPurchasingSettings(supabase, tenantId).catch(() => null)
+        return json({ status: 'approved', note: level ? approvalNote(level.mode) : 'Approved' })
       }
 
       const reason = String(body.reason ?? '').trim()

@@ -44,6 +44,17 @@ export class UnsupportedMovementError extends NonRetryableError {
   }
 }
 
+/**
+ * The connector refused a SAP write that docs/DECISIONS.md decision 0 does not
+ * allow. Nothing was sent to SAP, so nothing needs probing or retrying.
+ */
+export class SapWriteNotAllowedError extends NonRetryableError {
+  constructor(readonly kind: string, message: string) {
+    super(message);
+    this.name = "SapWriteNotAllowedError";
+  }
+}
+
 export function isOutcomeUnknown(err: unknown): boolean {
   if (err instanceof OutcomeUnknownError) return true;
   const e = err as { name?: string; message?: string } | undefined;
@@ -69,5 +80,5 @@ export function isNonRetryable(err: unknown): boolean {
   if (err instanceof NonRetryableError) return true;
   const e = err as { name?: string } | undefined;
   return e?.name === "NonRetryableError" || e?.name === "OutcomeUnknownError"
-    || e?.name === "SapConfigurationError" || e?.name === "UnsupportedMovementError";
+    || e?.name === "SapConfigurationError" || e?.name === "SapWriteNotAllowedError" || e?.name === "UnsupportedMovementError";
 }

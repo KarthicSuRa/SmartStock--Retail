@@ -6,11 +6,10 @@
 // 2. Marks the `operational_cases` and `workflow_tasks` as APPROVED.
 // 3. Emits a canonical `COUNT_ADJUSTMENT` event to `ingestion-gateway` with the approved signed variance.
 // 4. The projection worker applies the delta to `inventory_position`.
-// 5. For a floor count (the case carries `counted_qty`), queues the difference for SAP
-//    through `enqueue_count_difference` (a physical inventory document, posted by
-//    posting-worker). Nothing is queued when an administrator has paused
-//    `sap_post_count_differences`, nor when the manager accepted SAP's quantity
-//    (no count: SAP is already right).
+// 5. Nothing is posted to SAP (docs/DECISIONS.md decision 0: SmartStock writes only
+//    purchase requisitions). The response says so in `sap_posting`. The earlier
+//    `enqueue_count_difference` call was removed; the SQL function and the
+//    connector's physical inventory method remain but are dormant.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -184,40 +183,14 @@ Deno.serve(async (req: Request) => {
         .eq("tenant_id", scope.tenantId);
     }
 
-    // 6. Queue the difference for SAP. The SmartStock adjustment above is already
-    //    recorded, so a failure here is reported, not rolled back: the response
-    //    says plainly that SAP was not updated.
-    const countedQty = opCase.recommended_action?.counted_qty;
-    let sapPosting: { status: string; outbox_id?: string; message?: string };
-    if (countedQty === undefined || countedQty === null || !Number.isFinite(Number(countedQty))) {
-      sapPosting = { status: "not_applicable", message: "No floor count on this case (SAP's quantity was accepted); nothing to post to SAP." };
-    } else if (auth.ctx.kind !== "user") {
-      sapPosting = { status: "not_queued", message: "SAP posting needs a signed-in manager; this call was made by a service." };
-    } else {
-      const userDb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-        global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { data: queued, error: queueErr } = await userDb.rpc("enqueue_count_difference", {
-        p_case_id: case_id,
-        p_counted_qty: Number(countedQty),
-        p_note: `Approved by ${approver_id}`,
-      });
-      if (queueErr) {
-        console.error("[count-approval-handler] could not queue SAP count posting:", queueErr.message);
-        sapPosting = { status: "error", message: queueErr.message };
-      } else {
-        sapPosting = { status: String(queued?.status ?? "unknown"), outbox_id: queued?.outbox_id };
-      }
-    }
-
     return new Response(
       JSON.stringify({
         status: "approved_and_adjusted",
         case_id,
         variance_applied: varianceDelta,
         adjustment_event_id: gatewayData?.event_id,
-        sap_posting: sapPosting,
+        // docs/DECISIONS.md decision 0: SmartStock does not post stock corrections to SAP.
+        sap_posting: { status: "not_posted", note: "SmartStock does not post stock corrections to SAP" },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
     );

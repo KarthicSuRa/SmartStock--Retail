@@ -13,16 +13,30 @@ import { MasterTable } from '@/components/domain/MasterTable';
 import { ErrorBanner, Loading } from '@/components/ui/Live';
 import { supabase } from '@/lib/supabase';
 import { fetchPlanning, must, useLive } from '@/lib/live';
-import { formatAgo } from '@/lib/operations';
+import { formatAgo, invokeFunction } from '@/lib/operations';
 import { useStoreContext } from '@/hooks/useStoreContext';
 
 const ADMINS = new Set(['system_admin', 'tenant_admin', 'admin', 'integration_admin']);
 
 interface StoreRow { id: string; name: string; sap_plant_code: string | null; country_code: string | null; region_code: string | null; timezone: string | null; is_active: boolean | null; manager_name: string | null }
 
+interface OpeningStockResult {
+  dry_run: boolean;
+  created: number;
+  already_tracked: number;
+  unmapped_sap_materials: { count: number; sample: { sap_material: string; sap_qty: number }[] };
+  zero_in_sap: number;
+  failed: number;
+}
+
+// Per store: a dry-run preview waiting for confirmation, or the result of a real run.
+interface OpeningStockState { busy: boolean; preview?: OpeningStockResult; done?: OpeningStockResult; error?: string }
+
 export default function StoreHierarchyPage() {
   const { tenantId, verifiedRole } = useStoreContext();
   const canEdit = Boolean(verifiedRole && ADMINS.has(verifiedRole));
+  const [opening, setOpening] = React.useState<Record<string, OpeningStockState>>({});
+
 
   const data = useLive(async () => {
     const [stores, locations, planning] = await Promise.all([
@@ -42,6 +56,17 @@ export default function StoreHierarchyPage() {
   }, [], { stores: [] as StoreRow[], locations: [] as { plant_code: string; code: string; name: string }[], stats: new Map() }, Boolean(tenantId));
 
   const { stores, locations, stats } = data.data;
+
+  const runOpeningStock = async (storeId: string, dryRun: boolean) => {
+    setOpening((o) => ({ ...o, [storeId]: { busy: true } }));
+    const { data: result, error } = await invokeFunction<OpeningStockResult>('erp-opening-stock', { store_id: storeId, dry_run: dryRun });
+    if (error || !result) {
+      setOpening((o) => ({ ...o, [storeId]: { busy: false, error: error ?? 'No answer from the opening stock function.' } }));
+      return;
+    }
+    setOpening((o) => ({ ...o, [storeId]: dryRun ? { busy: false, preview: result } : { busy: false, done: result } }));
+    if (!dryRun) data.refresh();
+  };
   const plants = stores.filter((s) => s.sap_plant_code).map((s) => ({ value: s.sap_plant_code as string, label: `${s.sap_plant_code} · ${s.name}` }));
 
   return (
@@ -73,6 +98,40 @@ export default function StoreHierarchyPage() {
                   <div className="bg-[#F9FAFB] rounded p-1.5"><div className={`font-mono font-bold ${st?.out ? 'text-[#B42318]' : ''}`}>{st?.out ?? 0}</div><div className="text-[10px] text-[#667085]">out of stock</div></div>
                   <div className="bg-[#F9FAFB] rounded p-1.5"><div className="font-mono font-bold">{st?.last ? formatAgo(st.last) : '—'}</div><div className="text-[10px] text-[#667085]">last movement</div></div>
                 </div>
+                {canEdit && s.sap_plant_code && (() => {
+                  const o = opening[s.id];
+                  return (
+                    <div className="space-y-2 pt-2 border-t border-[#EAECF0]">
+                      <span className="text-[11px] font-semibold text-[#667085] block uppercase tracking-wider">Opening stock</span>
+                      {!o?.preview && (
+                        <button type="button" disabled={o?.busy} onClick={() => runOpeningStock(s.id, true)}
+                          className="text-xs font-semibold px-3 py-1.5 rounded border border-[#14706B] text-[#14706B] hover:bg-[#E8F4F3] disabled:opacity-50">
+                          {o?.busy ? 'Reading SAP…' : 'Load opening stock from SAP'}
+                        </button>
+                      )}
+                      {o?.error && <p className="text-xs text-[#B42318]">{o.error}</p>}
+                      {o?.preview && (
+                        <div className="space-y-2 text-xs text-[#344054]">
+                          <p><b>{o.preview.created}</b> items will get SAP&apos;s stock as their starting figure. <b>{o.preview.already_tracked}</b> items SmartStock already tracks are left alone. <b>{o.preview.zero_in_sap}</b> have no stock in SAP. <b>{o.preview.unmapped_sap_materials.count}</b> SAP materials are not in SmartStock.</p>
+                          <div className="flex gap-2">
+                            <button type="button" disabled={o.busy || o.preview.created === 0} onClick={() => runOpeningStock(s.id, false)}
+                              className="font-semibold px-3 py-1.5 rounded bg-[#14706B] text-white disabled:opacity-50">
+                              {o.busy ? 'Loading…' : `Load ${o.preview.created} items`}
+                            </button>
+                            <button type="button" disabled={o.busy} onClick={() => setOpening((x) => ({ ...x, [s.id]: { busy: false } }))}
+                              className="font-semibold px-3 py-1.5 rounded border border-[#D0D5DD] text-[#344054]">Cancel</button>
+                          </div>
+                        </div>
+                      )}
+                      {o?.done && (
+                        <p className="text-xs text-[#344054]">
+                          Loaded {o.done.created} items from SAP; {o.done.already_tracked} were already tracked and not touched.
+                          {o.done.failed > 0 ? ` ${o.done.failed} failed; run it again to retry them.` : ''} Figures appear within a minute, once the projection worker has processed them.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div className="space-y-1 pt-2 border-t border-[#EAECF0]">
                   <span className="text-[11px] font-semibold text-[#667085] block uppercase tracking-wider">Storage locations</span>
                   {locs.length === 0 ? <p className="text-xs text-[#667085]">None set up.</p> : locs.map((l) => (

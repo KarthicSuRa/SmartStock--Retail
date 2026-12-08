@@ -14,7 +14,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { AdapterFactory } from "../_shared/erp-adapter/factory.ts";
 import { PostingStatusResult } from "../_shared/erp-adapter/types.ts";
-import { isOutcomeUnknown, isNonRetryable, NonRetryableError, OutcomeUnknownError } from "../_shared/erp-adapter/errors.ts";
+import { isOutcomeUnknown, isNonRetryable, NonRetryableError, OutcomeUnknownError, SapWriteNotAllowedError } from "../_shared/erp-adapter/errors.ts";
+import { assertSapWriteAllowed, writeKindForOperation } from "../_shared/erp-adapter/write-policy.ts";
 import { requireAuth, authFailureResponse } from "../_shared/security/require-auth.ts";
 import { decideCountPosting } from "../_shared/reconciliation/count-posting.ts";
 
@@ -67,6 +68,7 @@ Deno.serve(async (req: Request) => {
     let deadLetterCount = 0;
     let skippedCount = 0;
     let heldCount = 0;
+    let cancelledCount = 0;
 
     for (const job of candidates || []) {
       // 2. Optimistic claim: the update only applies while the row is still
@@ -95,6 +97,21 @@ Deno.serve(async (req: Request) => {
       try {
         const adapter = await AdapterFactory.getAdapterForTenant(job.tenant_id, supabase);
         const simulated = adapter.simulated;
+
+        // Decision 0: refuse operations the SAP write policy does not allow
+        // before any SAP read or write. The adapter enforces the same policy;
+        // checking here keeps a refused job from being held, retried or probed.
+        const writeKind = writeKindForOperation(job.operation_type);
+        if (writeKind && !simulated) {
+          const { data: policyCfg, error: policyErr } = await supabase
+            .from("erp_configurations")
+            .select("metadata")
+            .eq("tenant_id", job.tenant_id)
+            .eq("connection_status", "active")
+            .maybeSingle();
+          if (policyErr) throw new Error(`erp_configurations read failed: ${policyErr.message}`);
+          assertSapWriteAllowed(policyCfg?.metadata, writeKind);
+        }
 
         if (job.operation_type === "POST_GOODS_ISSUE_551") {
           const movements = job.payload?.movements || [];
@@ -311,6 +328,24 @@ Deno.serve(async (req: Request) => {
           throw new Error(`Unsupported operation_type '${job.operation_type}' for outbox job ${job.id}.`);
         }
       } catch (err: any) {
+        // ---- Refused by the SAP write policy (decision 0) -----------------
+        // Nothing was sent. Cancel it: retrying cannot help and a person has
+        // nothing to reconcile.
+        if (err instanceof SapWriteNotAllowedError || err?.name === "SapWriteNotAllowedError") {
+          await supabase
+            .from("integration_outbox")
+            .update({
+              status: "CANCELLED",
+              locked_at: null,
+              locked_by: null,
+              last_error_code: "WRITE_NOT_ALLOWED",
+              last_error_details: { error: err.message, attempt: currentAttempt, cancelled_at: new Date().toISOString() },
+            })
+            .eq("id", job.id);
+          cancelledCount++;
+          continue;
+        }
+
         // ---- "We do not know whether SAP committed" -----------------------
         if (isOutcomeUnknown(err)) {
           // A deterministic BKTXT was written with the material document, so
@@ -425,6 +460,7 @@ Deno.serve(async (req: Request) => {
         dead_lettered: deadLetterCount,
         outcome_unknown: unknownCount,
         held_for_review: heldCount,
+        cancelled_write_not_allowed: cancelledCount,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
     );

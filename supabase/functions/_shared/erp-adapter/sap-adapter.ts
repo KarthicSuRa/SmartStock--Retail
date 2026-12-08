@@ -59,6 +59,7 @@ import {
   isNonRetryable, isTransportFailure,
 } from './errors.ts';
 
+import { assertSapWriteAllowed } from './write-policy.ts';
 import type { PhysicalInventoryDifference, PhysicalInventoryPostResult, SapLocationStock } from './types.ts';
 import type { BatchStockRow, BatchExpiry } from './types.ts';
 
@@ -199,6 +200,19 @@ export class SAPAdapter extends BaseERPAdapter {
   constructor(config: ERPConfig) {
     super(config);
     this.authConfig = config.auth_config as SAPAuthConfig;
+  }
+
+  // ==================== WRITE POLICY ====================
+
+  /**
+   * docs/DECISIONS.md decision 0: SmartStock reads SAP and writes only purchase
+   * requisitions. Every method that writes to SAP calls this before it builds or
+   * sends anything. An administrator can widen the policy deliberately with
+   * erp_configurations.metadata.sap_write_policy.allow, e.g.
+   * ['PURCHASE_REQUISITION', 'PHYSICAL_INVENTORY'].
+   */
+  private assertWriteAllowed(kind: 'PURCHASE_REQUISITION' | 'PURCHASE_ORDER' | 'GOODS_MOVEMENT' | 'PHYSICAL_INVENTORY'): void {
+    assertSapWriteAllowed(this.config.metadata, kind);
   }
 
   // ==================== REQUEST PLUMBING ====================
@@ -615,6 +629,7 @@ export class SAPAdapter extends BaseERPAdapter {
    * document, and Digital Access is measured per created document line item.
    */
   async postInventoryMovements(movements: InventoryMovement[]): Promise<BatchResult<InventoryMovement>> {
+    this.assertWriteAllowed('GOODS_MOVEMENT');
     if (movements.length === 0) return this.createBatchResult(movements, []);
 
     const slots: MovementOutcome[] = new Array(movements.length);
@@ -1002,6 +1017,7 @@ export class SAPAdapter extends BaseERPAdapter {
   async postPurchaseRequisition(
     pr: PurchaseRequisition,
   ): Promise<{ success: boolean; erp_pr_number?: string; errors?: string[] }> {
+    this.assertWriteAllowed('PURCHASE_REQUISITION');
     const items = pr.items ?? [];
     if (items.length === 0) {
       return { success: false, errors: ['Purchase requisition contains no items.'] };
@@ -1076,6 +1092,7 @@ export class SAPAdapter extends BaseERPAdapter {
     deliveryDate?: string;
     estimatedPrice?: number;
   }>): Promise<BatchResult<any>> {
+    this.assertWriteAllowed('PURCHASE_REQUISITION');
     if (items.length === 0) return this.createBatchResult(items, []);
 
     const batchBoundary = newBoundary('batch');
@@ -1177,6 +1194,7 @@ export class SAPAdapter extends BaseERPAdapter {
   }
 
   async postPurchaseOrder(po: PurchaseOrder): Promise<{ success: boolean; erp_po_number?: string; errors?: string[] }> {
+    this.assertWriteAllowed('PURCHASE_ORDER');
     if (po.po_type === 'UB') {
       // Stock transport orders are not creatable through
       // API_PURCHASEORDER_PROCESS_SRV in every release. SAP shipped the
@@ -1263,6 +1281,7 @@ export class SAPAdapter extends BaseERPAdapter {
   }
 
   async postEmergencyPO(po: PurchaseOrder): Promise<{ success: boolean; erp_po_number?: string; errors?: string[] }> {
+    this.assertWriteAllowed('PURCHASE_ORDER');
     return this.postPurchaseOrder(po);
   }
 
@@ -1282,6 +1301,7 @@ export class SAPAdapter extends BaseERPAdapter {
    * PI document); a transport failure at any step is outcome-unknown.
    */
   override async postPhysicalInventoryDifference(item: PhysicalInventoryDifference): Promise<PhysicalInventoryPostResult> {
+    this.assertWriteAllowed('PHYSICAL_INVENTORY');
     const problems: string[] = [];
     if (!item.plant) problems.push('plant is missing');
     if (!item.storage_location) problems.push('storage location is missing');

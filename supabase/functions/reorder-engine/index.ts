@@ -22,6 +22,7 @@ import {
   PersistedForecastRow,
   selectForecastVersion,
 } from "../_shared/reorder-engine/forecast-trust.ts"
+import { computeOnOrder, ON_ORDER_STATUSES, requisitionClock } from "../_shared/reorder-engine/on-order.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 import { loadControls } from "../_shared/automation.ts"
 
@@ -31,8 +32,6 @@ const corsHeaders = {
 }
 
 const MODEL_VERSION = 'reorder-v2-gated'
-// Requisitions still on order: staged, in review, approved, or sent to SAP and accepted.
-const OPEN_PR_STATUSES = ['staged', 'manager_review', 'approved', 'submitted_to_erp', 'erp_accepted']
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -221,18 +220,32 @@ Deno.serve(async (req) => {
 
         const currentStock = Number(material.available_qty ?? 0)
 
-        // Avoid double-ordering stock that is already on a staged requisition.
+        // Avoid double-ordering what is already on order: recommended, approved,
+        // raised in SAP by hand, or created in SAP, until it is received or
+        // lead time + review period have passed (on-order.ts).
         const { data: openPRs, error: inboundError } = await supabase
           .from('staged_prs')
-          .select('qty_rounded')
+          .select('qty_rounded, status, created_at, approved_at, submitted_at, raised_at')
           .eq('tenant_id', tenantId)
           .eq('store_id', stoId)
           .eq('material_id', matId)
-          .in('status', OPEN_PR_STATUSES)
-        if (inboundError) console.warn('[reorder-engine] inbound PR lookup failed:', inboundError.message)
-        const inboundQty = (openPRs ?? []).reduce(
-          (sum: number, row: any) => sum + Number(row.qty_rounded ?? 0), 0,
-        )
+          .in('status', [...ON_ORDER_STATUSES])
+        if (inboundError) throw new Error(`Open requisitions could not be read: ${inboundError.message}`)
+        const starts = (openPRs ?? []).map((r: any) => requisitionClock(r)).filter((t: number | null): t is number => t != null)
+        let receiptTimes: number[] = []
+        if (starts.length) {
+          const { data: receipts, error: receiptError } = await supabase
+            .from('goods_receipts')
+            .select('posted_at')
+            .eq('tenant_id', tenantId)
+            .eq('store_id', stoId)
+            .eq('material_id', matId)
+            .gte('posted_at', new Date(Math.min(...starts)).toISOString())
+          if (receiptError) throw new Error(`Goods receipts could not be read: ${receiptError.message}`)
+          receiptTimes = (receipts ?? []).map((r: any) => Date.parse(r.posted_at)).filter(Number.isFinite)
+        }
+        const onOrder = computeOnOrder(openPRs ?? [], receiptTimes, Date.now(), leadTimeDays, reviewPeriodDays)
+        const inboundQty = onOrder.qty
 
         const runoutDays = forecastVelocity > 0 ? currentStock / forecastVelocity : 999
         let alertType: string | null = null
@@ -343,6 +356,8 @@ Deno.serve(async (req) => {
           target_level: targetLevel,
           current_stock: currentStock,
           inbound_qty: inboundQty,
+          on_order_received_excluded: onOrder.received,
+          on_order_expired_excluded: onOrder.expired,
           runout_days: Number(runoutDays.toFixed(2)),
         }
 
