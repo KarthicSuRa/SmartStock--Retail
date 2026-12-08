@@ -90,7 +90,7 @@ export default function DeadLetterConsolePage() {
     <div className="space-y-6">
       <PageHeader
         title="Failed SAP Work"
-        subtitle="Postings SAP refused or whose outcome is unknown, and requisitions the batch could not create. Nothing here is retried blindly."
+        subtitle="Purchase requisitions SAP refused or whose outcome is unknown, and earlier postings."
         badge={<Badge status={outbox.length + dlq.length ? 'critical' : 'healthy'} size="sm">{outbox.length + dlq.length} open</Badge>}
       />
       <ErrorBanner error={data.error} onRetry={data.refresh} />
