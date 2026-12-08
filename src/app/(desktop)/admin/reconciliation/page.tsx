@@ -56,10 +56,15 @@ interface ReconRow {
   explained: number;
   unexplained: number;
   pendingScrap: number;
-  pendingReturns: number;
+  posSales: number;
+  posReturns: number;
   inTransit: number;
-  /** Signed parts of `explained`; null for records written before returns and transfers were tracked. */
-  explainedBy: { scrap: number; in_transit: number; returns: number } | null;
+  posCutoff: string | null;
+  posCutoffSource: string | null;
+  posCutoffStale: boolean;
+  posCutoffNote: string | null;
+  /** Signed parts of `explained`; null for records written before the parts were stored. */
+  explainedBy: { scrap: number; pos_net: number } | null;
   exposure: number | null;
   confidence: number | null;
   status: string;
@@ -176,13 +181,18 @@ export default function ReconciliationConsolePage() {
       explained: Number(r.explained_variance),
       unexplained: Number(r.unexplained_variance),
       pendingScrap: Number(ex.pending_scrap_qty ?? 0),
-      pendingReturns: Number(ex.pending_return_qty ?? 0),
+      posSales: Number(ex.pos_unposted_sales_qty ?? 0),
+      posReturns: Number(ex.pending_return_qty ?? 0),
       inTransit: Number(ex.in_transit_qty ?? 0),
+      posCutoff: ex.pos_cutoff ?? null,
+      posCutoffSource: ex.pos_cutoff_source ?? null,
+      posCutoffStale: Boolean(ex.pos_cutoff_stale),
+      posCutoffNote: ex.pos_cutoff_note ?? null,
       explainedBy: ex.explained_by
         ? {
             scrap: Number(ex.explained_by.scrap ?? 0),
-            in_transit: Number(ex.explained_by.in_transit ?? 0),
-            returns: Number(ex.explained_by.returns ?? 0),
+            // Records from before 0890 stored returns separately; they were POS timing too.
+            pos_net: Number(ex.explained_by.pos_net ?? ex.explained_by.returns ?? 0),
           }
         : null,
       exposure: ex.financial_exposure != null ? Number(ex.financial_exposure) : null,
@@ -377,7 +387,7 @@ export default function ReconciliationConsolePage() {
           <span className="text-lg font-bold text-[#039855]">{totals.matched.toLocaleString()}</span>
         </div>
         <div className="op-card p-4 bg-white">
-          <span className="text-[11px] font-sans text-[#667085] block">Explained (scrap, returns or transfers not yet in SAP)</span>
+          <span className="text-[11px] font-sans text-[#667085] block">Explained (scrap and POS sales not yet in SAP)</span>
           <span className="text-lg font-bold text-[#1570EF]">{totals.explained.toLocaleString()}</span>
         </div>
         <div className="op-card p-4 bg-white border-[#FECDCA] bg-[#FEF3F2]/30">
@@ -465,13 +475,11 @@ export default function ReconciliationConsolePage() {
                   <span>{signed(selectedRow.explainedBy ? selectedRow.explainedBy.scrap : selectedRow.explained)}</span>
                 </div>
                 <div className="flex justify-between text-[#475467]">
-                  <span>Customer returns taken back, not yet in SAP ({fmt(selectedRow.pendingReturns)} since the last SAP stock snapshot):</span>
-                  <span>{signed(selectedRow.explainedBy?.returns ?? 0)}</span>
+                  <span>POS sales and returns not yet in SAP ({fmt(selectedRow.posSales)} sold, {fmt(selectedRow.posReturns)} returned {selectedRow.posCutoffSource === 'SAP' && selectedRow.posCutoff ? `since SAP's last POS posting, ${new Date(selectedRow.posCutoff).toLocaleString()}` : 'since the last SAP stock snapshot (SAP has no POS postings for this store)'}):</span>
+                  <span>{signed(selectedRow.explainedBy?.pos_net ?? 0)}</span>
                 </div>
-                <div className="flex justify-between text-[#475467]">
-                  <span>Transfers in flight ({fmt(selectedRow.inTransit)} in transit):</span>
-                  <span>{signed(selectedRow.explainedBy?.in_transit ?? 0)}</span>
-                </div>
+                {selectedRow.posCutoffStale && <p className="text-[11px] font-sans text-[#B54708]">SAP could not be asked for its last POS posting on this run; an earlier value was used.{selectedRow.posCutoffNote ? ` ${selectedRow.posCutoffNote}` : ''}</p>}
+                {selectedRow.inTransit > 0 && <p className="text-[11px] font-sans text-[#667085]">{fmt(selectedRow.inTransit)} units are in transit to the store. They are in neither SAP's available stock nor SmartStock's, so they explain nothing here.</p>}
                 <div className="flex justify-between text-[#D92D20] font-bold pt-1 border-t border-[#F2F4F7]">
                   <span>Unexplained:</span>
                   <span>{signed(selectedRow.unexplained)}</span>
@@ -486,7 +494,7 @@ export default function ReconciliationConsolePage() {
               <span className="text-[10px] uppercase font-semibold text-[#14706B] tracking-wider block">Next step</span>
               <p className="text-xs font-semibold text-[#101828]">
                 {selectedRow.unexplained === 0
-                  ? 'No action needed. The difference clears when SAP posts the pending scrap or return, or the transfer arrives.'
+                  ? 'No action needed. The difference clears when SAP receives the pending scrap and the store\'s POS sales and returns.'
                   : 'Count the item. A manager then approves the adjustment in Actions, or accepts the SAP quantity there.'}
               </p>
             </div>

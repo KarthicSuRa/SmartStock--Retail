@@ -4,7 +4,7 @@ import { BaseERPAdapter } from './base-adapter.ts';
 import { 
   ERPConfig, InventoryMovement, PurchaseRequisition, PurchaseOrder, BatchResult, 
   ReconciliationResult, MaterialMaster, StockBaseline, VendorInfo, GoodsReceipt, POFilter,
-  PhysicalInventoryDifference, PhysicalInventoryPostResult 
+  PhysicalInventoryDifference, PhysicalInventoryPostResult, SapLocationStock 
 } from './types.ts';
 
 export class MockAdapter extends BaseERPAdapter {
@@ -96,6 +96,16 @@ export class MockAdapter extends BaseERPAdapter {
   override async postPhysicalInventoryDifference(_item: PhysicalInventoryDifference): Promise<PhysicalInventoryPostResult> {
     await this.delay();
     return { success: true, simulated: true };
+  }
+
+  /** Simulated: the mock has no SAP POS postings. */
+  override async fetchLatestPosPosting(_plant: string): Promise<string | null> {
+    return null;
+  }
+
+  /** Simulated: the mock holds no stock in other storage locations. */
+  override async fetchUnrestrictedStockByLocation(_plant: string, _material: string): Promise<SapLocationStock[]> {
+    return [];
   }
 
   async fetchPurchaseOrders(filters?: POFilter): Promise<PurchaseOrder[]> { return []; }

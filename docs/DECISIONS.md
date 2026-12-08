@@ -36,6 +36,11 @@ So a count is a **whole-store count**. Posting it against the item's mapped bin,
   `counted + (POS sales − POS returns recorded after SAP's last POS posting and before the count) + (scraps recorded before the count and still waiting to be posted to SAP)`.
 
   Without this, the overnight POS posting deducts sales that happened before the count a second time. The count would be "posted correctly" and SAP would still be wrong the next morning.
+- **Refinements made during implementation:**
+  - **The POS term is signed.** If SAP's POS posting landed after the count but before the SAP posting, the sales between the count and that posting are already in SAP's book, so they are subtracted instead.
+  - **When SAP receives no POS postings for the plant, the term is 0.** Nothing will ever deduct those sales, so the count is posted as counted.
+  - **A stale POS cutoff holds the posting.** If SAP cannot be asked for its last POS posting right now, the posting is held rather than guessed.
+  - **Partial counts are never posted.** A count marked "could not reach every location" reopens the case for a full recount.
 - **Large differences are held.** A difference whose value exceeds the tenant's limit (`count_post_value_limit`, default 500 in the material's currency; no price means held) goes to `MANUAL_REVIEW`. An administrator releases or cancels it on the Failed SAP Work page. Inventory differences hit profit and loss, and SAP will not take them back.
 
 ## Decision 2: the SAP API details

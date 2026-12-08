@@ -169,9 +169,11 @@ Deno.serve(async (req) => {
         plantCode: store.sap_plant_code ?? null,
         source: 'erp-reconciliation',
         lines: scoped,
+        // SAP's last POS posting is read once for this run (stored in sap_pos_posting_watermarks).
+        adapter,
       })
     } else {
-      // Preview: unposted scraps are not looked up, so nothing is "explained".
+      // Preview: unposted scraps and POS timing are not looked up, so nothing is "explained".
       const previewLines = scoped.map((l) => ({
         ...classifyVariance({ expectedQty: l.expectedQty, sapQty: l.sapQty, unitPrice: l.unitPrice }),
         material_id: l.materialId, sku: l.sku, expected_qty: l.expectedQty, sap_qty: l.sapQty,

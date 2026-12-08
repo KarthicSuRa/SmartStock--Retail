@@ -140,10 +140,20 @@ Users provisioned the documented way (`app_metadata.tenant_id` only) now get the
 - **Replenishment settings** per store and item are edited at `/admin/policies/item-settings`; only planners and admins can save.
 - The floor bottom bar shows the number of open tasks.
 
+### Decisions applied (0890, 0900; see `docs/DECISIONS.md`)
+- **Count postings leave SAP right.**
+  - The difference goes to the store's sales storage location, set under Stores → Storage locations "Sales floor"; without one, the SAP connection's default location is used.
+  - The quantity is the count minus SAP's stock in the plant's other locations.
+  - It is corrected for POS sales SAP had not yet received at the count, or had already received after it.
+  - It is held for an administrator when that would be negative, when the value is above the limit (Automation controls; default 500), when there is no price, or when SAP's last POS posting cannot be read.
+- **Explanations are about POS timing.** SAP differences are explained by scraps and by POS sales and returns since SAP's last POS posting at the plant (read from SAP). In-transit stock is shown but explains nothing.
+- **Partial counts need a recount.** A count marked "could not reach every location" is recorded but never offered for approval or posted.
+- **Batches from SAP.** `erp-batch-stock-sync` (nightly at 02:50 once schedules are on) loads the batches SAP holds, with their expiry dates. Goods-receipt reversals (102) reduce their batch.
+
 ### Build, tests, deployment
 - Migrations renumbered to a 4-digit sequence (section 3).
 - A single `next.config.js`. The ignored `next.config.ts` was merged in, with `optimizePackageImports` corrected.
-- `npm test` (Vitest, 42 tests) and `npm run test:edge` (Deno, 83 tests) both pass. CI is in `.github/workflows/ci.yml`.
+- `npm test` (Vitest, 42 tests) and `npm run test:edge` (Deno, 112 tests) both pass. CI is in `.github/workflows/ci.yml`.
 - `.env.example`, `supabase/config.toml`, and opt-in job scheduling (`0830_job_scheduling.sql`).
 - CLI and Netlify local state (`supabase/.temp`, `.netlify`) are no longer committed.
 
@@ -192,7 +202,7 @@ If the remote lists old versions (`01`, `02`, … `81`), mark them reverted and 
 ```bash
 supabase migration repair --status reverted 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 018 019 020 021 022 023 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81
 supabase migration repair --status applied 0010 0020 0030 0040 0050 0060 0070 0080 0090 0100 0110 0120 0130 0140 0150 0160 0170 0180 0190 0200 0210 0220 0230 0240 0241 0242 0243 0244 0245 0246 0250 0260 0270 0280 0290 0300 0310 0320 0330 0340 0350 0360 0370 0380 0390 0400 0410 0420 0430 0440 0450 0460 0470 0480 0490 0500 0510 0520 0530 0540 0550 0560 0570 0580 0590 0600 0610 0620 0630 0640 0650 0660 0670 0680 0690 0700 0710 0720 0730 0735 0740 0750 0760 0770 0780 0790 0800 0810
-supabase db push                   # applies 0820 to 0880
+supabase db push                   # applies 0820 to 0900
 ```
 
 If the history is empty, run only the `--status applied` line. Apply `0820` in a quiet period: users must be provisioned (section 2) right after, or they will see empty screens.
@@ -223,13 +233,17 @@ Jobs that create SAP documents (`erp-batch-execute`, `sap-batch-sync`) are delib
 |---|---|---|
 | Batches exist only for receipts from now on | Stock received before 0880 has no batch record; reversed receipts (movement 102) are skipped | Expiry lists fill as new SAP goods receipts arrive |
 | Stock never shown below zero | `estimated_on_hand` is kept at ≥ 0 by design (a property test requires it), so a sale past zero is absorbed rather than shown as negative stock | A count or SAP comparison corrects it; mention if asked |
-| Migrations `0840` to `0880` and the changed Edge Functions must be deployed | They add the planning view, the read policies for the live screens, automation controls, admin RPCs and the `admin-users` function. Functions changed: `procurement-actions`, `posting-worker`, `count-approval-handler`, `projection-worker`, `admin-users`, `auth-store-claims`, `reorder-engine`, `erp-batch-execute`, `pos-replay-quarantine`, `erp-goods-receipt`, `erp-master-sync` | Screens show a load error until deployed. Run `scripts/deploy-supabase.sh` |
+| Migrations `0840` to `0900` and the changed Edge Functions must be deployed | They add the planning view, the read policies for the live screens, automation controls, admin RPCs and the `admin-users` function. Functions changed: `erp-batch-stock-sync` (new), `erp-reconciliation`, `procurement-actions`, `posting-worker`, `count-approval-handler`, `projection-worker`, `admin-users`, `auth-store-claims`, `reorder-engine`, `erp-batch-execute`, `pos-replay-quarantine`, `erp-goods-receipt`, `erp-master-sync` | Screens show a load error until deployed. Run `scripts/deploy-supabase.sh` |
 | Inviting users by email | `admin-users` uses Supabase `inviteUserByEmail`, which needs SMTP and the site URL / redirect URLs set in Supabase Auth settings | Without SMTP, create the user in the Supabase dashboard and then grant access in `/admin/users` |
 | Scheduled jobs are off until enabled | Section 4 | Feeds, POS health and context stay empty until the jobs run |
 | `/demo` is a scripted storyboard | By design | Labelled "Simulated data" |
 | Assumptions in the SAP-difference explanations | POS returns are assumed to reach SAP only through its stock snapshot. `in_transit_qty` is assumed to be stock SAP has moved but the store has not received | Check against how your SAP handles returns and in-transit stock |
 | STO posting to SAP | Needs SAP's stock-transport-order API; not implemented | Do not claim it |
-| Count-difference posting to SAP has not been tested against a real SAP system | Built against SAP's published API spec. Unverified: `If-Match` on the count update, zero counts, the reference-number length, and whether `PostDifferences` needs a posting date. The storage location comes from the item's mapped bin (often back store `0002`); confirm which location a floor count refers to | Keep the switch off until a test posting in the SAP sandbox succeeds |
+| Count-difference posting to SAP has not been tested against a real SAP system | Built against SAP's published API specs. Confirm in the sandbox: the physical inventory steps, the ETag on the count update, zero counts; the POS-posting read (`A_MaterialDocumentItem` filtered on 251/252, header `CreationDate`/`CreationTime`); and the per-location stock read | Keep the switch off until a test posting in the SAP sandbox succeeds |
+| SAP system time zone | SAP returns creation times without a zone. Set `erp_configurations.metadata.sap_defaults.systemTimeZone` (for example `Europe/Amsterdam`); without it they are read as UTC and the POS cutoff is off by the offset | Set it before enabling count posting |
+| Mark the sales storage location per store | Stores → Storage locations → "Sales floor (count postings)", at most one per plant | Without it the connection's default location (`0001`) is used |
+| Value limit has no currency | `material_master` has no currency; the limit is compared with standard price × units | Use one currency per tenant |
+| Batch expiry source | `API_BATCH_SRV` `A_Batch` `ShelfLifeExpirationDate`, not checked against your system's metadata | Run `erp-batch-stock-sync` once in the sandbox and check the counts it returns |
 | Migration files cannot rebuild the schema from scratch | Schema drift (section 3) | None for the demo; blocks staging/DR from migrations |
 | `docs/LOAD_TEST_RESULTS.md` figures | No raw results or run logs in the repository to reproduce them | Do not quote them |
 | Supabase URL/key fallback in `src/lib/supabase.ts` | Kept so the deployed site keeps working if Netlify env vars are missing (the key is a public publishable key) | Set `NEXT_PUBLIC_SUPABASE_*` in Netlify, then the fallback can be removed |

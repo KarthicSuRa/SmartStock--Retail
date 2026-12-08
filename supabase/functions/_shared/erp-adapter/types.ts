@@ -289,6 +289,12 @@ export interface PhysicalInventoryPostResult {
   errors?: string[];
 }
 
+/** Unrestricted-use stock of one material in one storage location of a plant, as SAP reports it. */
+export interface SapLocationStock {
+  storage_location: string;
+  quantity: number;
+}
+
 // ==================== ADAPTER INTERFACE ====================
 
 export interface IERPAdapter {
@@ -336,6 +342,16 @@ export interface IERPAdapter {
    * (create, enter count, post difference). One call = one SAP PI document.
    */
   postPhysicalInventoryDifference(item: PhysicalInventoryDifference): Promise<PhysicalInventoryPostResult>;
+
+  /**
+   * When SAP last received POS sales at the plant: the latest material document
+   * with goods movement type 251 or 252. ISO timestamp, or null when SAP has none.
+   * Throws when SAP cannot be read (never returns a guess).
+   */
+  fetchLatestPosPosting(plant: string): Promise<string | null>;
+
+  /** Unrestricted-use stock of one material per storage location of the plant. */
+  fetchUnrestrictedStockByLocation(plant: string, material: string): Promise<SapLocationStock[]>;
 
   // Procurement (Inbound from ERP)
   fetchPurchaseOrders(filters?: POFilter): Promise<PurchaseOrder[]>;
@@ -410,4 +426,36 @@ export interface ReconciliationResult {
     local_qty: number;
     diff: number;
   }>;
+}
+
+// ==================== BATCH STOCK (SAP batch backfill) ====================
+
+/** Stock of one batch in one storage location and stock type (A_MatlStkInAcctMod, Batch not empty). */
+export interface BatchStockRow {
+  /** SAP material number, as SAP returns it (usually zero-padded). */
+  sku: string;
+  erp_plant: string;
+  erp_storage_location: string;
+  batch_number: string;
+  /** SAP InventoryStockType: 01 unrestricted-use, 02 quality inspection, 07 blocked, ... */
+  stock_type: string;
+  quantity: number;
+  /** MaterialBaseUnit when SAP returns it. */
+  uom?: string;
+}
+
+/** Expiry data of one SAP batch (API_BATCH_SRV A_Batch). Dates are raw SAP values; parse with parseSapDate. */
+export interface BatchExpiry {
+  sku: string;
+  batch_number: string;
+  /** SAP BatchIdentifyingPlant; empty when the batch is unique at client level. */
+  erp_plant: string;
+  shelf_life_expiration_date?: string;
+  manufacture_date?: string;
+}
+
+/** Adapters that can read batch stock and batch expiry. Only the SAP adapter implements it. */
+export interface BatchStockProvider {
+  fetchBatchStock(plant: string): Promise<BatchStockRow[]>;
+  fetchBatchExpiry(materials: string[], plant: string): Promise<BatchExpiry[]>;
 }

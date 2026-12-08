@@ -16,6 +16,7 @@ import { AdapterFactory } from "../_shared/erp-adapter/factory.ts";
 import { PostingStatusResult } from "../_shared/erp-adapter/types.ts";
 import { isOutcomeUnknown, isNonRetryable, NonRetryableError, OutcomeUnknownError } from "../_shared/erp-adapter/errors.ts";
 import { requireAuth, authFailureResponse } from "../_shared/security/require-auth.ts";
+import { decideCountPosting } from "../_shared/reconciliation/count-posting.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,6 +24,9 @@ const corsHeaders = {
 };
 
 const DEFAULT_MAX_ATTEMPTS = 8;
+/** Hold count differences worth more than this unless the tenant set automation_controls.limit_value (decision 1). */
+const DEFAULT_COUNT_POST_VALUE_LIMIT = 500;
+const DEFAULT_STORAGE_LOCATION = "0001";
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
@@ -62,6 +66,7 @@ Deno.serve(async (req: Request) => {
     let unknownCount = 0;
     let deadLetterCount = 0;
     let skippedCount = 0;
+    let heldCount = 0;
 
     for (const job of candidates || []) {
       // 2. Optimistic claim: the update only applies while the row is still
@@ -175,19 +180,83 @@ Deno.serve(async (req: Request) => {
         } else if (job.operation_type === "POST_PHYSICAL_INVENTORY_DIFF") {
           const p = job.payload ?? {};
           const qty = Number(p.counted_qty);
-          if (!p.plant || !p.storage_location || !p.material || !p.uom || p.counted_qty == null || !Number.isFinite(qty)) {
+          const countedAt = p.counted_at ? Date.parse(String(p.counted_at)) : NaN;
+          if (
+            !p.plant || !p.material || !p.uom || !p.store_id || !p.material_id || !p.sku ||
+            p.counted_qty == null || !Number.isFinite(qty) || !Number.isFinite(countedAt)
+          ) {
             throw new NonRetryableError(
-              `Outbox job ${job.id} has an incomplete physical inventory payload (plant, storage_location, material, uom and counted_qty are required).`,
+              `Outbox job ${job.id} has an incomplete physical inventory payload (plant, store_id, material, material_id, sku, uom, counted_qty and counted_at are required).`,
             );
+          }
+
+          // Where and how much to post is decided now, against SAP as it is now
+          // (decision 1): the count is a whole-store count adjusted to what SAP
+          // has not been told yet, posted to the sales storage location.
+          const { data: erpConfig, error: erpConfigErr } = await supabase
+            .from("erp_configurations")
+            .select("metadata")
+            .eq("tenant_id", job.tenant_id)
+            .eq("connection_status", "active")
+            .maybeSingle();
+          if (erpConfigErr) throw new Error(`erp_configurations read failed: ${erpConfigErr.message}`);
+          const { data: control, error: controlErr } = await supabase
+            .from("automation_controls")
+            .select("limit_value")
+            .eq("tenant_id", job.tenant_id)
+            .eq("control_key", "sap_post_count_differences")
+            .maybeSingle();
+          if (controlErr) throw new Error(`automation_controls read failed: ${controlErr.message}`);
+          const limitValue = control?.limit_value == null ? DEFAULT_COUNT_POST_VALUE_LIMIT : Number(control.limit_value);
+
+          const decision = await decideCountPosting(supabase, adapter, {
+            tenantId: job.tenant_id,
+            storeId: String(p.store_id),
+            plant: String(p.plant),
+            material: String(p.material),
+            materialId: String(p.material_id),
+            sku: String(p.sku),
+            countedQty: qty,
+            countedAt: new Date(countedAt).toISOString(),
+            released: Boolean(p.release?.released_at),
+          }, {
+            defaultStorageLocation: String(erpConfig?.metadata?.sap_defaults?.defaultStorageLocation || DEFAULT_STORAGE_LOCATION),
+            limitValue,
+          });
+
+          if (decision.action === "hold") {
+            // Nothing has been written to SAP. An administrator releases or
+            // cancels it on the Failed SAP Work page.
+            await supabase
+              .from("integration_outbox")
+              .update({
+                status: "MANUAL_REVIEW",
+                locked_at: null,
+                locked_by: null,
+                last_error_code: "HELD_FOR_REVIEW",
+                last_error_details: {
+                  held: true,
+                  reason_code: decision.reasonCode,
+                  message: decision.message,
+                  ...decision.details,
+                  held_at: new Date().toISOString(),
+                },
+              })
+              .eq("id", job.id);
+            heldCount++;
+            continue;
+          }
+          if (decision.action === "refuse") {
+            throw new NonRetryableError(decision.message);
           }
 
           const result = await adapter.postPhysicalInventoryDifference({
             idempotency_key: job.idempotency_key,
             reference: String(p.reference ?? ""),
             plant: String(p.plant),
-            storage_location: String(p.storage_location),
+            storage_location: decision.storageLocation,
             material: String(p.material),
-            counted_qty: qty,
+            counted_qty: decision.quantity,
             uom: String(p.uom),
             expected_qty: p.expected_qty == null ? undefined : Number(p.expected_qty),
           });
@@ -201,7 +270,11 @@ Deno.serve(async (req: Request) => {
                 status: "COMPLETED",
                 completed_at: new Date().toISOString(),
                 external_document_id: null,
-                last_error_details: { simulated: true, note: "Mock adapter: no SAP physical inventory document was created." },
+                last_error_details: {
+                  simulated: true,
+                  note: "Mock adapter: no SAP physical inventory document was created.",
+                  ...decision.details,
+                },
               })
               .eq("id", job.id);
             successCount++;
@@ -215,6 +288,7 @@ Deno.serve(async (req: Request) => {
                   ? `${result.document_number}/${result.fiscal_year}`
                   : result.document_number,
                 last_error_details: {
+                  ...decision.details,
                   physical_inventory_document: result.document_number,
                   fiscal_year: result.fiscal_year ?? null,
                   material_document: result.material_document ?? null,
@@ -350,6 +424,7 @@ Deno.serve(async (req: Request) => {
         retrying: failedCount,
         dead_lettered: deadLetterCount,
         outcome_unknown: unknownCount,
+        held_for_review: heldCount,
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 },
     );

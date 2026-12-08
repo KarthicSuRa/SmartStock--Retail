@@ -59,7 +59,8 @@ import {
   isNonRetryable, isTransportFailure,
 } from './errors.ts';
 
-import type { PhysicalInventoryDifference, PhysicalInventoryPostResult } from './types.ts';
+import type { PhysicalInventoryDifference, PhysicalInventoryPostResult, SapLocationStock } from './types.ts';
+import type { BatchStockRow, BatchExpiry } from './types.ts';
 
 // ==================== SERVICE PATHS (verified) ====================
 
@@ -70,6 +71,7 @@ const SVC_PURCHASE_REQ = '/sap/opu/odata/sap/API_PURCHASEREQ_PROCESS_SRV';
 const SVC_PRODUCT = '/sap/opu/odata/sap/API_PRODUCT_SRV';
 const SVC_BUSINESS_PARTNER = '/sap/opu/odata/sap/API_BUSINESS_PARTNER';
 const SVC_PHYSICAL_INVENTORY = '/sap/opu/odata/sap/API_PHYSICAL_INVENTORY_DOC_SRV';
+const SVC_BATCH = '/sap/opu/odata/sap/API_BATCH_SRV';
 
 const ENTITY_MATERIAL_DOCUMENT = 'A_MaterialDocumentHeader';
 const ENTITY_PURCHASE_ORDER = 'A_PurchaseOrder';
@@ -941,9 +943,9 @@ export class SAPAdapter extends BaseERPAdapter {
   }
 
   /** Never throws: safe for read paths and optional fields. */
-  private rawDefaults(): Partial<SapDefaults> & { currencyCode?: string } {
+  private rawDefaults(): Partial<SapDefaults> & { currencyCode?: string; systemTimeZone?: string } {
     const metadata = (this.config.metadata ?? {}) as Record<string, any>;
-    const sap = (metadata.sap_defaults ?? {}) as Partial<SapDefaults> & { currencyCode?: string };
+    const sap = (metadata.sap_defaults ?? {}) as Partial<SapDefaults> & { currencyCode?: string; systemTimeZone?: string };
 
     // erp_configurations carries the org units as first-class columns; honour
     // them before declaring the configuration incomplete.
@@ -1380,9 +1382,27 @@ export class SAPAdapter extends BaseERPAdapter {
     }
 
     // ---- 2. enter the count ----------------------------------------------
+    // Read the item first and send its ETag in If-Match, which works whether or
+    // not the system enforces ETags. '*' only when the service returns none.
+    const itemEtagRes = await this.withRetry(
+      () => this.sapRequest(`${SVC_PHYSICAL_INVENTORY}/${ENTITY_PI_ITEM}(${keyOf(doc!, itemNo)})`),
+      'physical inventory item etag',
+    ).catch((err) => { throw new NonRetryableError(`Could not read the physical inventory item before entering the count: ${(err as Error).message}${where()}`); });
+    if (!itemEtagRes.ok) {
+      throw new NonRetryableError(`Could not read the physical inventory item before entering the count (HTTP ${itemEtagRes.status})${where()}`);
+    }
+    let itemEtag: string | undefined = itemEtagRes.headers.get('etag') || undefined;
+    if (!itemEtag) {
+      try {
+        itemEtag = (await itemEtagRes.json())?.d?.__metadata?.etag || undefined;
+      } catch {
+        itemEtag = undefined;
+      }
+    }
+
     await write('count entry', `${SVC_PHYSICAL_INVENTORY}/${ENTITY_PI_ITEM}(${keyOf(doc, itemNo)})`, {
       method: 'PATCH',
-      headers: { 'If-Match': '*' },
+      headers: { 'If-Match': itemEtag ?? '*' },
       body: JSON.stringify({
         QuantityInUnitOfEntry: item.counted_qty.toFixed(3),
         UnitOfEntry: item.uom,
@@ -1425,6 +1445,156 @@ export class SAPAdapter extends BaseERPAdapter {
       material_document: materialDocument,
       material_document_year: materialDocumentYear,
     };
+  }
+
+  // ==================== POS CUTOFF AND PER-LOCATION STOCK ====================
+
+  /**
+   * When SAP last received POS sales at the plant: the latest material document
+   * with goods movement type 251 (sale) or 252 (reversal) at that plant, as an
+   * ISO timestamp, or null when SAP has none.
+   *
+   * A_MaterialDocumentItem carries Plant, GoodsMovementType and PostingDate but
+   * no time, so the documents of the latest posting date are read back from
+   * A_MaterialDocumentHeader for CreationDate + CreationTime and the latest is
+   * returned. When SAP does not return a creation time for them the result
+   * cannot be stated exactly and this throws; it never substitutes a time.
+   */
+  override async fetchLatestPosPosting(plant: string): Promise<string | null> {
+    if (!/^[A-Za-z0-9]{1,4}$/.test(String(plant ?? ''))) {
+      throw new NonRetryableError(`'${plant}' is not a valid SAP plant code.`);
+    }
+    return this.withRetry(async () => {
+      const filter = `Plant eq '${plant}' and (GoodsMovementType eq '251' or GoodsMovementType eq '252')`;
+      const itemsRes = await this.sapRequest(
+        `${SVC_MATERIAL_DOCUMENT}/A_MaterialDocumentItem?$filter=${encodeURIComponent(filter)}` +
+        `&$select=MaterialDocumentYear,MaterialDocument,PostingDate&$orderby=${encodeURIComponent('PostingDate desc')}&$top=200`,
+      );
+      if (!itemsRes.ok) throw new Error(`fetchLatestPosPosting failed: HTTP ${itemsRes.status}`);
+      const items: any[] = (await itemsRes.json())?.d?.results ?? [];
+      if (items.length === 0) return null;
+
+      const dayOf = (row: any): number => {
+        const ms = this.sapDateToMs(row?.PostingDate);
+        if (ms == null) throw new NonRetryableError('SAP returned a POS material document without a readable PostingDate.');
+        return ms;
+      };
+      const latestDay = Math.max(...items.map(dayOf));
+      const docs = new Map<string, { year: string; number: string }>();
+      for (const row of items) {
+        if (dayOf(row) !== latestDay) continue;
+        docs.set(`${row.MaterialDocumentYear}/${row.MaterialDocument}`, {
+          year: String(row.MaterialDocumentYear), number: String(row.MaterialDocument),
+        });
+      }
+
+      let latest: number | undefined;
+      const list = [...docs.values()];
+      for (let i = 0; i < list.length; i += 20) {
+        const chunk = list.slice(i, i + 20);
+        const hf = chunk
+          .map((d) => `(MaterialDocumentYear eq '${d.year}' and MaterialDocument eq '${d.number}')`)
+          .join(' or ');
+        const headers = await this.fetchAll<any>(
+          `${SVC_MATERIAL_DOCUMENT}/${ENTITY_MATERIAL_DOCUMENT}?$filter=${encodeURIComponent(hf)}` +
+          `&$select=MaterialDocumentYear,MaterialDocument,CreationDate,CreationTime`,
+          'fetchLatestPosPosting headers',
+        );
+        for (const h of headers) {
+          const day = this.sapDateToMs(h.CreationDate);
+          const time = this.sapTimeToMs(h.CreationTime);
+          if (day == null || time == null) continue;
+          // CreationDate/CreationTime are SAP system wall-clock time with no
+          // zone. sap_defaults.systemTimeZone (IANA, e.g. Europe/Amsterdam)
+          // states it; without it the time is taken as UTC.
+          const at = this.wallClockToUtc(day + time, this.rawDefaults().systemTimeZone);
+          if (latest === undefined || at > latest) latest = at;
+        }
+      }
+      if (latest === undefined) {
+        throw new NonRetryableError(
+          `SAP has POS material documents at plant ${plant} but returned no creation time for them; the cutoff cannot be stated exactly.`,
+        );
+      }
+      return new Date(latest).toISOString();
+    }, 'fetchLatestPosPosting');
+  }
+
+  /** Converts a wall-clock time (expressed as if it were UTC ms) in `zone` to real UTC ms. */
+  private wallClockToUtc(wallMs: number, zone?: string): number {
+    if (!zone) return wallMs;
+    let fmt: Intl.DateTimeFormat;
+    try {
+      fmt = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch {
+      throw new SapConfigurationError(`sap_defaults.systemTimeZone '${zone}' is not a valid IANA time zone.`);
+    }
+    const offsetAt = (utcMs: number): number => {
+      const parts = Object.fromEntries(fmt.formatToParts(new Date(utcMs)).map((p) => [p.type, p.value]));
+      const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+      return asUtc - Math.floor(utcMs / 1000) * 1000;
+    };
+    // Two passes settle the offset across a daylight-saving change.
+    let utc = wallMs - offsetAt(wallMs);
+    utc = wallMs - offsetAt(utc);
+    return utc;
+  }
+
+  /** OData V2 Edm.DateTime (`/Date(ms)/`, optionally with an offset) or ISO string, as epoch ms; null when unreadable. */
+  private sapDateToMs(value: unknown): number | null {
+    if (typeof value !== 'string' || value === '') return null;
+    const m = /^\/Date\((-?\d+)(?:[+-]\d+)?\)\/$/.exec(value);
+    if (m) return Number(m[1]);
+    const ms = Date.parse(value);
+    return Number.isNaN(ms) ? null : ms;
+  }
+
+  /** OData V2 Edm.Time (`PT14H30M00S`) as milliseconds since midnight; null when unreadable. */
+  private sapTimeToMs(value: unknown): number | null {
+    if (value && typeof value === 'object' && typeof (value as any).ms === 'number') return (value as any).ms;
+    if (typeof value !== 'string') return null;
+    const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(value);
+    if (!m || (!m[1] && !m[2] && !m[3] && value !== 'PT00H00M00S')) return null;
+    return ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000;
+  }
+
+  /**
+   * Unrestricted-use stock (stock type 01) of one material per storage location
+   * of the plant, summed over batches. One entry per storage location SAP holds
+   * stock rows for; an empty list means SAP reports none.
+   */
+  override async fetchUnrestrictedStockByLocation(plant: string, material: string): Promise<SapLocationStock[]> {
+    if (!/^[A-Za-z0-9]{1,4}$/.test(String(plant ?? ''))) {
+      throw new NonRetryableError(`'${plant}' is not a valid SAP plant code.`);
+    }
+    if (!/^[A-Za-z0-9_\-./]{1,40}$/.test(String(material ?? ''))) {
+      throw new NonRetryableError(`'${material}' is not a valid SAP material number.`);
+    }
+    return this.withRetry(async () => {
+      // The same material can be stored padded (000000000000012345) or not
+      // (12345). Ask for every form so a format mismatch can never read as
+      // "no stock in other locations" and post a wrong quantity.
+      const forms = new Set([material]);
+      if (/^\d+$/.test(material)) {
+        const bare = material.replace(/^0+/, '') || '0';
+        forms.add(bare);
+        forms.add(bare.padStart(18, '0'));
+        forms.add(bare.padStart(40, '0'));
+      }
+      const materialFilter = [...forms].map((f) => `Material eq '${f}'`).join(' or ');
+      const filter = `Plant eq '${plant}' and (${materialFilter}) and InventoryStockType eq '01'`;
+      const rows = await this.fetchAll<any>(
+        `${SVC_MATERIAL_STOCK}/A_MatlStkInAcctMod?$filter=${encodeURIComponent(filter)}`,
+        'fetchUnrestrictedStockByLocation',
+      );
+      const byLocation = new Map<string, number>();
+      for (const row of rows) {
+        const location = String(row.StorageLocation ?? '').trim();
+        if (!location) continue;
+        byLocation.set(location, (byLocation.get(location) ?? 0) + this.readStockQuantity(row));
+      }
+      return [...byLocation].map(([storage_location, quantity]) => ({ storage_location, quantity }));
+    }, 'fetchUnrestrictedStockByLocation');
   }
 
   // ==================== ATP & RECONCILIATION ====================
@@ -1527,6 +1697,78 @@ export class SAPAdapter extends BaseERPAdapter {
         }))
       );
     }, 'fetchGoodsReceipts');
+  }
+
+  // ==================== BATCH STOCK AND EXPIRY (batch backfill) ====================
+
+  /**
+   * Stock per material, batch, storage location and stock type for one plant,
+   * from A_MatlStkInAcctMod rows that carry a Batch. Special stock (consignment,
+   * project, sales-order stock) is excluded: it is not the plant's own stock.
+   * All stock types are returned so a caller can tell "SAP holds nothing" from
+   * "SAP holds it, but blocked or in quality inspection".
+   */
+  async fetchBatchStock(plant: string): Promise<BatchStockRow[]> {
+    return this.withRetry(async () => {
+      const filter = encodeURIComponent(`Plant eq '${this.odataLiteral(plant)}'`);
+      const rows = await this.fetchAll<any>(
+        `${SVC_MATERIAL_STOCK}/A_MatlStkInAcctMod?$filter=${filter}`,
+        'fetchBatchStock',
+      );
+      return rows
+        .filter((row: any) => String(row.Batch ?? '').trim() !== '' && String(row.InventorySpecialStockType ?? '').trim() === '')
+        .map((row: any): BatchStockRow => ({
+          sku: row.Material,
+          erp_plant: row.Plant,
+          erp_storage_location: row.StorageLocation ?? '',
+          batch_number: String(row.Batch).trim(),
+          stock_type: String(row.InventoryStockType ?? '01').padStart(2, '0'),
+          quantity: this.readStockQuantity(row),
+          uom: row.MaterialBaseUnit || undefined,
+        }));
+    }, 'fetchBatchStock');
+  }
+
+  /**
+   * Expiry and manufacture date of batches, from API_BATCH_SRV / A_Batch (key
+   * Material + BatchIdentifyingPlant + Batch). Materials are queried in chunks so
+   * the $filter stays short. A batch that is unique at client level has an empty
+   * BatchIdentifyingPlant, so both that and the given plant are accepted.
+   */
+  async fetchBatchExpiry(materials: string[], plant: string): Promise<BatchExpiry[]> {
+    const unique = Array.from(new Set(materials.filter((m) => String(m ?? '').trim() !== '')));
+    const chunkSize = 20;
+    const out: BatchExpiry[] = [];
+    for (let i = 0; i < unique.length; i += chunkSize) {
+      const chunk = unique.slice(i, i + chunkSize);
+      const rows = await this.withRetry(async () => {
+        const materialClause = chunk.map((m) => `Material eq '${this.odataLiteral(m)}'`).join(' or ');
+        const plantLiteral = this.odataLiteral(plant);
+        const filter = encodeURIComponent(
+          `(${materialClause}) and (BatchIdentifyingPlant eq '${plantLiteral}' or BatchIdentifyingPlant eq '')`,
+        );
+        const select = 'Material,BatchIdentifyingPlant,Batch,ShelfLifeExpirationDate,ManufactureDate';
+        return this.fetchAll<any>(
+          `${SVC_BATCH}/A_Batch?$select=${select}&$filter=${filter}`,
+          'fetchBatchExpiry',
+        );
+      }, 'fetchBatchExpiry');
+      for (const row of rows) {
+        out.push({
+          sku: row.Material,
+          batch_number: String(row.Batch ?? '').trim(),
+          erp_plant: String(row.BatchIdentifyingPlant ?? ''),
+          shelf_life_expiration_date: row.ShelfLifeExpirationDate ?? undefined,
+          manufacture_date: row.ManufactureDate ?? undefined,
+        });
+      }
+    }
+    return out;
+  }
+
+  /** Escapes a value for use inside an OData string literal. */
+  private odataLiteral(value: string): string {
+    return String(value).replace(/'/g, "''");
   }
 
   async fetchPurchaseOrders(filters?: POFilter): Promise<PurchaseOrder[]> {

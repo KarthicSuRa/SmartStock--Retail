@@ -37,41 +37,49 @@ Deno.test("SAP lower than SmartStock is never explained by pending scraps", () =
   assertEquals(r.severity, "MEDIUM");
 });
 
-Deno.test("SAP lower by an unposted return is explained", () => {
-  // SmartStock took back 3 units; SAP has not seen the return yet.
-  const r = classifyVariance({ expectedQty: 13, sapQty: 10, pendingUnpostedReturns: 3, unitPrice: 4 });
+Deno.test("SAP higher by net POS sales SAP has not received is explained", () => {
+  // SmartStock applied 5 sales (net) that SAP's overnight POS posting has not booked yet.
+  const r = classifyVariance({ expectedQty: 45, sapQty: 50, unpostedPosNet: 5, unitPrice: 4 });
   assertEquals(r.status, "EXPLAINED_VARIANCE");
-  assertEquals(r.totalVariance, -3);
-  assertEquals(r.explainedVariance, -3);
-  assertEquals(r.explainedParts, { scrap: 0, in_transit: 0, returns: -3 });
+  assertEquals(r.explainedVariance, 5);
+  assertEquals(r.explainedParts, { scrap: 0, pos_net: 5 });
   assertEquals(r.unexplainedVariance, 0);
   assertEquals(r.financialExposure, 0);
 });
 
-Deno.test("only the part beyond unposted returns is unexplained", () => {
-  const r = classifyVariance({ expectedQty: 18, sapQty: 14, pendingUnpostedReturns: 1, unitPrice: 10 });
+Deno.test("SAP lower by net POS returns SAP has not received is explained", () => {
+  const r = classifyVariance({ expectedQty: 13, sapQty: 10, unpostedPosNet: -3, unitPrice: 4 });
+  assertEquals(r.status, "EXPLAINED_VARIANCE");
+  assertEquals(r.totalVariance, -3);
+  assertEquals(r.explainedVariance, -3);
+  assertEquals(r.explainedParts, { scrap: 0, pos_net: -3 });
+  assertEquals(r.unexplainedVariance, 0);
+});
+
+Deno.test("only the part beyond the unposted POS movement is unexplained", () => {
+  const r = classifyVariance({ expectedQty: 18, sapQty: 14, unpostedPosNet: -1, unitPrice: 10 });
   assertEquals(r.status, "UNEXPLAINED_VARIANCE");
   assertEquals(r.explainedVariance, -1);
   assertEquals(r.unexplainedVariance, -3);
   assertEquals(r.financialExposure, 30);
 });
 
-Deno.test("returns never explain a positive variance, scrap and transit never a negative one", () => {
-  const up = classifyVariance({ expectedQty: 10, sapQty: 14, pendingUnpostedReturns: 9 });
+Deno.test("POS timing explains a variance only in its own direction; scrap only a positive one", () => {
+  const up = classifyVariance({ expectedQty: 10, sapQty: 14, unpostedPosNet: -9 });
   assertEquals(up.explainedVariance, 0);
   assertEquals(up.unexplainedVariance, 4);
-  const down = classifyVariance({ expectedQty: 14, sapQty: 10, pendingUnpostedDecrease: 9, inTransitQty: 9 });
+  const down = classifyVariance({ expectedQty: 14, sapQty: 10, pendingUnpostedDecrease: 9, unpostedPosNet: 9 });
   assertEquals(down.explainedVariance, 0);
   assertEquals(down.unexplainedVariance, -4);
 });
 
-Deno.test("scrap is used first, then units in transit", () => {
-  const r = classifyVariance({ expectedQty: 40, sapQty: 50, pendingUnpostedDecrease: 4, inTransitQty: 5, unitPrice: 2 });
-  assertEquals(r.explainedParts, { scrap: 4, in_transit: 5, returns: 0 });
+Deno.test("scrap is used first, then POS timing", () => {
+  const r = classifyVariance({ expectedQty: 40, sapQty: 50, pendingUnpostedDecrease: 4, unpostedPosNet: 5, unitPrice: 2 });
+  assertEquals(r.explainedParts, { scrap: 4, pos_net: 5 });
   assertEquals(r.explainedVariance, 9);
   assertEquals(r.unexplainedVariance, 1);
   assertEquals(r.status, "UNEXPLAINED_VARIANCE");
-  const full = classifyVariance({ expectedQty: 40, sapQty: 50, pendingUnpostedDecrease: 4, inTransitQty: 6 });
+  const full = classifyVariance({ expectedQty: 40, sapQty: 50, pendingUnpostedDecrease: 4, unpostedPosNet: 6 });
   assertEquals(full.status, "EXPLAINED_VARIANCE");
 });
 

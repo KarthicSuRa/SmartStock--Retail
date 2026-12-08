@@ -103,6 +103,10 @@ export default function StoreHierarchyPage() {
           { key: 'code', label: 'LGORT', pk: true, placeholder: '0001' },
           { key: 'name', label: 'Name', required: true },
           { key: 'warehouse', label: 'Warehouse' },
+          // One per plant (enforced by 0890). Approved count differences are
+          // posted to SAP against this location; without it the SAP
+          // connection's default storage location is used.
+          { key: 'is_sales_location', label: 'Sales floor (count postings)', type: 'bool' },
         ]} />
     </div>
   );
