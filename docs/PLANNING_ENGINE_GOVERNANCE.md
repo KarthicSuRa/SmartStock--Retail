@@ -14,7 +14,7 @@ This document describes the current behaviour of the replenishment intelligence 
 | Staged PR creation | `supabase/functions/_shared/reorder-engine/procurement-generator.ts` |
 | Orchestration and guards | `supabase/functions/reorder-engine/index.ts` |
 | Context cache refresh | `supabase/functions/contextual-sync/index.ts` |
-| Governance columns | `supabase/migrations/77_reorder_governance.sql` |
+| Governance columns | `supabase/migrations/0770_reorder_governance.sql` |
 
 ## 2. Correctness rules now enforced
 
@@ -41,7 +41,7 @@ This document describes the current behaviour of the replenishment intelligence 
 - Backtests report WAPE, bias, P10/P50/P90 coverage, pinball loss, MASE, interval width and a naive-baseline comparison. `DRIFT` blocks automation when WAPE > 0.35, P90 coverage < 0.80, or the model fails to beat naive.
 - `forecast-evaluation` measures **matured** forecasts against actual sales and writes `forecast_accuracy` (P10 coverage, pinball loss, interval width); `DRIFT` blocks automation.
 - `reorder-engine` uses the quantile forecast **only** when its accuracy is within threshold; otherwise it falls back to the statistical z-score formula and says so in `forecast_source`.
-- Schema: migrations `78_demand_forecasting.sql`, `80_context_lake_v2.sql`, `81_quantile_forecasts.sql`.
+- Schema: migrations `0780_demand_forecasting.sql`, `0800_context_lake_v2.sql`, `0810_quantile_forecasts.sql`.
 - Full design and limitations: `docs/FORECAST_ACCURACY_V2.md`.
 
 ## 5. What is still missing (do not overclaim)

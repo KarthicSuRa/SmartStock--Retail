@@ -3,6 +3,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { requireAuth, authFailureResponse } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +15,25 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  // Callers: the service role (login hook / admin tooling), or a signed-in user
+  // refreshing their OWN claims. Tenant access is only granted from an existing
+  // user_tenant_memberships row; the request can never choose a tenant freely.
+  const auth = await requireAuth(req, { allowService: true })
+  if (!auth.ok && auth.status !== 403) return authFailureResponse(auth, corsHeaders)
+  let callerUserId: string | null = null
+  let isService = false
+  if (auth.ok) {
+    isService = auth.ctx.kind === 'service'
+    callerUserId = auth.ctx.userId ?? null
+  } else {
+    // 403 = valid user whose account has no tenant yet; identify them directly.
+    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+    const anon = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!)
+    const { data } = await anon.auth.getUser(token)
+    if (!data?.user) return authFailureResponse(auth, corsHeaders)
+    callerUserId = data.user.id
+  }
+
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -22,6 +42,13 @@ Deno.serve(async (req) => {
 
     const payload = await req.json()
     const { user_id, tenant_id } = payload
+
+    if (!isService && user_id !== callerUserId) {
+      return new Response(JSON.stringify({ error: 'Forbidden: users may only refresh their own claims' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 403
+      })
+    }
 
     if (!user_id || !tenant_id) {
       return new Response(JSON.stringify({ error: 'user_id and tenant_id are required' }), {
@@ -45,6 +72,13 @@ Deno.serve(async (req) => {
       .eq('tenant_id', tenant_id)
       .maybeSingle()
 
+    if (!membership) {
+      return new Response(JSON.stringify({ error: 'Forbidden: user is not a member of this tenant' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 403
+      })
+    }
+
     const storeClaims = assignments?.map(a => ({
       store_id: a.store_id,
       level: a.access_level,
@@ -55,21 +89,27 @@ Deno.serve(async (req) => {
       }
     })) || []
 
+    // supabase-js types an embedded relation as an array; at runtime a
+    // many-to-one join returns a single object. Accept both.
+    type RoleRow = { role_name?: string; can_view_all_stores?: boolean; can_access_audit_log?: boolean; can_view_financial_yield?: boolean }
+    const rawRole = membership?.tenant_roles as unknown as RoleRow | RoleRow[] | null | undefined
+    const roleRow: RoleRow | undefined = Array.isArray(rawRole) ? rawRole[0] : rawRole ?? undefined
+
     const claims = {
       tenant_id,
-      role: membership?.tenant_roles?.role_name || 'floor_staff',
+      role: roleRow?.role_name || 'floor_staff',
       stores: storeClaims,
       global_perms: {
-        view_all: membership?.tenant_roles?.can_view_all_stores || false,
-        audit: membership?.tenant_roles?.can_access_audit_log || false,
-        financials: membership?.tenant_roles?.can_view_financial_yield || false
+        view_all: roleRow?.can_view_all_stores || false,
+        audit: roleRow?.can_access_audit_log || false,
+        financials: roleRow?.can_view_financial_yield || false
       },
       issued_at: Date.now()
     }
 
     const { error: updateError } = await supabase.auth.admin.updateUserById(
       user_id,
-      { app_metadata: { live_retail_claims: claims } }
+      { app_metadata: { tenant_id, role: claims.role, live_retail_claims: claims } }
     )
 
     if (updateError) throw updateError

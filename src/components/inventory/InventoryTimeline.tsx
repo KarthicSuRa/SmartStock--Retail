@@ -75,54 +75,7 @@ export default function InventoryTimeline({
         }
       }
 
-      // Mock realistic demonstration timeline when unconfigured
-      const mockEvents: TimelineEvent[] = [
-        {
-          id: 'evt-001',
-          event_type: 'SALE',
-          quantity_delta: -2,
-          unit_of_measure: 'PC',
-          source_system: 'POS',
-          source_event_id: 'TXN-88412',
-          business_timestamp: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
-          sequence_status: 'IN_ORDER',
-          reference_type: 'POS_TRANSACTION',
-        },
-        {
-          id: 'evt-002',
-          event_type: 'DAMAGE',
-          quantity_delta: -1,
-          unit_of_measure: 'PC',
-          source_system: 'PWA',
-          source_event_id: 'DMG-1094',
-          business_timestamp: new Date(Date.now() - 1000 * 60 * 55).toISOString(),
-          sequence_status: 'IN_ORDER',
-          reference_type: 'FLOOR_SCRAP',
-        },
-        {
-          id: 'evt-003',
-          event_type: 'SALE',
-          quantity_delta: -4,
-          unit_of_measure: 'PC',
-          source_system: 'POS',
-          source_event_id: 'TXN-88301',
-          business_timestamp: new Date(Date.now() - 1000 * 60 * 140).toISOString(),
-          sequence_status: 'IN_ORDER',
-          reference_type: 'POS_TRANSACTION',
-        },
-        {
-          id: 'evt-004',
-          event_type: 'SAP_CHECKPOINT',
-          quantity_delta: checkpointQty || 34,
-          unit_of_measure: 'PC',
-          source_system: 'SAP',
-          source_event_id: 'SAP-SYNC-0200',
-          business_timestamp: new Date(Date.now() - 1000 * 60 * 60 * 14).toISOString(),
-          sequence_status: 'IN_ORDER',
-          reference_type: 'NIGHTLY_BASELINE',
-        },
-      ];
-      setEvents(mockEvents);
+      setEvents([]);
     } catch {
       setEvents([]);
     } finally {

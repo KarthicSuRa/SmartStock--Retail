@@ -9,6 +9,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,6 +21,18 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  const auth = await requireAuth(req, { allowService: true });
+  if (!auth.ok) return authFailureResponse(auth, corsHeaders);
+  const scope = resolveTenantScope(auth.ctx, req.headers.get("x-tenant-id"));
+  if (!scope.ok) return authFailureResponse(scope, corsHeaders);
+  const APPROVER_ROLES = new Set(["store_manager", "district_manager", "regional_manager"]);
+  if (!isAdmin(auth.ctx) && !(auth.ctx.role && APPROVER_ROLES.has(auth.ctx.role))) {
+    return new Response(
+      JSON.stringify({ error: "Forbidden: a manager role is required to approve count adjustments" }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 403 }
+    );
+  }
+
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
@@ -27,7 +40,9 @@ Deno.serve(async (req: Request) => {
 
   try {
     const payload = await req.json().catch(() => ({}));
-    const { case_id, task_id, approved, approver_id, rejection_reason } = payload;
+    const { case_id, task_id, approved, rejection_reason } = payload;
+    // The approver is whoever is signed in, never a value from the request body.
+    const approver_id = auth.ctx.userId ?? payload.approver_id ?? "service";
 
     if (!case_id) {
       return new Response(
@@ -41,6 +56,7 @@ Deno.serve(async (req: Request) => {
       .from("operational_cases")
       .select("*")
       .eq("id", case_id)
+      .eq("tenant_id", scope.tenantId)
       .single();
 
     if (caseErr || !opCase) {

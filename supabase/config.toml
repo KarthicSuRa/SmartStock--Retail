@@ -1,0 +1,16 @@
+# Supabase CLI project configuration for SmartStock LiveRetail.
+# Link to the hosted project with:  supabase link --project-ref <project-ref>
+
+project_id = "smartstock-liveretail"
+
+# Edge Functions verify the caller themselves (see
+# supabase/functions/_shared/security/require-auth.ts). The platform JWT check
+# stays ON for every function except the POS webhook receivers, which are
+# called by POS providers (Shopify, Square, ...) that cannot send a Supabase JWT;
+# those verify the provider's HMAC signature instead.
+
+[functions.pos-webhook]
+verify_jwt = false
+
+[functions.pos-ingestion-gateway]
+verify_jwt = false

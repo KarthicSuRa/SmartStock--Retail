@@ -16,8 +16,8 @@ interface CountTask {
   sku: string;
   description: string;
   current_stock: number;
-  abc_class: string;
-  days_since_last_count: number;
+  abc_class: string | null;
+  days_since_last_count: number | null;
   reason: string;
   priority_score: number;
   material_id?: string;
@@ -45,21 +45,23 @@ export default function FloorCountPage() {
     supabase.functions.invoke('daily-count-list', {
       body: { store_id: activeStoreId, tenant_id: tenantId }
     }).then(({ data }) => {
-      if (data?.tasks?.length) {
-        setLiveCountList(data.tasks);
+      // daily-count-list returns { items: [...] }
+      if (data?.items?.length) {
+        setLiveCountList(data.items);
       }
     }).catch(() => {
       // Edge function not deployed yet — fall back to inventory-derived list below
     }).finally(() => setLoadingList(false));
   }, [activeStoreId, tenantId]);
 
-  // Stable fallback derived from live inventory (deterministic, not random)
-  const fallbackCountTasks: CountTask[] = useMemo(() => items.slice(0, 15).map((item, idx) => ({
+  // Fallback derived from live inventory. ABC class and count age are not
+  // known for these rows, so they are left empty rather than invented.
+  const fallbackCountTasks: CountTask[] = useMemo(() => items.slice(0, 15).map((item) => ({
     sku: item.sku,
     description: item.description,
     current_stock: item.current_calculated_stock,
-    abc_class: idx < 3 ? 'A' : idx < 8 ? 'B' : 'C',
-    days_since_last_count: ((item.sku.charCodeAt(item.sku.length - 1) * 7) % 45) + 5,
+    abc_class: null,
+    days_since_last_count: null,
     reason: item.stock_status === 'CRITICAL_RISK' ? 'Critical stock — verify immediately' :
             item.stock_status === 'EXPIRY_RISK' ? 'FEFO expiry risk batch tracking' :
             'Scheduled cycle count',
@@ -187,10 +189,12 @@ export default function FloorCountPage() {
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
+                  {task.abc_class && (
                   <span className={`px-2 py-0.5 text-[10px] font-bold rounded ${task.abc_class === 'A' ? 'bg-rose-100 text-rose-800' : task.abc_class === 'B' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
                     Class {task.abc_class}
                   </span>
-                  {task.days_since_last_count > 30 && (
+                  )}
+                  {task.days_since_last_count != null && task.days_since_last_count > 30 && (
                     <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
                       ⏱ {task.days_since_last_count}d overdue
                     </span>

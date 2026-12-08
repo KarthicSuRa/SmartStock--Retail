@@ -1,5 +1,5 @@
 -- Convenience bundle: apply migrations 77 and 78 in the Supabase SQL editor.
--- Generated from supabase/migrations/77_reorder_governance.sql and 78_demand_forecasting.sql
+-- Generated from supabase/migrations/0770_reorder_governance.sql and 0780_demand_forecasting.sql
 
 -- Governance columns for the planning engine: every recommendation records
 -- the inputs, model version, data quality and confidence that produced it, and

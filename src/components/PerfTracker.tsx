@@ -78,8 +78,19 @@ export function PerfTracker() {
         addBytes(entry.encodedBodySize || entry.transferSize)
       }
     })
-    // Resource timing needs a buffer for first paint entries.
-    resourceObserver.observe({ type: 'resource', entryTypes: ['resource'], buffered: true })
+    // Telemetry must never break the app: observe() throws on invalid options
+    // and on entry types a browser does not support.
+    const safeObserve = (obs: PerformanceObserver, init: PerformanceObserverInit) => {
+      try {
+        obs.observe(init)
+      } catch {
+        // unsupported entry type in this browser — skip this metric
+      }
+    }
+
+    // Resource timing needs a buffer for first paint entries. `type` and
+    // `entryTypes` are mutually exclusive; passing both throws a TypeError.
+    safeObserve(resourceObserver, { type: 'resource', buffered: true })
 
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
@@ -92,8 +103,9 @@ export function PerfTracker() {
         }
       }
     })
-    observer.observe({ type: 'largest-contentful-paint', buffered: true })
-    observer.observe({ type: 'event', buffered: true } as PerformanceObserverInit)
+    safeObserve(observer, { type: 'largest-contentful-paint', buffered: true })
+    safeObserve(observer, { type: 'event', buffered: true } as PerformanceObserverInit)
+    safeObserve(observer, { type: 'layout-shift', buffered: true })
 
     const paint = firstEntry('paint', 'first-contentful-paint')
     sendSnapshot({

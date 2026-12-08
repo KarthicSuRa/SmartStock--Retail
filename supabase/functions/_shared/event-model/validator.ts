@@ -202,6 +202,15 @@ export function validateCanonicalEvent(
         message: 'business_timestamp must be a valid ISO 8601 datetime string',
         value: e['business_timestamp'],
       });
+    } else if (parsed.getTime() - Date.now() > 30 * 24 * 3600 * 1000) {
+      // Nothing legitimate is dated more than 30 days ahead; such events would
+      // distort velocity and stock projections. Smaller future offsets are
+      // accepted and quarantined via classifyTimestamp().
+      errors.push({
+        field: 'business_timestamp',
+        message: 'business_timestamp is more than 30 days in the future',
+        value: e['business_timestamp'],
+      });
     }
   }
 

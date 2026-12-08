@@ -3,6 +3,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { withResilienceHandler, corsHeaders } from '../_shared/middleware/resilience.ts'
+import { requireAuth, resolveTenantScope, authFailureResponse } from '../_shared/security/require-auth.ts'
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -10,7 +11,12 @@ const supabase = createClient(
 );
 
 Deno.serve((req) => withResilienceHandler(req, async (r) => {
-  const { tenant_id, store_id, limit = 15 } = await r.json();
+  const auth = await requireAuth(r, { allowService: true })
+  if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const scope = resolveTenantScope(auth.ctx, r.headers.get('x-tenant-id'))
+  if (!scope.ok) return authFailureResponse(scope, corsHeaders)
+  const tenant_id = scope.tenantId
+  const { store_id, limit = 15 } = await r.json();
 
   const { data: recommendations, error } = await supabase
     .from('daily_count_recommendations')

@@ -1,82 +1,38 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { FefoActionCard } from '@/components/inventory/FefoActionCard';
 import { Tag, AlertOctagon, RefreshCw } from 'lucide-react';
 
 export default function DesktopFefoPage() {
-  const { tenantId } = useStoreContext();
+  const { tenantId, activeStoreId } = useStoreContext();
   const [fefoItems, setFefoItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Live FEFO recommendations for the active store. No sample fallback.
   useEffect(() => {
-    setLoading(true);
-    if (!isSupabaseConfigured) {
-      setFefoItems(fallbackItems);
+    if (!tenantId || !activeStoreId) {
+      setFefoItems([]);
       setLoading(false);
       return;
     }
-
+    setLoading(true);
+    setLoadError(null);
     supabase.functions.invoke('fefo-recommendations', {
-      body: { store_id: '1001', tenant_id: tenantId || 'default-tenant' }
-    }).then(({ data }) => {
-      if (data?.recommendations?.length) {
-        setFefoItems(data.recommendations);
-      } else {
-        setFefoItems(fallbackItems);
-      }
+      body: { store_id: activeStoreId }
+    }).then(({ data, error }) => {
+      if (error) throw error;
+      // fefo-recommendations returns { count, total_value_at_risk, items }
+      setFefoItems(Array.isArray(data?.items) ? data.items : []);
     }).catch(() => {
-      setFefoItems(fallbackItems);
+      setFefoItems([]);
+      setLoadError('Could not load FEFO recommendations.');
     }).finally(() => setLoading(false));
-  }, [tenantId]);
-
-  const fallbackItems = [
-    {
-      sku: 'SKU-DAIRY-009',
-      description: 'Organic Fresh Whole Milk 2L',
-      batch_number: 'LOT-2026-0814',
-      expiry_date: '2026-08-14',
-      remaining_qty: 35,
-      days_until_expiry: 3,
-      excess_at_risk: 35,
-      value_at_risk: 63.00,
-      priority: 'URGENT',
-      targets: [
-        { store_id: '1002', store_name: 'Amsterdam Flagship (1002)', transfer_qty: 20 },
-        { store_id: '1003', store_name: 'Utrecht Express (1003)', transfer_qty: 15 }
-      ]
-    },
-    {
-      sku: 'SKU-BAKERY-012',
-      description: 'Artisan Sourdough Loaf 500g',
-      batch_number: 'LOT-2026-0812',
-      expiry_date: '2026-08-12',
-      remaining_qty: 18,
-      days_until_expiry: 1,
-      excess_at_risk: 18,
-      value_at_risk: 39.60,
-      priority: 'URGENT',
-      targets: [
-        { store_id: '1002', store_name: 'Amsterdam Flagship (1002)', transfer_qty: 18 }
-      ]
-    },
-    {
-      sku: 'SKU-MEAT-004',
-      description: 'Prime Ribeye Steak 400g',
-      batch_number: 'LOT-2026-0816',
-      expiry_date: '2026-08-16',
-      remaining_qty: 12,
-      days_until_expiry: 5,
-      excess_at_risk: 12,
-      value_at_risk: 102.00,
-      priority: 'HIGH',
-      targets: [
-        { store_id: '1002', store_name: 'Amsterdam Flagship (1002)', transfer_qty: 12 }
-      ]
-    }
-  ];
+  }, [tenantId, activeStoreId]);
 
   const handleTransfer = (sku: string, targetStoreId: string, qty: number) => {
     alert(`⚡ FEFO Rebalance Transfer Dispatched!\n${qty} units of ${sku} queued for transfer to Store ${targetStoreId}`);
@@ -84,7 +40,13 @@ export default function DesktopFefoPage() {
 
   return (
     <div className="space-y-6">
-      
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{loadError}</div>
+      )}
+      {!loading && !loadError && fefoItems.length === 0 && (
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">No batches at expiry risk for this store.</div>
+      )}
+
       {/* Banner (White Theme) */}
       <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs flex flex-col md:flex-row justify-between items-center gap-4">
         <div>

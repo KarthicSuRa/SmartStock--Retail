@@ -6,7 +6,7 @@ bytes transferred and perceived lag.
 
 ## 1. What we now measure
 
-`app_performance_metrics` (migration `79_app_performance_metrics.sql`) captures,
+`app_performance_metrics` (migration `0790_app_performance_metrics.sql`) captures,
 per browser page-load or navigation:
 
 | Field | Meaning |

@@ -52,6 +52,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     global_perms: { view_all: true, audit: true, financials: true }
   });
 
+  // The store list above is sample data for simulated screens; it never
+  // supplies a tenant id for real queries.
+  const [hasVerifiedClaims, setHasVerifiedClaims] = useState(false);
   const [activeStoreId, setActiveStoreId] = useState<string | null>('1001');
   const [role, setRoleState] = useState<string>('store_manager');
   const [density, setDensityState] = useState<'compact' | 'comfortable'>('comfortable');
@@ -60,6 +63,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     supabase.auth.getUser().then(({ data }) => {
       const userClaims = data?.user?.app_metadata?.live_retail_claims as LiveRetailClaims | undefined;
       if (userClaims) {
+        setHasVerifiedClaims(Boolean(userClaims.tenant_id));
         setClaims(userClaims);
         if (userClaims.role) setRoleState(userClaims.role);
         if (userClaims.stores?.length > 0) {
@@ -91,7 +95,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return (
     <StoreContext.Provider
       value={{
-        tenantId: claims?.tenant_id || 'default-tenant',
+        // Only a tenant granted by an administrator (app_metadata) is real.
+        tenantId: hasVerifiedClaims ? claims?.tenant_id ?? null : null,
         activeStoreId,
         setActiveStoreId,
         availableStores: claims?.stores || [],

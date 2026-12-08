@@ -65,7 +65,7 @@ const SEED: ActivityEntry[] = [
 
 export const activityStore = createPersistentStore<ActivityEntry[]>('ss.activity-log.v1', () => SEED);
 
-let currentActor = { name: 'Karthic B', role: 'store_manager' };
+let currentActor = { name: 'Unknown user', role: 'store_manager' };
 
 /** Called by the app shell so every log entry carries the signed-in user & active role. */
 export function setActivityActor(name: string, role: string) {

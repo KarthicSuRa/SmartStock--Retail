@@ -1,8 +1,9 @@
 // /tests/pos/certification/shopify.cert.test.ts
 // SmartStock LiveRetail V2 — Shopify POS Connector Certification Test Suite
 
-import { ShopifyPOSConnector } from '../../supabase/functions/_shared/pos/connectors/shopify/shopify-connector';
-import { POSCertificationHarness } from './harness';
+import { ShopifyPOSConnector } from '../../../supabase/functions/_shared/pos/connectors/shopify/shopify-connector';
+import { UniversalPOSCertificationHarness, SCENARIO_CATALOG } from './harness';
+import { POSTransactionReducer } from '../../../supabase/functions/_shared/pos/transaction-reducer';
 
 describe('Shopify POS Connector Certification (Level A Certified)', () => {
   const shopifyConnector = new ShopifyPOSConnector();
@@ -64,15 +65,25 @@ describe('Shopify POS Connector Certification (Level A Certified)', () => {
   };
 
   test('Shopify connector passes 100% of certification harness scenarios', async () => {
-    const results = await POSCertificationHarness.certifyConnector(shopifyConnector, {
-      singleSale: sampleSingleSale,
-      quantityUpdate: sampleQuantityUpdate,
-      orderCancel: sampleCancel,
-      returnSale: sampleReturn,
-    });
-
+    const results = await UniversalPOSCertificationHarness.certify(shopifyConnector);
+    expect(results.length).toBe(SCENARIO_CATALOG.length);
     for (const r of results) {
       expect(r.passed).toBe(true);
     }
+  });
+
+  test('Shopify order fixture maps to a canonical sale that decrements stock', async () => {
+    const txn = await shopifyConnector.getMapper().toCanonicalTransaction(
+      {
+        source_system: 'shopify',
+        source_event_id: String(sampleSingleSale.id),
+        event_type: 'orders/create',
+        payload: { ...sampleSingleSale, financial_status: 'paid' } as unknown as Record<string, unknown>,
+        received_at: '2026-08-22T10:00:03Z',
+      },
+      { tenant_id: '11111111-1111-4111-8111-111111111111', store_id: '1001', pos_config_id: 'cfg-1' },
+    );
+    const res = POSTransactionReducer.reduce(null, txn);
+    expect(res.newInventoryEffect['MAT-33104']).toBeLessThan(0);
   });
 });

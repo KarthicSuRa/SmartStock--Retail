@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { get, set, del, keys } from 'idb-keyval';
+import { supabase } from '@/lib/supabase';
 
 export interface QueuedAction {
   id: string;
@@ -71,18 +72,16 @@ export function useOfflineQueue() {
         if (!item) continue;
         
         try {
-          const endpoint = '/supabase/functions/pwa-offline-sync';
-                         
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          // Supabase Edge Function; invoke() attaches the signed-in user's
+          // session, which the function uses for tenant and poster identity.
+          const { error } = await supabase.functions.invoke('pwa-offline-sync', {
+            body: {
               action_type: item.type.toLowerCase(),
               items: [item.payload]
-            }),
+            },
           });
-          
-          if (res.ok) {
+
+          if (!error) {
             await del(key);
           }
         } catch (err) {

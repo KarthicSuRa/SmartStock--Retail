@@ -165,8 +165,7 @@ export default function IntegrationControlTowerPage() {
         const claims = user?.app_metadata?.live_retail_claims as { tenant_id?: string } | undefined;
         const candidate =
           claims?.tenant_id ??
-          (user?.app_metadata?.tenant_id as string | undefined) ??
-          (user?.user_metadata?.tenant_id as string | undefined);
+          (user?.app_metadata?.tenant_id as string | undefined);
         if (candidate && UUID_PATTERN.test(candidate)) tenantId = candidate;
       } catch {
         // Anonymous / expired session: fall back to an unscoped read below.

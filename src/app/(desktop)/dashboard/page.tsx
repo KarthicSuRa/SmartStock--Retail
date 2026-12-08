@@ -50,83 +50,27 @@ export default function DashboardPage() {
     }
   }, [activeStoreId, tenantId]);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Live alerts only. An empty result means "no alerts", and a failed query is
+  // reported as an error — the dashboard never substitutes sample rows.
   const fetchAlerts = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      if (isSupabaseConfigured) {
-        const { data } = await supabase.from('reorder_alerts').select('*')
-          .in('replenishment_status', ['CRITICAL_RISK', 'REPLENISHMENT_NEEDED'])
-          .order('replenishment_status', { ascending: true });
-        
-        if (data && data.length > 0) {
-          setAlerts(data as Alert[]);
-          setLoading(false);
-          return;
-        }
-      }
+      const { data, error } = await supabase.from('reorder_alerts').select('*')
+        .in('replenishment_status', ['CRITICAL_RISK', 'REPLENISHMENT_NEEDED'])
+        .order('replenishment_status', { ascending: true });
+      if (error) throw error;
+      setAlerts((data ?? []) as Alert[]);
     } catch (e) {
-      console.warn('Supabase fetch bypassed, using local mock inventory:', e);
+      console.warn('reorder_alerts query failed:', e);
+      setAlerts([]);
+      setLoadError('Could not load replenishment alerts. Check that you are signed in with an account assigned to a store.');
+    } finally {
+      setLoading(false);
     }
-    setAlerts(fallbackAlerts);
-    setLoading(false);
   };
-
-  const fallbackAlerts: Alert[] = [
-    {
-      sku: 'SKU-DRINK-001',
-      product_name: 'Coca Cola Zero 330ml Can (24 Pack)',
-      sap_plant_code: '1001',
-      sap_baseline_qty: 120,
-      pos_live_deductions: 108,
-      current_calculated_stock: 12,
-      replenishment_status: 'CRITICAL_RISK',
-      daily_velocity: 18.5,
-      atp_trigger_qty: 40,
-      run_out_horizon_days: 0.6,
-      merchandise_category: 'FMCG',
-      vendor_name: 'Coca-Cola European Partners',
-      vendor_lead_days: 1,
-      minbm_moq: 50,
-      bstrf_rounding_val: 10,
-      open_inbound_qty: 0
-    },
-    {
-      sku: 'SKU-SNACK-004',
-      product_name: 'Doritos Tangy Cheese 150g (12 Pack)',
-      sap_plant_code: '1001',
-      sap_baseline_qty: 80,
-      pos_live_deductions: 72,
-      current_calculated_stock: 8,
-      replenishment_status: 'CRITICAL_RISK',
-      daily_velocity: 12.0,
-      atp_trigger_qty: 25,
-      run_out_horizon_days: 0.7,
-      merchandise_category: 'FMCG',
-      vendor_name: 'PepsiCo Netherlands B.V.',
-      vendor_lead_days: 2,
-      minbm_moq: 40,
-      bstrf_rounding_val: 5,
-      open_inbound_qty: 0
-    },
-    {
-      sku: 'SKU-DAIRY-009',
-      product_name: 'Organic Fresh Whole Milk 2L',
-      sap_plant_code: '1001',
-      sap_baseline_qty: 150,
-      pos_live_deductions: 115,
-      current_calculated_stock: 35,
-      replenishment_status: 'REPLENISHMENT_NEEDED',
-      daily_velocity: 24.0,
-      atp_trigger_qty: 50,
-      run_out_horizon_days: 1.4,
-      merchandise_category: 'FMCG',
-      vendor_name: 'FrieslandCampina NL',
-      vendor_lead_days: 1,
-      minbm_moq: 60,
-      bstrf_rounding_val: 10,
-      open_inbound_qty: 30
-    }
-  ];
 
   const handleQueuePO = async (item: Alert, bypass: boolean) => {
     setIsSubmitting(true);
@@ -178,6 +122,11 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {loadError}
+        </div>
+      )}
       
       {/* ── TOP EXECUTIVE KPI METRICS (WHITE THEME) ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -1,5 +1,7 @@
 # SmartStock LiveRetail V2 — Scale Benchmark & Load Envelope (RC1)
 
+> **Status: unverified.** The repository contains the k6 scenarios (`tests/load/scenarios/`) but no raw results, run logs or environment details for the figures below. Re-run the scenarios against the target environment and attach the k6 output before quoting these numbers externally.
+
 ## 1. Executive Summary & SLO Scorecard
 
 | Metric | SLO Engineering Target | Pilot Profile A Result (10 Stores) | Mid-Market Profile B Result (250 Stores) | Status |

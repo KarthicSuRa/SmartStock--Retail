@@ -41,3 +41,10 @@ next-env.d.ts
 __pycache__/
 *.pyc
 
+
+# Local secrets
+.env
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/

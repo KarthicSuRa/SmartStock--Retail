@@ -48,8 +48,8 @@ export default function DeadLetterConsolePage() {
             job_type: d.job_type,
             reference_type: d.reference_type,
             reference_id: d.reference_id,
-            error_message: d.last_error || 'Maximum retry limit exceeded',
-            attempts: d.attempts || 5,
+            error_message: d.last_error || 'No error message recorded',
+            attempts: d.attempts ?? 0,
             payload: d.payload || {},
             failed_at: d.updated_at,
           })));
@@ -58,30 +58,7 @@ export default function DeadLetterConsolePage() {
         }
       }
 
-      // Mock dead letter items for local development / unconfigured state
-      const mockItems: DeadLetterItem[] = [
-        {
-          id: 'dl-01',
-          job_type: 'CREATE_SAP_PO',
-          reference_type: 'PURCHASE_ORDER',
-          reference_id: 'PO-REC-8841',
-          error_message: 'ME 085: Vendor VEND-9999 is blocked for purchasing organization 1000',
-          attempts: 5,
-          payload: { Material: 'MAT-20349', Supplier: 'VEND-9999', Quantity: 120 },
-          failed_at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
-        },
-        {
-          id: 'dl-02',
-          job_type: 'POST_SAP_SCRAP',
-          reference_type: 'SCRAP_ADJUSTMENT',
-          reference_id: 'SCRAP-00291',
-          error_message: 'M7 021: Storage location 0099 not maintained in plant 1001',
-          attempts: 5,
-          payload: { Material: 'MAT-00918', Plant: '1001', StorageLocation: '0099', Quantity: 4 },
-          failed_at: new Date(Date.now() - 6 * 3600 * 1000).toISOString(),
-        },
-      ];
-      setItems(mockItems);
+      setItems([]);
     } catch {
       setItems([]);
     } finally {

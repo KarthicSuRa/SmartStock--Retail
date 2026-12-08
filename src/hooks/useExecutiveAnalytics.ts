@@ -1,7 +1,6 @@
 // /src/hooks/useExecutiveAnalytics.ts
 
-import { useEffect, useState } from 'react';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { useState } from 'react';
 
 interface ProtectedRevenue {
   month: string;
@@ -44,50 +43,16 @@ const DEFAULT_STORE_HEALTH: StoreHealth[] = [
 ];
 
 export function useExecutiveAnalytics(tenantId: string) {
-  const [protectedRevenue, setProtectedRevenue] = useState<ProtectedRevenue[]>(DEFAULT_PROTECTED_REVENUE);
-  const [vendorScores, setVendorScores] = useState<VendorScorecard[]>(DEFAULT_VENDOR_SCORES);
-  const [storeHealth, setStoreHealth] = useState<StoreHealth[]>(DEFAULT_STORE_HEALTH);
-  const [loading, setLoading] = useState(false);
+  const [protectedRevenue] = useState<ProtectedRevenue[]>(DEFAULT_PROTECTED_REVENUE);
+  const [vendorScores] = useState<VendorScorecard[]>(DEFAULT_VENDOR_SCORES);
+  const [storeHealth] = useState<StoreHealth[]>(DEFAULT_STORE_HEALTH);
+  const [loading] = useState(false);
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) {
-      return;
-    }
-
-    async function fetchAnalytics() {
-      setLoading(true);
-      try {
-        const response = await fetch('/supabase/functions/analytics-refresh', {
-          method: 'POST',
-          headers: { 
-            'Content-Type': 'application/json',
-            'x-tenant-id': tenantId
-          },
-          body: JSON.stringify({ tenant_id: tenantId, views: ['all'] })
-        });
-
-        if (response.ok) {
-          const result = await response.json().catch(() => ({}));
-
-          if (result.protected_revenue?.length) {
-            setProtectedRevenue(result.protected_revenue);
-          }
-          if (result.vendor_scores?.length) {
-            setVendorScores(result.vendor_scores);
-          }
-          if (result.store_health?.length) {
-            setStoreHealth(result.store_health);
-          }
-        }
-      } catch (err) {
-        // Silently fall back to default demo state
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchAnalytics();
-  }, [tenantId]);
+  // There is no live executive-analytics endpoint yet (the former fetch went
+  // to a URL that does not exist, and analytics-refresh is an internal job).
+  // The figures above are ILLUSTRATIVE; pages using this hook must show the
+  // "Simulated data" banner via `isSample`.
+  void tenantId;
 
   const totalProtected = protectedRevenue.reduce((sum, r) => sum + (r.total_protected_revenue || 0), 0);
   const avgYield = protectedRevenue.length > 0 
@@ -95,6 +60,7 @@ export function useExecutiveAnalytics(tenantId: string) {
     : 0;
 
   return {
+    isSample: true as const,
     protectedRevenue,
     vendorScores,
     storeHealth,

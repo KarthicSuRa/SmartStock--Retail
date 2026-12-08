@@ -65,8 +65,16 @@ export class AdapterFactory {
       .single();
 
     if (error || !data) {
-      // Fall back to MockAdapter if no explicit DB config found or for default single-tenant setups
-      console.warn(`No active ERP configuration found for tenant ${tenantId}. Falling back to Mock ERP adapter.`);
+      // The mock adapter returns invented materials and stock. Using it silently
+      // would write fake data into tables that are meant to mirror SAP, so it
+      // is only allowed when explicitly enabled for local development.
+      if (Deno.env.get('ALLOW_MOCK_ERP') !== 'true') {
+        throw new SapConfigurationError(
+          `No active SAP connection is configured for tenant ${tenantId}. Create and activate an erp_configurations row ` +
+          `(run erp-preflight first). Set ALLOW_MOCK_ERP=true only on local development projects to use the mock adapter.`,
+        );
+      }
+      console.warn(`No active ERP configuration found for tenant ${tenantId}. ALLOW_MOCK_ERP=true: using the Mock ERP adapter.`);
       const defaultConfig: ERPConfig = {
         id: 'default-mock',
         tenant_id: tenantId || 'default-tenant',

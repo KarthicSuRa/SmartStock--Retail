@@ -26,7 +26,8 @@ interface InventoryPositionRow {
   confidence_explanation?: { score: number; reasons: string[] };
   reconciliation_status: string;
   last_event_at?: string;
-  unit_price: number;
+  /** Unit value is not carried on inventory_position; null when unknown. */
+  unit_price: number | null;
 }
 
 export default function LedgerPage() {
@@ -58,26 +59,27 @@ export default function LedgerPage() {
         const { data, error } = await supabase
           .from('inventory_position')
           .select('*')
-          .eq('tenant_id', tenantId || 'default-tenant')
-          .eq('location_id', activeStoreId || '1001');
+          .eq('tenant_id', tenantId ?? '')
+          .eq('location_id', activeStoreId ?? '');
 
-        if (data && data.length > 0) {
+        if (error) throw error;
+        if (data) {
           setPositions(
             data.map((row) => ({
               sku: row.sku,
-              product_name: row.product_name || 'SAP Material',
+              product_name: row.product_name || row.sku,
               uom: row.uom || 'PC',
               erp_checkpoint_qty: Number(row.erp_checkpoint_qty || 0),
               estimated_on_hand: Number(row.estimated_on_hand || 0),
               sellable_qty: Number(row.sellable_qty || 0),
               reserved_qty: Number(row.reserved_qty || 0),
               in_transit_qty: Number(row.in_transit_qty || 0),
-              confidence_score: Number(row.confidence_score || 95),
-              confidence_classification: row.confidence_classification || 'HIGH',
+              confidence_score: Number(row.confidence_score ?? 0),
+              confidence_classification: row.confidence_classification || 'UNKNOWN',
               confidence_explanation: row.confidence_explanation,
-              reconciliation_status: row.reconciliation_status || 'MATCHED',
+              reconciliation_status: row.reconciliation_status || 'UNKNOWN',
               last_event_at: row.last_event_at,
-              unit_price: (parseInt(row.sku?.replace(/\D/g, '') || '10', 10) % 60) + 14.5,
+              unit_price: row.unit_price != null ? Number(row.unit_price) : null,
             }))
           );
           setLoading(false);
@@ -85,70 +87,7 @@ export default function LedgerPage() {
         }
       }
 
-      // Default mock demonstration records for local dev / unconfigured mode
-      const mockPositions: InventoryPositionRow[] = [
-        {
-          sku: 'MAT-00918',
-          product_name: 'San Pellegrino Sparkling Water 750ml',
-          uom: 'PC',
-          erp_checkpoint_qty: 48,
-          estimated_on_hand: 27,
-          sellable_qty: 25,
-          reserved_qty: 2,
-          in_transit_qty: 24,
-          confidence_score: 92,
-          confidence_classification: 'HIGH',
-          confidence_explanation: { score: 92, reasons: ['Recent SAP checkpoint match', 'No sequence gaps'] },
-          reconciliation_status: 'MATCHED',
-          unit_price: 2.85,
-        },
-        {
-          sku: 'MAT-20349',
-          product_name: 'Barilla Spaghetti No. 5 500g',
-          uom: 'PC',
-          erp_checkpoint_qty: 120,
-          estimated_on_hand: 14,
-          sellable_qty: 14,
-          reserved_qty: 0,
-          in_transit_qty: 60,
-          confidence_score: 64,
-          confidence_classification: 'LOW',
-          confidence_explanation: { score: 64, reasons: ['Count older than 14 days', 'Unexplained 3-unit ERP variance'] },
-          reconciliation_status: 'UNEXPLAINED_VARIANCE',
-          unit_price: 1.95,
-        },
-        {
-          sku: 'MAT-33104',
-          product_name: 'Lavazza Espresso Crema Beans 1kg',
-          uom: 'PC',
-          erp_checkpoint_qty: 36,
-          estimated_on_hand: 32,
-          sellable_qty: 30,
-          reserved_qty: 2,
-          in_transit_qty: 0,
-          confidence_score: 88,
-          confidence_classification: 'MEDIUM',
-          confidence_explanation: { score: 88, reasons: ['Count verified 3 days ago'] },
-          reconciliation_status: 'MATCHED',
-          unit_price: 18.5,
-        },
-        {
-          sku: 'MAT-40192',
-          product_name: 'Filippo Berio Extra Virgin Olive Oil 1L',
-          uom: 'PC',
-          erp_checkpoint_qty: 40,
-          estimated_on_hand: 19,
-          sellable_qty: 19,
-          reserved_qty: 0,
-          in_transit_qty: 20,
-          confidence_score: 96,
-          confidence_classification: 'HIGH',
-          confidence_explanation: { score: 96, reasons: ['Reconciliation verified', 'Zero sequence gaps'] },
-          reconciliation_status: 'MATCHED',
-          unit_price: 12.99,
-        },
-      ];
-      setPositions(mockPositions);
+      setPositions([]);
     } catch {
       setPositions([]);
     } finally {
@@ -174,7 +113,7 @@ export default function LedgerPage() {
   }, [positions, search, statusFilter]);
 
   const totalValuation = useMemo(() => {
-    return filtered.reduce((sum, item) => sum + item.estimated_on_hand * item.unit_price, 0);
+    return filtered.reduce((sum, item) => sum + item.estimated_on_hand * (item.unit_price ?? 0), 0);
   }, [filtered]);
 
   const totalUnits = useMemo(() => {

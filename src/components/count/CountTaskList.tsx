@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { CheckCircle, Clock } from 'lucide-react';
 import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
 
 interface CountTask {
   material_id: string;
@@ -25,57 +26,42 @@ export function CountTaskList({ onSelectTask }: { onSelectTask?: (task: CountTas
     fetchTasks();
   }, [tenantId, activeStoreId]);
 
-  const defaultTasks: CountTask[] = [
-    {
-      material_id: 'MAT-1001',
-      sku: 'SKU-DRINK-001',
-      description: 'Coca Cola Zero 330ml Can (24 Pack)',
-      current_stock: 12,
-      priority_score: 98,
-      reason: 'High velocity item below safety threshold',
-      abc_class: 'A',
-      days_since_last_count: 32
-    },
-    {
-      material_id: 'MAT-1002',
-      sku: 'SKU-SNACK-004',
-      description: 'Doritos Tangy Cheese 150g (12 Pack)',
-      current_stock: 8,
-      priority_score: 92,
-      reason: 'Sales variance registered in POS telemetry',
-      abc_class: 'A',
-      days_since_last_count: 45
-    },
-    {
-      material_id: 'MAT-1003',
-      sku: 'SKU-DAIRY-009',
-      description: 'Organic Fresh Whole Milk 2L',
-      current_stock: 35,
-      priority_score: 85,
-      reason: 'FEFO expiry rebalance audit due',
-      abc_class: 'B',
-      days_since_last_count: 14
-    }
-  ];
+  const [error, setError] = useState<string | null>(null);
 
+  // Live list from the daily-count-list Edge Function. The caller's session
+  // supplies the tenant; there is no sample-data fallback.
   const fetchTasks = async () => {
     setLoading(true);
+    setError(null);
     try {
-      const res = await fetch('/api/daily-count-list', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_id: tenantId || 'default-tenant', store_id: activeStoreId || '1001', limit: 15 }),
+      if (!tenantId || !activeStoreId) {
+        setTasks([]);
+        setError('Your account has no store assigned yet, so no count list is available.');
+        return;
+      }
+      const { data, error: fnError } = await supabase.functions.invoke('daily-count-list', {
+        body: { store_id: activeStoreId, limit: 15 },
       });
-      const data = await res.json();
-      setTasks(data.items && data.items.length > 0 ? data.items : defaultTasks);
+      if (fnError) throw fnError;
+      setTasks(Array.isArray(data?.items) ? data.items : []);
     } catch {
-      setTasks(defaultTasks);
+      setTasks([]);
+      setError('Could not load the count list from the server.');
     } finally {
       setLoading(false);
     }
   };
 
   if (loading) return <div className="space-y-3 p-4 text-sm text-slate-500">Loading daily count list...</div>;
+
+  if (error) {
+    return (
+      <div className="text-center py-8 bg-amber-50 rounded-xl border border-amber-200 p-4">
+        <p className="font-bold text-amber-800">Count list unavailable</p>
+        <p className="text-sm text-amber-700">{error}</p>
+      </div>
+    );
+  }
 
   if (tasks.length === 0) {
     return (

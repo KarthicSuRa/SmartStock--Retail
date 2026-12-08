@@ -3,6 +3,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +15,11 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  const auth = await requireAuth(req, { allowService: true })
+  if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const scope = resolveTenantScope(auth.ctx, req.headers.get('x-tenant-id'))
+  if (!scope.ok) return authFailureResponse(scope, corsHeaders)
+
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -22,7 +28,7 @@ Deno.serve(async (req) => {
 
     const payload = await req.json()
     const { action_type, items } = payload
-    const tenantId = req.headers.get('x-tenant-id') || payload.tenant_id || 'default-tenant'
+    const tenantId = scope.tenantId
 
     if (!items || !Array.isArray(items)) {
       return new Response(JSON.stringify({ error: 'items array required' }), {
@@ -43,7 +49,7 @@ Deno.serve(async (req) => {
           uom: item.uom || 'EA',
           reference_document: item.reference_id || `OFFLINE_DAMAGE_${Date.now()}`,
           reference_date: item.scanned_at || new Date().toISOString(),
-          posted_by: item.user_id || 'offline_pwa_user',
+          posted_by: auth.ctx.userId ?? item.user_id ?? 'service',
           erp_status: 'PENDING_SYNC'
         })
         if (!error) inserted++
@@ -57,7 +63,7 @@ Deno.serve(async (req) => {
           uom: item.uom || 'EA',
           reference_document: item.reference_id || `OFFLINE_COUNT_${Date.now()}`,
           reference_date: item.scanned_at || new Date().toISOString(),
-          posted_by: item.user_id || 'offline_pwa_user',
+          posted_by: auth.ctx.userId ?? item.user_id ?? 'service',
           erp_status: 'PENDING_SYNC'
         })
         if (!error) inserted++

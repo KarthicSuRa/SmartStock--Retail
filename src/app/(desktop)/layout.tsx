@@ -9,6 +9,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { useNavItems } from '@/hooks/useNavItems';
 import { ToastProvider } from '@/hooks/useToast';
+import { AuthGate } from '@/components/domain/AuthGate';
+import { SimulatedDataBanner } from '@/components/domain/SimulatedDataBanner';
 import { StoreSelector } from '@/components/domain/StoreSelector';
 import { SearchModal } from '@/components/ui/SearchModal';
 import { supabase } from '@/lib/supabase';
@@ -36,7 +38,15 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
 
   // Every audit / transaction log entry carries the signed-in user and active role
   useEffect(() => {
-    setActivityActor('Karthic B', role);
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled) return;
+      const u = data?.user;
+      const name = (u?.user_metadata?.full_name as string | undefined) || u?.email || 'Unknown user';
+      setCurrentUser({ name, email: u?.email ?? '' });
+      setActivityActor(name, role);
+    });
+    return () => { cancelled = true; };
   }, [role]);
 
   const changeRole = (next: string) => {
@@ -45,6 +55,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
     setRole(next);
   };
 
+  const [currentUser, setCurrentUser] = useState<{ name: string; email: string }>({ name: '', email: '' });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -161,6 +172,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
   );
 
   return (
+    <AuthGate>
     <ToastProvider>
       <div className="flex h-screen w-screen overflow-hidden bg-[#F7F8FA] text-[#101828] font-sans antialiased">
         
@@ -409,7 +421,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                   className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-[#14706B]/30 transition-all cursor-pointer"
                 >
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-[#14706B] to-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                    KB
+                    {(currentUser.name || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?'}
                   </div>
                 </button>
 
@@ -417,8 +429,8 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                 {profileOpen && (
                   <div className="absolute right-0 mt-2 w-60 sm:w-64 bg-white rounded-2xl shadow-2xl border border-[#E4E7EC] p-3 space-y-3 z-50 animate-in fade-in zoom-in-95 duration-100">
                     <div className="p-2 border-b border-[#EAECF0] space-y-1">
-                      <p className="font-bold text-xs text-[#101828]">Karthic B</p>
-                      <p className="text-[11px] font-mono text-[#667085] truncate">bkarthic98@gmail.com</p>
+                      <p className="font-bold text-xs text-[#101828]">{currentUser.name}</p>
+                      <p className="text-[11px] font-mono text-[#667085] truncate">{currentUser.email}</p>
                       <div className="pt-1">
                         <span className="text-[9px] font-bold font-mono px-2 py-0.5 rounded bg-[#E8F4F3] text-[#14706B] uppercase">
                           {role.replace(/_/g, ' ')}
@@ -463,7 +475,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
 
           {/* Dynamic Page Workspace with Responsive Padding */}
           <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 bg-[#F7F8FA]">
-            <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">{children}</div>
+            <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6"><SimulatedDataBanner />{children}</div>
           </main>
         </div>
 
@@ -471,5 +483,6 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
         <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
       </div>
     </ToastProvider>
+    </AuthGate>
   );
 }

@@ -9,6 +9,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ProjectionRules, PositionState } from "../_shared/projection/rules.ts";
+import { requireServiceCaller, authFailureResponse } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -19,6 +20,9 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+
+  const auth = await requireServiceCaller(req)
+  if (!auth.ok) return authFailureResponse(auth, corsHeaders)
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,

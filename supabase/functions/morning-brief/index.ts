@@ -3,6 +3,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { withResilienceHandler, corsHeaders } from '../_shared/middleware/resilience.ts'
+import { requireServiceCaller, authFailureResponse } from '../_shared/security/require-auth.ts'
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -14,6 +15,9 @@ const TWILIO_TOKEN = Deno.env.get('TWILIO_TOKEN');
 const TWILIO_PHONE = Deno.env.get('TWILIO_PHONE');
 
 Deno.serve((req) => withResilienceHandler(req, async () => {
+  const auth = await requireServiceCaller(req)
+  if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+
   const { data: stores, error: storeError } = await supabase
     .from('stores')
     .select('id, name, tenant_id, timezone, manager_phone, manager_name')
