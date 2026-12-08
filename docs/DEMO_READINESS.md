@@ -127,33 +127,32 @@ Users provisioned the documented way (`app_metadata.tenant_id` only) now get the
   - Replaying quarantined POS events needs an administrator.
 - Fixed: `erp-goods-receipt`, `erp-master-sync` and `erp-batch-execute` wrote the text `default-mock` into uuid columns, so those inserts failed.
 
-### Count posting to SAP, batches and expiry, replenishment settings (0870, 0880)
-- **Count differences to SAP (0870).** When a manager approves a floor count, the difference is queued in `integration_outbox` (`POST_PHYSICAL_INVENTORY_DIFF`). The posting worker sends it to SAP through `API_PHYSICAL_INVENTORY_DOC_SRV`: it creates a physical inventory document, enters the count and posts the difference.
-  - It is **off by default.** An administrator turns on "Posting count differences to SAP" under Automation controls. Counts approved while it is off are not posted later.
-  - Accepting SAP's quantity never posts anything, because SAP is already right.
-  - A timeout or 5xx is recorded as outcome unknown. It is never retried automatically, because a retry could create a second document.
-- **Batches and expiry (0880).**
-  - SAP goods receipts with a batch and a shelf-life date create `inventory_batches`; re-reading the same receipt doesn't count it twice.
-  - Sales, damage and expiry write-offs use up the earliest-expiring batch first, each event once only.
-  - Stock received before this change has no batch record.
-- **Reconciliation** now explains SAP differences by unposted scraps, unposted POS returns and stock in transit.
-- **Replenishment settings** per store and item are edited at `/admin/policies/item-settings`; only planners and admins can save.
-- The floor bottom bar shows the number of open tasks.
+### What SmartStock does with SAP (decision 0; migrations 0870–0920)
+SmartStock reads SAP and keeps its own live stock figure. The only thing it ever writes to SAP is a purchase requisition, and only in purchasing level 2. See `docs/DECISIONS.md`, decision 0.
 
-### Decisions applied (0890, 0900; see `docs/DECISIONS.md`)
-- **Count postings leave SAP right.**
-  - The difference goes to the store's sales storage location, set under Stores → Storage locations "Sales floor"; without one, the SAP connection's default location is used.
-  - The quantity is the count minus SAP's stock in the plant's other locations.
-  - It is corrected for POS sales SAP had not yet received at the count, or had already received after it.
-  - It is held for an administrator when that would be negative, when the value is above the limit (Automation controls; default 500), when there is no price, or when SAP's last POS posting cannot be read.
-- **Explanations are about POS timing.** SAP differences are explained by scraps and by POS sales and returns since SAP's last POS posting at the plant (read from SAP). In-transit stock is shown but explains nothing.
-- **Partial counts need a recount.** A count marked "could not reach every location" is recorded but never offered for approval or posted.
-- **Batches from SAP.** `erp-batch-stock-sync` (nightly at 02:50 once schedules are on) loads the batches SAP holds, with their expiry dates. Goods-receipt reversals (102) reduce their batch.
+- **Purchasing levels** (Procurement screen; an administrator switches them, with a reason):
+  - **Level 1, Recommend (default).** SmartStock recommends what to order, how much and by when, and planners and managers approve. Buyers raise approved requisitions in SAP and mark them "Raised in SAP", optionally with the SAP number. Approved requisitions can be downloaded as CSV. Nothing is written to SAP.
+  - **Level 2, SAP requisitions.** Approved requisitions are created as purchase requisitions in SAP, urgent ones immediately and the rest in the batch.
+    - Approvals made before the switch are not sent automatically, because they may already have been raised by hand. A manager releases them with "Send to SAP (approved before switch)".
+    - "Sending requisitions to SAP" under Automation controls pauses it.
+- **Urgent requisitions** replace emergency purchase orders: SmartStock never creates a purchase order.
+- **No double ordering.** Approved, raised and sent requisitions count as on order until their goods arrive. A partial delivery leaves the remainder on order. If lead time plus review period passes with no receipt, the item is recommended again so a person looks at it.
+- **Every other SAP write is refused** by the connector: stock corrections, scrap, purchase orders, transfers and goods movements. Enabling one needs a deliberate entry in `erp_configurations.metadata.sap_write_policy.allow`. `sap-batch-sync` is retired (HTTP 410). The count-posting code from 0870/0890 is dormant.
+- **Opening stock from SAP.** Stores → "Load opening stock from SAP" loads each item's starting figure once, with a preview first. Items SmartStock already tracks are never touched. Load a new store before its tills go live.
+- **The SAP figure never overwrites SmartStock's automatically.** Only a manager's "Accept SAP quantity" does. Approving a count corrects SmartStock only; SAP stock corrections stay with your SAP stocktake process.
+- **Reconciliation** shows where SAP and SmartStock disagree, explained by scraps and POS sales and returns SAP has not received yet. In-transit stock is shown but explains nothing.
+- **Batches and expiry.**
+  - SAP goods receipts create batches with expiry, and reversals reduce them.
+  - `erp-batch-stock-sync` loads existing SAP batches nightly once schedules are on.
+  - Sales and write-offs use up the earliest-expiring batch first.
+- **Counts.** Floor counts are whole-store counts. A partial count is recorded but needs a full recount.
+- **Replenishment settings** per store and item are edited at `/admin/policies/item-settings`.
+- **SAP plants.** Plant codes of up to 4 characters work without a `plant_map` entry.
 
 ### Build, tests, deployment
 - Migrations renumbered to a 4-digit sequence (section 3).
 - A single `next.config.js`. The ignored `next.config.ts` was merged in, with `optimizePackageImports` corrected.
-- `npm test` (Vitest, 42 tests) and `npm run test:edge` (Deno, 112 tests) both pass. CI is in `.github/workflows/ci.yml`.
+- `npm test` (Vitest, 42 tests) and `npm run test:edge` (Deno, 131 tests) both pass. CI is in `.github/workflows/ci.yml`.
 - `.env.example`, `supabase/config.toml`, and opt-in job scheduling (`0830_job_scheduling.sql`).
 - CLI and Netlify local state (`supabase/.temp`, `.netlify`) are no longer committed.
 
@@ -202,7 +201,7 @@ If the remote lists old versions (`01`, `02`, … `81`), mark them reverted and 
 ```bash
 supabase migration repair --status reverted 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 018 019 020 021 022 023 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81
 supabase migration repair --status applied 0010 0020 0030 0040 0050 0060 0070 0080 0090 0100 0110 0120 0130 0140 0150 0160 0170 0180 0190 0200 0210 0220 0230 0240 0241 0242 0243 0244 0245 0246 0250 0260 0270 0280 0290 0300 0310 0320 0330 0340 0350 0360 0370 0380 0390 0400 0410 0420 0430 0440 0450 0460 0470 0480 0490 0500 0510 0520 0530 0540 0550 0560 0570 0580 0590 0600 0610 0620 0630 0640 0650 0660 0670 0680 0690 0700 0710 0720 0730 0735 0740 0750 0760 0770 0780 0790 0800 0810
-supabase db push                   # applies 0820 to 0900
+supabase db push                   # applies 0820 to 0920
 ```
 
 If the history is empty, run only the `--status applied` line. Apply `0820` in a quiet period: users must be provisioned (section 2) right after, or they will see empty screens.
@@ -233,16 +232,16 @@ Jobs that create SAP documents (`erp-batch-execute`, `sap-batch-sync`) are delib
 |---|---|---|
 | Batches exist only for receipts from now on | Stock received before 0880 has no batch record; reversed receipts (movement 102) are skipped | Expiry lists fill as new SAP goods receipts arrive |
 | Stock never shown below zero | `estimated_on_hand` is kept at ≥ 0 by design (a property test requires it), so a sale past zero is absorbed rather than shown as negative stock | A count or SAP comparison corrects it; mention if asked |
-| Migrations `0840` to `0900` and the changed Edge Functions must be deployed | They add the planning view, the read policies for the live screens, automation controls, admin RPCs and the `admin-users` function. Functions changed: `erp-batch-stock-sync` (new), `erp-reconciliation`, `procurement-actions`, `posting-worker`, `count-approval-handler`, `projection-worker`, `admin-users`, `auth-store-claims`, `reorder-engine`, `erp-batch-execute`, `pos-replay-quarantine`, `erp-goods-receipt`, `erp-master-sync` | Screens show a load error until deployed. Run `scripts/deploy-supabase.sh` |
+| Migrations `0840` to `0920` and the changed Edge Functions must be deployed | They add the planning view, the read policies for the live screens, automation controls, admin RPCs and the `admin-users` function. Functions changed: `erp-opening-stock` (new), `erp-batch-stock-sync` (new), `erp-emergency-po`, `sap-batch-sync` (retired), `erp-batch-execute`, `erp-reconciliation`, `procurement-actions`, `posting-worker`, `count-approval-handler`, `projection-worker`, `admin-users`, `auth-store-claims`, `reorder-engine`, `erp-batch-execute`, `pos-replay-quarantine`, `erp-goods-receipt`, `erp-master-sync` | Screens show a load error until deployed. Run `scripts/deploy-supabase.sh` |
 | Inviting users by email | `admin-users` uses Supabase `inviteUserByEmail`, which needs SMTP and the site URL / redirect URLs set in Supabase Auth settings | Without SMTP, create the user in the Supabase dashboard and then grant access in `/admin/users` |
 | Scheduled jobs are off until enabled | Section 4 | Feeds, POS health and context stay empty until the jobs run |
 | `/demo` is a scripted storyboard | By design | Labelled "Simulated data" |
 | Assumptions in the SAP-difference explanations | POS returns are assumed to reach SAP only through its stock snapshot. `in_transit_qty` is assumed to be stock SAP has moved but the store has not received | Check against how your SAP handles returns and in-transit stock |
 | STO posting to SAP | Needs SAP's stock-transport-order API; not implemented | Do not claim it |
-| Count-difference posting to SAP has not been tested against a real SAP system | Built against SAP's published API specs. Confirm in the sandbox: the physical inventory steps, the ETag on the count update, zero counts; the POS-posting read (`A_MaterialDocumentItem` filtered on 251/252, header `CreationDate`/`CreationTime`); and the per-location stock read | Keep the switch off until a test posting in the SAP sandbox succeeds |
-| SAP system time zone | SAP returns creation times without a zone. Set `erp_configurations.metadata.sap_defaults.systemTimeZone` (for example `Europe/Amsterdam`); without it they are read as UTC and the POS cutoff is off by the offset | Set it before enabling count posting |
-| Mark the sales storage location per store | Stores → Storage locations → "Sales floor (count postings)", at most one per plant | Without it the connection's default location (`0001`) is used |
-| Value limit has no currency | `material_master` has no currency; the limit is compared with standard price × units | Use one currency per tenant |
+| SAP system time zone | SAP returns creation times without a zone; they set the POS cutoff used to explain differences. Set `erp_configurations.metadata.sap_defaults.systemTimeZone` (for example `Europe/Amsterdam`); without it they are read as UTC | Explanations are off by the offset until set |
+| Purchase requisition creation not yet tested against your SAP | Level 2 uses SAP's purchase requisition API | Stay on level 1 until a test requisition succeeds in the sandbox |
+| Opening stock and SAP reads not yet run against your SAP | Stock, batch, goods-receipt and POS-posting reads are built to SAP's published APIs | Run opening stock with the preview in the sandbox first and check the counts |
+| Opening stock and a till sale in the same instant | The opening figure can overwrite a sale recorded at the same moment | Load opening stock before the store's tills go live |
 | Batch expiry source | `API_BATCH_SRV` `A_Batch` `ShelfLifeExpirationDate`, not checked against your system's metadata | Run `erp-batch-stock-sync` once in the sandbox and check the counts it returns |
 | Migration files cannot rebuild the schema from scratch | Schema drift (section 3) | None for the demo; blocks staging/DR from migrations |
 | `docs/LOAD_TEST_RESULTS.md` figures | No raw results or run logs in the repository to reproduce them | Do not quote them |

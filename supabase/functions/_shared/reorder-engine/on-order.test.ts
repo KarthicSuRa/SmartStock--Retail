@@ -50,3 +50,18 @@ Deno.test("bad quantities and dates are ignored, not counted", () => {
   ], [], now, 7, 7);
   assertEquals(r.qty, 0);
 });
+
+Deno.test("a partial delivery leaves the undelivered remainder on order", () => {
+  const r = computeOnOrder([row("raised_in_sap", 20, 5, { raised_at: ago(3) })], [{ at: now - 1 * DAY, qty: 12 }], now, 7, 7);
+  assertEquals([r.qty, r.counted, r.received], [8, 1, 0]);
+});
+
+Deno.test("receipts are allocated to the oldest open requisition first", () => {
+  const rows = [
+    row("raised_in_sap", 10, 6, { raised_at: ago(5) }),
+    row("approved", 6, 3, { approved_at: ago(2) }),
+  ];
+  const r = computeOnOrder(rows, [{ at: now - 1 * DAY, qty: 13 }], now, 7, 7);
+  // 10 covers the older one, 3 of the newer one's 6 arrived.
+  assertEquals([r.qty, r.counted, r.received], [3, 1, 1]);
+});

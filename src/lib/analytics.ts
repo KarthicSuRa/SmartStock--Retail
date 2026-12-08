@@ -95,7 +95,8 @@ export async function fetchReplenishmentPerformance(days = 30): Promise<Replenis
     .sort((a, b) => a - b);
   const actedOn = alerts.filter((a) => a.status === 'staged' || a.status === 'executed').length;
   const dismissed = alerts.filter((a) => a.status === 'dismissed').length;
-  const inSap = prs.filter((p) => ['submitted_to_erp', 'erp_accepted', 'completed'].includes(p.status));
+  // Raised in SAP by a buyer (level 1) or created in SAP by SmartStock (level 2).
+  const inSap = prs.filter((p) => ['raised_in_sap', 'submitted_to_erp', 'erp_accepted', 'completed'].includes(p.status));
   return {
     days,
     alerts: alerts.length,

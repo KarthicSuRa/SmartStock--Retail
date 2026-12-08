@@ -234,7 +234,7 @@ function AccessDialog({ title, invite, initialRole, initialStores, initialActive
                         {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
                       </select>
                       <label className="flex items-center gap-1"><input type="checkbox" checked={Boolean(a.approve)} onChange={(e) => patch(s.id, { approve: e.target.checked })} /> Approve requisitions</label>
-                      <label className="flex items-center gap-1"><input type="checkbox" checked={Boolean(a.emergency)} onChange={(e) => patch(s.id, { emergency: e.target.checked })} /> Emergency PO</label>
+                      <label className="flex items-center gap-1"><input type="checkbox" checked={Boolean(a.emergency)} onChange={(e) => patch(s.id, { emergency: e.target.checked })} /> Urgent requisitions</label>
                       <label className="flex items-center gap-1"><input type="checkbox" checked={Boolean(a.adjust_safety)} onChange={(e) => patch(s.id, { adjust_safety: e.target.checked })} /> Safety stock</label>
                       <label className="flex items-center gap-1"><input type="checkbox" checked={a.count !== false} onChange={(e) => patch(s.id, { count: e.target.checked })} /> Counts</label>
                     </div>

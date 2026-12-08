@@ -21,7 +21,7 @@ import { formatAgo, invokeFunction } from '@/lib/operations';
 import {
   fetchStagedPrs, procurementAction, emergencyPo, StagedPrRow, prStatusLabel,
   PROCUREMENT_MANAGER_ROLES, PROCUREMENT_PLANNER_ROLES, fetchPurchasingSettings, setPurchasingMode,
-  markRaisedInSap, approvedRequisitionCsvRows, urgentRequisitionMessage, PURCHASING_MODE_LABEL,
+  markRaisedInSap, releaseToSap, approvedRequisitionCsvRows, urgentRequisitionMessage, PURCHASING_MODE_LABEL,
   PurchasingMode, PurchasingSettings,
 } from '@/lib/procurement';
 import { RefreshCw, Send, Download } from 'lucide-react';
@@ -252,6 +252,16 @@ export function ProcurementCenter() {
                     </td>
                     <td className="py-2 text-[11px] text-[#667085]">
                       {formatAgo(p.created_at)}
+                      {canApprove && tab === 'approved' && mode === 'SAP_REQUISITIONS' && p.status === 'approved' && p.fulfillment_method !== 'STO'
+                        && settings.data?.changed_at && (!p.approved_at || p.approved_at < settings.data.changed_at) && (
+                        <button className="block text-[#14706B] font-semibold mt-0.5" title="Approved before the switch to SAP requisitions, so it is not sent automatically"
+                          onClick={async () => {
+                            if (!window.confirm('Send this requisition to SAP? Only do this if nobody has already raised it in SAP by hand.')) return;
+                            const { data, error } = await releaseToSap(p.id);
+                            if (error || data?.error) toast({ type: 'error', title: 'Not released', description: error ?? data?.error });
+                            else { toast({ type: 'success', title: 'Released', description: data?.note ?? 'Sent in the next requisition batch.' }); refresh(); }
+                          }}>Send to SAP (approved before switch)</button>
+                      )}
                       {canRaise && tab === 'approved' && mode === 'RECOMMEND' && p.fulfillment_method !== 'STO' && (
                         <button className="block text-[#14706B] font-semibold mt-0.5" onClick={() => { setSapRef(''); setRaising(p); }}>Raised in SAP</button>
                       )}

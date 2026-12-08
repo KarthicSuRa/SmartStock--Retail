@@ -232,19 +232,21 @@ Deno.serve(async (req) => {
           .in('status', [...ON_ORDER_STATUSES])
         if (inboundError) throw new Error(`Open requisitions could not be read: ${inboundError.message}`)
         const starts = (openPRs ?? []).map((r: any) => requisitionClock(r)).filter((t: number | null): t is number => t != null)
-        let receiptTimes: number[] = []
+        let receipts: { at: number; qty: number | null }[] = []
         if (starts.length) {
-          const { data: receipts, error: receiptError } = await supabase
+          const { data: receiptRows, error: receiptError } = await supabase
             .from('goods_receipts')
-            .select('posted_at')
+            .select('posted_at, quantity_received')
             .eq('tenant_id', tenantId)
             .eq('store_id', stoId)
             .eq('material_id', matId)
             .gte('posted_at', new Date(Math.min(...starts)).toISOString())
           if (receiptError) throw new Error(`Goods receipts could not be read: ${receiptError.message}`)
-          receiptTimes = (receipts ?? []).map((r: any) => Date.parse(r.posted_at)).filter(Number.isFinite)
+          receipts = (receiptRows ?? [])
+            .map((r: any) => ({ at: Date.parse(r.posted_at), qty: r.quantity_received == null ? null : Number(r.quantity_received) }))
+            .filter((r) => Number.isFinite(r.at))
         }
-        const onOrder = computeOnOrder(openPRs ?? [], receiptTimes, Date.now(), leadTimeDays, reviewPeriodDays)
+        const onOrder = computeOnOrder(openPRs ?? [], receipts, Date.now(), leadTimeDays, reviewPeriodDays)
         const inboundQty = onOrder.qty
 
         const runoutDays = forecastVelocity > 0 ? currentStock / forecastVelocity : 999

@@ -8,6 +8,10 @@
 //                                                 level 1: a buyer raises it in SAP)
 //   mark_raised       { staged_pr_id, sap_reference? }
 //                                               planner  → raised_in_sap (approved only)
+//   release_to_sap    { staged_pr_id, confirm_not_raised: true }
+//                                               manager  → approved again now, so the
+//                                               level-2 batch sends it (only for approvals
+//                                               made before the switch to SAP requisitions)
 //   reject_pr         { staged_pr_id, reason }  manager  → rejected
 //   acknowledge_alert { alert_id }              planner
 //   dismiss_alert     { alert_id, reason }      planner
@@ -193,6 +197,37 @@ Deno.serve(async (req) => {
       })
       if (auditErr) console.error('[procurement-actions] audit', auditErr)
       return json({ status: 'raised_in_sap' })
+    }
+
+    if (action === 'release_to_sap') {
+      // Approvals from before the switch to level 2 are not sent automatically:
+      // a buyer may already have raised them in SAP by hand. A manager who has
+      // checked that it was not raised releases it explicitly.
+      const denied = needs(MANAGER_ROLES, 'release requisitions to SAP')
+      if (denied) return denied
+      if (body.confirm_not_raised !== true) return json({ error: 'Confirm that this requisition was not already raised in SAP by hand' }, 400)
+      const settings = await loadPurchasingSettings(supabase, tenantId)
+      if (settings.mode !== 'SAP_REQUISITIONS') return json({ error: 'Purchasing is in Recommend mode: raise the requisition in SAP and mark it Raised in SAP' }, 409)
+      const { data: pr, error } = await supabase
+        .from('staged_prs').select('id, status, approved_at, fulfillment_method')
+        .eq('id', body.staged_pr_id ?? '').eq('tenant_id', tenantId).maybeSingle()
+      if (error) throw error
+      if (!pr) return json({ error: 'Requisition not found' }, 404)
+      if (pr.status !== 'approved') return json({ error: `Only an approved requisition can be released (this one is ${pr.status})` }, 409)
+      if (pr.fulfillment_method === 'STO') return json({ error: 'A transfer is not a purchase requisition; book the stock transport in SAP' }, 409)
+      const now = new Date().toISOString()
+      const { data: updated, error: updErr } = await supabase.from('staged_prs')
+        .update({ approved_at: now, approved_by: userId })
+        .eq('id', pr.id).eq('status', 'approved').select('id')
+      if (updErr) throw updErr
+      if (!updated?.length) return json({ error: 'The requisition changed while you were releasing it' }, 409)
+      const { error: auditErr } = await supabase.from('audit_log').insert({
+        tenant_id: tenantId, actor_user_id: userId, actor_name: userId ?? 'system', actor_role: auth.ctx.role ?? null,
+        module_key: 'procurement', action: 'Requisition released to SAP (confirmed not raised by hand)',
+        entity_type: 'staged_pr', entity_id: pr.id, entity_label: `approved earlier ${pr.approved_at ?? 'unknown'}`, outcome: 'success',
+      })
+      if (auditErr) console.error('[procurement-actions] audit', auditErr)
+      return json({ status: 'approved', note: 'Sent to SAP in the next requisition batch' })
     }
 
     if (action === 'approve_pr' || action === 'reject_pr') {

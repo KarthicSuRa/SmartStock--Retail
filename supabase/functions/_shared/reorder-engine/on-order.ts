@@ -9,9 +9,9 @@
 //   submitted_to_erp, erp_accepted   created in SAP by SmartStock (level 2)
 //
 // A requisition stops counting when
-//   1. its goods receipt has arrived: status 'completed' (matched to the PO),
-//      or a goods receipt for the same store and material posted after the
-//      requisition was raised; or
+//   1. its goods have arrived: status 'completed' (matched to the PO), or goods
+//      receipts for the same store and material posted after it was raised
+//      cover its quantity (a partial delivery leaves the rest on order); or
 //   2. lead time + review period have passed since it was raised with no
 //      receipt. After that the order is late or lost, and the need must show
 //      again so a person looks at it.
@@ -46,27 +46,51 @@ export interface OnOrderResult {
   expired: number;
 }
 
+/** A goods receipt: when it was posted and how much arrived (unknown quantity = covers the order). */
+export type Receipt = number | { at: number; qty: number | null };
+
 /**
- * @param receiptTimes posting times (ms) of goods receipts for this store and material
+ * Receipts are allocated oldest requisition first: each receipt reduces the
+ * oldest open requisition raised before it, and any surplus the next one. A
+ * partial delivery therefore leaves the undelivered remainder on order, so it
+ * is not recommended a second time.
+ *
+ * @param receipts goods receipts for this store and material
  */
 export function computeOnOrder(
   rows: OpenRequisition[],
-  receiptTimes: number[],
+  receipts: Receipt[],
   now: number,
   leadTimeDays: number,
   reviewPeriodDays: number,
 ): OnOrderResult {
   const windowMs = (Math.max(0, leadTimeDays) + Math.max(0, reviewPeriodDays)) * 86_400_000;
   const out: OnOrderResult = { qty: 0, counted: 0, received: 0, expired: 0 };
-  for (const r of rows) {
-    if (!(ON_ORDER_STATUSES as readonly string[]).includes(r.status)) continue;
-    const start = requisitionClock(r);
-    if (start == null) continue;
-    if (receiptTimes.some((t) => t >= start)) { out.received++; continue; }
-    if (now - start > windowMs) { out.expired++; continue; }
-    const q = Number(r.qty_rounded ?? 0);
-    if (!Number.isFinite(q) || q <= 0) continue;
-    out.qty += q;
+  const open = rows
+    .filter((r) => (ON_ORDER_STATUSES as readonly string[]).includes(r.status))
+    .map((r) => ({ start: requisitionClock(r), remaining: Number(r.qty_rounded ?? 0) }))
+    .filter((r): r is { start: number; remaining: number } => r.start != null && Number.isFinite(r.remaining) && r.remaining > 0)
+    .sort((a, b) => a.start - b.start);
+
+  const sorted = receipts
+    .map((r) => (typeof r === "number" ? { at: r, qty: null } : r))
+    .filter((r) => Number.isFinite(r.at))
+    .sort((a, b) => a.at - b.at);
+  for (const rc of sorted) {
+    let left = rc.qty == null || !Number.isFinite(Number(rc.qty)) ? Infinity : Math.max(0, Number(rc.qty));
+    for (const r of open) {
+      if (left <= 0) break;
+      if (r.start > rc.at || r.remaining <= 0) continue;
+      const take = Math.min(r.remaining, left);
+      r.remaining -= take;
+      left -= take;
+    }
+  }
+
+  for (const r of open) {
+    if (r.remaining <= 1e-9) { out.received++; continue; }
+    if (now - r.start > windowMs) { out.expired++; continue; }
+    out.qty += r.remaining;
     out.counted++;
   }
   return out;

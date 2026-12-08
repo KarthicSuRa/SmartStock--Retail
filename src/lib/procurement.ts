@@ -147,6 +147,14 @@ export const markRaisedInSap = (stagedPrId: string, sapReference?: string) =>
     sap_reference: sapReference?.trim() || undefined,
   });
 
+/** Level 2: releases an approval made before the switch to SAP requisitions (a manager confirms it was not raised by hand). */
+export const releaseToSap = (stagedPrId: string) =>
+  invokeFunction<{ status?: string; note?: string; error?: string }>('procurement-actions', {
+    action: 'release_to_sap',
+    staged_pr_id: stagedPrId,
+    confirm_not_raised: true,
+  });
+
 /** Response of erp-emergency-po (an urgent purchase requisition, never a purchase order). */
 export interface UrgentRequisitionResult {
   status: 'staged' | 'sent' | 'paused';
