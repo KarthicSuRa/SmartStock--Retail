@@ -11,7 +11,7 @@
 //
 //   API_MATERIAL_DOCUMENT_SRV      / A_MaterialDocumentHeader
 //       create = POST with deep insert nav "to_MaterialDocumentItem"
-//   API_MATERIAL_STOCK_SRV         / A_MaterialStock  (read only)
+//   API_MATERIAL_STOCK_SRV         / A_MatlStkInAcctMod  (read only)
 //       acquired quantities live on nav "to_MatlStkInAcctMod"
 //   API_PURCHASEORDER_PROCESS_SRV  / A_PurchaseOrder
 //       items via nav "to_PurchaseOrderItem"
@@ -518,15 +518,18 @@ export class SAPAdapter extends BaseERPAdapter {
       //   03 Returns            06 Stock in Transit
       //   07 Blocked Stock      08 Restricted-Use   10 GR Blocked Stock
       // The quantities live on the navigation property, so it must be expanded.
+      // One A_MatlStkInAcctMod row per material / storage location / stock
+      // type (and special-stock dimensions). Plant is a property of this
+      // entity, not of A_MaterialStock.
       const filter = encodeURIComponent(`Plant eq '${plant}'`);
       const rows = await this.fetchAll<any>(
-        `${SVC_MATERIAL_STOCK}/A_MaterialStock?$filter=${filter}&$expand=to_MatlStkInAcctMod`,
+        `${SVC_MATERIAL_STOCK}/A_MatlStkInAcctMod?$filter=${filter}`,
         'fetchStockBaselines',
       );
 
       return rows.map((stock: any) => {
-        const stockType = stock.InventoryStockType ?? '01';
-        const qty = this.readStockQuantity(stock.to_MatlStkInAcctMod);
+        const stockType = String(stock.InventoryStockType ?? '01').padStart(2, '0');
+        const qty = this.readStockQuantity(stock);
         return {
           sku: stock.Material,
           store_id,
@@ -547,13 +550,9 @@ export class SAPAdapter extends BaseERPAdapter {
     }, 'fetchStockBaselines');
   }
 
-  private readStockQuantity(stock: any): number {
-    const nav = stock.to_MatlStkInAcctMod;
-    const rows = Array.isArray(nav?.results) ? nav.results : nav ? [nav] : [];
-    return rows.reduce(
-      (sum: number, row: any) => sum + (parseFloat(row?.MatlWrhsStkQtyInMatlBaseUnit ?? '0') || 0),
-      0,
-    );
+  /** Quantity of one A_MatlStkInAcctMod row (OData V2 sends decimals as strings). */
+  private readStockQuantity(row: any): number {
+    return parseFloat(row?.MatlWrhsStkQtyInMatlBaseUnit ?? '0') || 0;
   }
 
   async fetchVendors(): Promise<VendorInfo[]> {
@@ -1269,13 +1268,13 @@ export class SAPAdapter extends BaseERPAdapter {
   ): Promise<{ available: boolean; atp_qty: number; delivery_date?: string }> {
     return this.withRetry(async () => {
       const plant = await this.resolvePlant(store_id);
-      // Uses $filter rather than a key predicate: the A_MaterialStock key
-      // includes stock-type and special-stock dimensions whose values would
-      // otherwise have to be guessed.
+      // Uses $filter rather than a key predicate: the A_MatlStkInAcctMod key
+      // includes storage-location, batch and special-stock dimensions whose
+      // values would otherwise have to be guessed.
+      const material = sku.replace(/'/g, "''");
       const response = await this.sapRequest(
-        `${SVC_MATERIAL_STOCK}/A_MaterialStock` +
-        `?$filter=${encodeURIComponent(`Material eq '${sku}' and Plant eq '${plant}' and InventoryStockType eq '01'`)}` +
-        `&$expand=to_MatlStkInAcctMod`,
+        `${SVC_MATERIAL_STOCK}/A_MatlStkInAcctMod` +
+        `?$filter=${encodeURIComponent(`Material eq '${material}' and Plant eq '${plant}' and InventoryStockType eq '01'`)}`,
       );
 
       if (!response.ok) throw new Error(`ATP check failed: ${response.status}`);
@@ -1298,7 +1297,13 @@ export class SAPAdapter extends BaseERPAdapter {
   async reconcileStock(store_id: string, sku?: string): Promise<ReconciliationResult> {
     const sapStock = await this.fetchStockBaselines(store_id);
     const rows = sku ? sapStock.filter((s) => s.sku === sku) : sapStock;
-    const erpTotal = rows.reduce((sum, s) => sum + (s.quantity_unrestricted ?? 0), 0);
+    // SAP returns one row per storage location / stock type. Reconciliation
+    // compares unrestricted-use stock per material, so aggregate first.
+    const byMaterial = new Map<string, number>();
+    for (const r of rows) {
+      byMaterial.set(r.sku, (byMaterial.get(r.sku) ?? 0) + (r.quantity_unrestricted ?? 0));
+    }
+    const erpTotal = Array.from(byMaterial.values()).reduce((sum, q) => sum + q, 0);
 
     return {
       store_id,
@@ -1311,9 +1316,9 @@ export class SAPAdapter extends BaseERPAdapter {
       last_common_transaction: new Date().toISOString(),
       // Per-SKU ERP truth. The caller fills local_qty and recomputes diff from
       // its own inventory_position read-model.
-      discrepancies: rows.map((r) => ({
-        sku: r.sku,
-        erp_qty: r.quantity_unrestricted ?? 0,
+      discrepancies: Array.from(byMaterial, ([material, qty]) => ({
+        sku: material,
+        erp_qty: qty,
         local_qty: 0,
         diff: 0,
       })),

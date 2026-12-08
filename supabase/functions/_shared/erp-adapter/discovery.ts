@@ -115,13 +115,16 @@ const SERVICES: ServiceDef[] = [
   {
     key: 'API_MATERIAL_STOCK_SRV',
     root: '/sap/opu/odata/sap/API_MATERIAL_STOCK_SRV',
-    entitySet: 'A_MaterialStock',
-    requiredProperties: ['Material', 'Plant', 'StorageLocation', 'InventoryStockType'],
-    requiredNavigations: ['to_MatlStkInAcctMod'],
+    // Plant, storage location, stock type and quantity live on
+    // A_MatlStkInAcctMod. A_MaterialStock is keyed by Material only and has
+    // no Plant property, so filtering it by plant fails on S/4HANA.
+    entitySet: 'A_MatlStkInAcctMod',
+    requiredProperties: ['Material', 'Plant', 'StorageLocation', 'InventoryStockType', 'MatlWrhsStkQtyInMatlBaseUnit'],
+    requiredNavigations: [],
     optionalAliases: {},
     samplePath: (plant) =>
-      `/A_MaterialStock${plant ? `?$filter=${encodeURIComponent(`Plant eq '${plant}'`)}` : '?'}` +
-      (plant ? '&' : '') + '$top=1&$expand=to_MatlStkInAcctMod',
+      `/A_MatlStkInAcctMod${plant ? `?$filter=${encodeURIComponent(`Plant eq '${plant}'`)}&` : '?'}` +
+      '$top=1',
     writeService: false,
   },
   {
@@ -500,7 +503,7 @@ export async function runDiscovery(input: DiscoveryInput): Promise<DiscoveryResu
       plant,
       confidence: observedPlants.has(plant) ? 'PROBABLE' : 'INCONCLUSIVE',
       evidence: observedPlants.has(plant)
-        ? 'Plant observed in a non-empty A_MaterialStock sample read'
+        ? 'Plant observed in a non-empty A_MatlStkInAcctMod sample read'
         : 'Plant supplied by caller but not observed in sampled stock rows',
     };
   }

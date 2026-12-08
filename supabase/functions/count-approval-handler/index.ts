@@ -82,13 +82,15 @@ Deno.serve(async (req: Request) => {
           resolution: { rejected_by: approver_id, reason: rejection_reason, rejected_at: new Date().toISOString() },
           updated_at: new Date().toISOString(),
         })
-        .eq("id", case_id);
+        .eq("id", case_id)
+        .eq("tenant_id", scope.tenantId);
 
       if (task_id) {
         await supabase
           .from("workflow_tasks")
           .update({ status: "REJECTED", rejection_reason, updated_at: new Date().toISOString() })
-          .eq("id", task_id);
+          .eq("id", task_id)
+          .eq("tenant_id", scope.tenantId);
       }
 
       return new Response(
@@ -98,7 +100,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // 3. Handle Approval: Extract variance delta
-    const varianceDelta = opCase.recommended_action?.variance_delta || opCase.recommended_action?.unexplained_units || 0;
+    const varianceDelta = Number(opCase.recommended_action?.variance_delta ?? opCase.recommended_action?.unexplained_units ?? 0);
 
     // 4. Emit canonical COUNT_ADJUSTMENT event via ingestion-gateway
     const gatewayUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/ingestion-gateway`;
@@ -134,6 +136,19 @@ Deno.serve(async (req: Request) => {
     });
 
     const gatewayData = await gatewayRes.json().catch(() => ({}));
+    if (!gatewayRes.ok) {
+      // The adjustment was not recorded, so the case must stay open: marking it
+      // resolved would tell the manager the stock was corrected when it was not.
+      console.error("[count-approval-handler] ingestion-gateway rejected adjustment:", gatewayRes.status, gatewayData);
+      return new Response(
+        JSON.stringify({
+          error: "The inventory adjustment could not be recorded; the case is unchanged.",
+          gateway_status: gatewayRes.status,
+          gateway_error: gatewayData?.error ?? gatewayData?.message ?? null,
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 502 }
+      );
+    }
 
     // 5. Mark case & task as resolved
     await supabase
@@ -160,7 +175,8 @@ Deno.serve(async (req: Request) => {
           resolved_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
-        .eq("id", task_id);
+        .eq("id", task_id)
+        .eq("tenant_id", scope.tenantId);
     }
 
     return new Response(

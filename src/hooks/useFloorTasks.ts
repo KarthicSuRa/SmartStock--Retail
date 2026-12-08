@@ -8,8 +8,10 @@ import { useStoreContext } from '@/hooks/useStoreContext';
 export interface FloorTask {
   id: string;
   task_type: string;
-  status: 'OPEN' | 'ASSIGNED' | 'IN_PROGRESS' | 'AWAITING_APPROVAL' | 'RESOLVED';
+  status: string;
   location_id: string;
+  operational_case_id: string | null;
+  tenant_id: string;
   task_data: Record<string, any>;
   due_at?: string;
   created_at: string;
@@ -19,6 +21,7 @@ export function useFloorTasks() {
   const { tenantId, activeStoreId } = useStoreContext();
   const [tasks, setTasks] = useState<FloorTask[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchTasks = async () => {
     setLoading(true);
@@ -27,6 +30,7 @@ export function useFloorTasks() {
       setLoading(false);
       return;
     }
+    setError(null);
     try {
       const { data, error } = await supabase
         .from('workflow_tasks')
@@ -37,7 +41,8 @@ export function useFloorTasks() {
         .order('due_at', { ascending: true, nullsFirst: false });
       if (error) throw error;
       setTasks((data ?? []) as FloorTask[]);
-    } catch {
+    } catch (err) {
+      setError((err as Error).message ?? 'Could not load tasks');
       setTasks([]);
     } finally {
       setLoading(false);
@@ -59,5 +64,5 @@ export function useFloorTasks() {
     }
   }, [tenantId, activeStoreId]);
 
-  return { tasks, loading, refresh: fetchTasks };
+  return { tasks, loading, error, refresh: fetchTasks };
 }

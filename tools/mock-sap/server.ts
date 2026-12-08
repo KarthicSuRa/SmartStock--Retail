@@ -77,9 +77,9 @@ function respondSuccess(req: IncomingMessage, res: ServerResponse, url: string, 
     res.end(JSON.stringify({
       d: {
         results: [
-          { Material: 'MAT-00918', Plant: '1001', StorageLocation: '0001', MatlStkQtyInAcctMod: 48, MaterialBaseUnit: 'PC', MaterialDescription: 'San Pellegrino 750ml' },
-          { Material: 'MAT-20349', Plant: '1001', StorageLocation: '0001', MatlStkQtyInAcctMod: 120, MaterialBaseUnit: 'PC', MaterialDescription: 'Barilla Spaghetti No. 5' },
-          { Material: 'MAT-33104', Plant: '1001', StorageLocation: '0001', MatlStkQtyInAcctMod: 36, MaterialBaseUnit: 'PC', MaterialDescription: 'Lavazza Espresso 1kg' },
+          { Material: 'MAT-00918', Plant: '1001', StorageLocation: '0001', InventoryStockType: '01', MatlWrhsStkQtyInMatlBaseUnit: '48', MaterialBaseUnit: 'PC', MaterialDescription: 'San Pellegrino 750ml' },
+          { Material: 'MAT-20349', Plant: '1001', StorageLocation: '0001', InventoryStockType: '01', MatlWrhsStkQtyInMatlBaseUnit: '120', MaterialBaseUnit: 'PC', MaterialDescription: 'Barilla Spaghetti No. 5' },
+          { Material: 'MAT-33104', Plant: '1001', StorageLocation: '0001', InventoryStockType: '01', MatlWrhsStkQtyInMatlBaseUnit: '36', MaterialBaseUnit: 'PC', MaterialDescription: 'Lavazza Espresso 1kg' },
         ]
       }
     }));

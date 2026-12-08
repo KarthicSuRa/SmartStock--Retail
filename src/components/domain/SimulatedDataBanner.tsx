@@ -10,7 +10,6 @@ import { FlaskConical } from 'lucide-react';
 
 const SIMULATED_ROUTES: string[] = [
   '/home',
-  '/actions',
   '/inventory',
   '/counts',
   '/replenishment',
@@ -21,7 +20,6 @@ const SIMULATED_ROUTES: string[] = [
   '/shelf-health',
   '/demo',
   '/admin',
-  '/admin/reconciliation',
   '/admin/quarantine',
   '/admin/pos-control-tower',
   '/admin/compatibility',
@@ -36,8 +34,6 @@ const SIMULATED_ROUTES: string[] = [
   '/admin/context-intelligence',
   '/admin/decision-governance',
   '/admin/pos-connections/new',
-  '/floor',
-  '/floor/count/',   // prefix: individual count sheets
   '/manager',
   '/manager/analytics',
 ];

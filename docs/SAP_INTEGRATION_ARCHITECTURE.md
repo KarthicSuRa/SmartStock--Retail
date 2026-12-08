@@ -95,7 +95,7 @@ The adapter header (`sap-adapter.ts:1-49`) documents exactly which released ODat
 | Service | Entity | Operation in SmartStock |
 |---|---|---|
 | `API_MATERIAL_DOCUMENT_SRV` | `A_MaterialDocumentHeader` | `POST` with deep insert navigation `to_MaterialDocumentItem`; `$batch`; `GET` with `$expand=to_MaterialDocumentItem` for goods receipts |
-| `API_MATERIAL_STOCK_SRV` | `A_MaterialStock` | `GET` filtered by `Plant` (and `Material` for ATP), `$expand=to_MatlStkInAcctMod` |
+| `API_MATERIAL_STOCK_SRV` | `A_MatlStkInAcctMod` | `GET` filtered by `Plant` (and `Material` + `InventoryStockType eq '01'` for ATP). `Plant` is not a property of `A_MaterialStock` |
 | `API_PURCHASEORDER_PROCESS_SRV` | `A_PurchaseOrder` | `POST` with `to_PurchaseOrderItem` |
 | `API_PURCHASEREQ_PROCESS_SRV` | `A_PurchaseRequisitionHeader` | `POST`; `$batch` with `to_PurchaseReqnItem` |
 | `API_PRODUCT_SRV` | `A_Product` | `GET`, `$expand=to_Description`, optional `LastChangeDateTime` delta filter |
@@ -492,15 +492,15 @@ The adapter is deliberately stateless. Reconciliation is a join performed by the
 
 | Business task | SmartStock entry point | Mechanism | SAP artefact |
 |---|---|---|---|
-| Keep material, vendor, stock data current | `erp-master-sync` | Delta/full pull + conflict resolution + audit | `A_Product`, `A_Supplier`, `A_MaterialStock` |
+| Keep material, vendor, stock data current | `erp-master-sync` | Delta/full pull + conflict resolution + audit | `A_Product`, `A_Supplier`, `A_MatlStkInAcctMod` |
 | Write off damaged/expired stock | `sap-batch-sync` (batch) | 551 goods issue per item inside `$batch` | Material document |
 | Record a receipt without a PO | `sap-batch-sync` (GOODS_RECEIPT movement) | 501 goods receipt | Material document |
 | Move stock between plants | `sap-batch-sync` (`TRANSFER_OUT` with target plant) | 301 one-step transfer | Material document |
 | Replenish through procurement (planned) | `erp-batch-execute` | Approved PRs → SAP PR `$batch` | Purchase requisition |
 | Replenish urgently | `erp-emergency-po` / `sap-batch-sync` IMMEDIATE | Direct PO creation | Purchase order |
 | Match deliveries to POs | `erp-goods-receipt` | Read material documents + matcher | Material document |
-| Detect SAP-vs-local stock divergence | `erp-reconciliation` | ERP total + local `inventory_position` join | `A_MaterialStock` + local read-model |
-| Check availability before promising stock | adapter `checkATP` | Unrestricted stock sum for material/plant | `A_MaterialStock` |
+| Detect SAP-vs-local stock divergence | `erp-reconciliation` | Per-material SAP unrestricted stock vs `inventory_position.estimated_on_hand`; persists `inventory_reconciliations` and `SAP_VARIANCE` cases | `A_MatlStkInAcctMod` + local read-model |
+| Check availability before promising stock | adapter `checkATP` | Unrestricted stock sum for material/plant | `A_MatlStkInAcctMod` |
 | Trace every change | `sync_audit_log`, `execution_batches`, `execution_batch_items` | Audit writes on every sync/execution | — |
 
 ---
@@ -517,7 +517,7 @@ The adapter is deliberately stateless. Reconciliation is a join performed by the
 | `base_uom` / `sales_uom` | `BaseUnit`, `SalesUnit` | Sales UoM is only read when declared via `metadata.sap_field_map`; otherwise falls back to base UoM |
 | `erp_plant` | `Plant` (`WERKS`) | |
 | `erp_storage_location` | `StorageLocation` (`LGORT`) | Falls back to configured default then `0001` |
-| `quantity_unrestricted` | `to_MatlStkInAcctMod.MatlWrhsStkQtyInMatlBaseUnit` where stock type `01` | |
+| `quantity_unrestricted` | `A_MatlStkInAcctMod.MatlWrhsStkQtyInMatlBaseUnit` where `InventoryStockType` is `01` | |
 | `quantity_in_quality_inspection` | same quantity where stock type `02` | |
 | `quantity_blocked` | same quantity where stock type `07` or `10` | |
 | `quantity_in_transit` | same quantity where stock type `06` | |
@@ -691,7 +691,7 @@ All twenty items in the earlier audit have been addressed in code. This section 
 6. **Material master fields** — sales UoM, EAN/GTIN, shelf life, rounding value, MOQ, standard price, and vendor accounts are read when present. Release-specific navigation and field names are declared in `metadata.sap_expands` / `metadata.sap_field_map`; nothing is guessed.
 7. **Vendor master fields** — currency, MOQ, rounding, and contract net price are read through the same opt-in field map. Info-record-only values stay 0/undefined unless the customer maps them.
 8. **Pagination** — all list reads use a shared `fetchAll()` that follows `d.__next` / `@odata.nextLink`, caps at 100 pages, and refuses to follow a nextLink pointing at a different host.
-9. **Stock read limit** — `A_MaterialStock` reads now page through all results; the previous 5,000-row ceiling is gone. ATP and reconciliation inherit this.
+9. **Stock read limit** — stock reads (`A_MatlStkInAcctMod`) now page through all results; the previous 5,000-row ceiling is gone. ATP and reconciliation inherit this.
 10. **`sap-client`** — the configured value is appended to every Gateway request, including CSRF fetches and `$batch`.
 11. **Write failures** — transport failures in `postPurchaseRequisition` and `postPurchaseOrder` now raise `OutcomeUnknownError` instead of `{ success: false }`; definite SAP rejections and configuration errors remain non-retryable failures.
 12. **`executeBatchPR`** — checks the circuit breaker before sending, records outcome/failure counters, and converts transport failures to `OutcomeUnknownError`. It still never retries a write.

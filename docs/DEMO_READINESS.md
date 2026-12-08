@@ -34,10 +34,33 @@ This guide covers what changed in the demo-readiness pass, what operators must d
 - Events dated more than 30 days in the future are now rejected.
 - Pre-existing type errors in `auth-store-claims` and the analytics export sink.
 
+### Live Actions inbox, Reconciliation console and floor counts
+These screens now run on live data (the "Simulated data" banner is gone from `/actions`, `/admin/reconciliation`, `/floor` and the count sheet):
+
+- **Reconciliation console**: the latest comparison per store and item from `inventory_reconciliations`. Managers and admins can **Run SAP comparison** for a store.
+- **`erp-reconciliation`** now compares per item and persists its results. Before, it only logged a store total. It maps SAP material numbers to the material master, including zero-padded numbers, and compares them with SmartStock's estimated on-hand (previously sellable quantity). It explains differences covered by unposted scraps and opens or updates one `SAP_VARIANCE` case per item. Value is quantity × SAP standard price, and stays empty when SAP has no price (it was previously invented at €15 a unit).
+- **Actions inbox**:
+  - Open cases, prioritised by a stated rule: severity, then due date, then value.
+  - Actions: create a count task, assign to me, resolve, or dismiss with a note.
+  - Manager-only actions: accept the SAP quantity, and approve or reject a count.
+  - Before acting, it checks that the case hasn't changed since you opened it.
+- **Floor**: count tasks appear on `/floor`. The count is blind (no expected quantity). A matching count closes the case; a difference goes to the manager for approval. Approval runs `count-approval-handler`, which corrects SmartStock's stock and **does not post to SAP**.
+- Who can do what is enforced server-side: running a comparison and approving need `store_manager`, `district_manager`, `regional_manager` or an admin role.
+
+### SAP stock read fixed (affects master sync, ATP and reconciliation)
+- Stock was read from `A_MaterialStock` filtered by `Plant`. In standard S/4HANA, `Plant`, storage location, stock type and quantity are fields of `A_MatlStkInAcctMod`. `A_MaterialStock` is keyed by material only, so the plant filter would probably be rejected. Preflight also required these fields on `A_MaterialStock`, so it would probably have blocked a correctly configured system.
+- Separately, every stock quantity was read as **0** because of a coding error, so baselines from `erp-master-sync` would have loaded zero stock.
+- Both are fixed and covered by tests, but **check them against your SAP system**: re-run preflight after deploying.
+- `reconciliation-engine` no longer accepts a tenant from the request body for user callers. It explains scraps in the right direction (SAP is higher until the scrap posts) and finds them by the store's plant code; before, it matched the store UUID against the plant code, so it never found any.
+- `count-approval-handler` no longer marks a case resolved when the stock adjustment was rejected.
+
+### Store context
+Users provisioned the documented way (`app_metadata.tenant_id` only) now get their tenant and role in the app. Their store list is loaded from `stores`. Previously the app ignored them unless `auth-store-claims` had run, and it showed three sample stores.
+
 ### Build, tests, deployment
 - Migrations renumbered to a 4-digit sequence (section 3).
 - A single `next.config.js`. The ignored `next.config.ts` was merged in, with `optimizePackageImports` corrected.
-- `npm test` (Vitest, 35 tests) and `npm run test:edge` (Deno, 42 tests) both pass. CI is in `.github/workflows/ci.yml`.
+- `npm test` (Vitest, 35 tests) and `npm run test:edge` (Deno, 51 tests) both pass. CI is in `.github/workflows/ci.yml`.
 - `.env.example`, `supabase/config.toml`, and opt-in job scheduling (`0830_job_scheduling.sql`).
 - CLI and Netlify local state (`supabase/.temp`, `.netlify`) are no longer committed.
 
@@ -115,7 +138,9 @@ Jobs that create SAP documents (`erp-batch-execute`, `sap-batch-sync`) are delib
 
 | Item | Why it is open | Effect on the demo |
 |---|---|---|
-| ~25 screens on sample data (Actions, Inventory, Reconciliation console, Replenishment, Insights, Manager analytics, admin screens, `/demo`) | Need new queries and, for some, new backend views | Labelled "Simulated data"; covered in Part B of the demo script |
+| ~25 screens on sample data (Inventory, Replenishment, Insights, Manager analytics, admin screens, `/demo`) | Need new queries and, for some, new backend views | Labelled "Simulated data"; covered in Part B of the demo script |
+| Returns and transfers in flight are not used to explain SAP differences | Only unposted scraps are tracked today | The console says "not tracked yet"; such differences show as unexplained |
+| Count corrections and accepted SAP quantities are not posted to SAP | See the next row | Say "corrects SmartStock", not "posts to SAP" |
 | STO posting to SAP | Needs SAP's stock-transport-order API; not implemented | Do not claim it |
 | Count-difference posting to SAP | Needs `API_PHYSICAL_INVENTORY_DOC_SRV`; not implemented | Do not claim it |
 | Migration files cannot rebuild the schema from scratch | Schema drift (section 3) | None for the demo; blocks staging/DR from migrations |

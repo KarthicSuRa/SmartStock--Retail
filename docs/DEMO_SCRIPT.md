@@ -18,11 +18,12 @@ Complete these on the day before. Details are in [`DEMO_READINESS.md`](./DEMO_RE
 3. The SAP connection has passed **preflight** (`/admin/integrations/onboarding`) with no BLOCKED verdict, and a config profile has been **activated** by an integration admin.
 4. At least one successful `erp-master-sync` run has loaded materials and stock baselines for the demo plant(s).
 5. If the dashboard should show alerts, `reorder-engine` has run after the sync.
-6. You know which SAP system you are pointing at. The **Emergency PO** button creates a real purchase order in that system.
+6. For A5/A6: the demo store exists in `stores` with its SAP plant code (`sap_plant_code`), the active SAP profile maps that plant (`plant_map`), the presenter is a `store_manager` (or admin), and a second user with role `floor_staff` exists for the count.
+7. You know which SAP system you are pointing at. The **Emergency PO** button creates a real purchase order in that system.
 
 ---
 
-## Part A — Live on SAP (about 15 minutes)
+## Part A — Live on SAP (about 20 minutes)
 
 ### A1. Connecting to SAP safely — `/admin/integrations/onboarding`
 - **Show:** run the preflight against the SAP system.
@@ -43,10 +44,17 @@ Complete these on the day before. Details are in [`DEMO_READINESS.md`](./DEMO_RE
 - **Say:** *"Writes go to SAP exactly once. If the network drops after SAP commits, SmartStock marks the job OUTCOME_UNKNOWN and checks SAP before doing anything else. It never blindly retries and creates a duplicate."*
 - **Warning:** this creates a **real PO** in the connected SAP system. Use a test system or agree with the SAP team first.
 
-### A5. Stock comparison with SAP — `erp-reconciliation` (run by an operator)
-- **Show:** the JSON result from a reconciliation run, or its rows in `sync_audit_log`.
-- **Say:** *"SmartStock compares its operational stock against SAP unrestricted stock and records every difference."*
-- **Note:** the **Reconciliation Console screen** (`/admin/reconciliation`) is still simulated. Show the real result, not that screen.
+### A5. Stock comparison with SAP — `/admin/reconciliation`
+- **Show:** choose the demo store, select **Run SAP comparison**. The console shows matched, explained and unexplained items, then open one difference.
+- **Say:** *"SmartStock reads SAP's unrestricted-use stock for the store's plant and compares it item by item with its own figure. A difference caused by damage we have recorded but SAP hasn't posted yet is explained automatically. Everything else becomes a case for the store, with its value when SAP gives us a price."*
+- **True because:** `erp-reconciliation` reads `A_MatlStkInAcctMod`, writes `inventory_reconciliations`, and opens one `SAP_VARIANCE` case per item (re-runs update the case, never duplicate it).
+- **Note:** SAP materials that are not yet in SmartStock's material master are listed in a warning, not compared. Run the master data sync first.
+
+### A6. From exception to corrected stock — `/actions` → `/floor` → `/actions`
+- **Show:** in Actions, open a "Difference with SAP" case and select **Create count task**. On a phone (or a second window) signed in as floor staff, open `/floor`, start the count and submit a number. Back in Actions (refresh), the case now says *Needs My Approval*; approve it.
+- **Say:** *"The counter never sees the expected quantity, so the count is honest. If it matches, the case closes by itself. If not, the manager sees the difference and approves the correction, and every step is on the case history."*
+- **Alternative:** **Accept SAP quantity** sets SmartStock to SAP's figure without a count, for items where SAP is trusted.
+- **Do not say** that the correction is posted to SAP. It changes SmartStock's stock only; the confirmation dialog says so.
 
 ---
 
@@ -58,12 +66,12 @@ Use the storyboard at **`/demo`**. Introduce it like this: *"This is the end-to-
 |---|---|---|
 | 1 | Morning SAP baseline | **Real capability**, shown live in A2 |
 | 2 | POS sales update the digital twin | Implemented for Shopify/Square/Lightspeed/Clover webhooks; **needs a connected POS** for a live demo |
-| 3 | Stockout risk and lower confidence create a count task | Logic exists (`case-engine`, `confidence-engine`); screens are simulated |
-| 4 | Floor count recorded as an observation | Floor PWA count entry works; the storyboard values are sample data |
-| 5 | Manager approves count adjustment | Approval is in SmartStock only. **Posting the difference to SAP is not implemented** (needs `API_PHYSICAL_INVENTORY_DOC_SRV`) |
+| 3 | Stockout risk and lower confidence create a count task | **Real** for SAP differences (A5/A6). Stockout and confidence cases come from `case-engine` / `confidence-engine` once they are scheduled |
+| 4 | Floor count recorded as an observation | **Real** (A6) |
+| 5 | Manager approves count adjustment | **Real in SmartStock** (A6). **Posting the difference to SAP is not implemented** (needs `API_PHYSICAL_INVENTORY_DOC_SRV`) |
 | 6 | Recommend an inter-store transfer (STO) | Recommendation logic exists; **posting an STO to SAP is not implemented** |
 | 7 | OUTCOME_UNKNOWN recovery for the STO | Recovery is **real for material documents and POs** (A4). For STOs it is illustrative, since STO posting does not exist yet |
-| 8 | Intraday checkpoint reconciles | Reconciliation is real (A5); the storyboard figures are sample data |
+| 8 | Intraday checkpoint reconciles | Reconciliation is real (A5), run on demand or nightly once schedules are on; the storyboard figures are sample data |
 
 **Do not say** that SmartStock posts stock transfers or count adjustments to SAP today.
 

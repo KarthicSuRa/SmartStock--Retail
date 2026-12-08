@@ -16,11 +16,14 @@ export interface ActionItem {
   storeName: string;
   caseType: string;
   severity: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
-  exposure: number;
-  dueIn: string;
-  confidence: number;
-  sellableQty: number;
-  sapQty: number;
+  /** Financial exposure; null when unknown (no price from SAP). */
+  exposure: number | null;
+  /** Null when the case has no due date. */
+  dueIn: string | null;
+  /** 0-100; null when SmartStock holds no position for the item. */
+  confidence: number | null;
+  sellableQty: number | null;
+  sapQty: number | null;
   recommendedAction: string;
   recommendationReason: string;
   whyThisRecommendation?: string[];
@@ -54,8 +57,17 @@ export const ActionCard: React.FC<ActionCardProps> = ({ action, onReview, classN
           </Badge>
           <span className="font-mono text-xs font-semibold text-[#101828]">{action.sku}</span>
           <span className="text-xs text-[#667085] hidden sm:inline">· {action.storeName}</span>
-          <span className="text-xs text-[#667085]">· Sellable: <strong className="text-[#101828] font-mono">{action.sellableQty}</strong></span>
-          <span className="text-xs text-[#667085]">· Confidence: <strong className="text-[#101828] font-mono">{action.confidence}%</strong></span>
+          {action.sellableQty != null && (
+            <span className="text-xs text-[#667085]">· Sellable: <strong className="text-[#101828] font-mono">{action.sellableQty}</strong></span>
+          )}
+          {action.confidence != null && (
+            <span className="text-xs text-[#667085]">· Confidence: <strong className="text-[#101828] font-mono">{action.confidence}%</strong></span>
+          )}
+          {action.dueIn && (
+            <span className={`text-xs ${action.dueIn.startsWith('overdue') ? 'text-[#D92D20] font-semibold' : 'text-[#667085]'}`}>
+              · Due {action.dueIn.startsWith('overdue') ? action.dueIn : `in ${action.dueIn}`}
+            </span>
+          )}
         </div>
 
         <h3 className="text-sm font-semibold text-[#101828] truncate">{action.productName}</h3>
@@ -63,9 +75,9 @@ export const ActionCard: React.FC<ActionCardProps> = ({ action, onReview, classN
       </div>
 
       <div className="flex items-center gap-4 flex-shrink-0 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-[#F2F4F7]">
-        {action.exposure > 0 && (
+        {action.exposure != null && action.exposure > 0 && (
           <div className="text-left sm:text-right">
-            <span className="text-[10px] uppercase font-medium text-[#667085] block">Sales Exposure</span>
+            <span className="text-[10px] uppercase font-medium text-[#667085] block">Exposure</span>
             <span className="text-xs font-semibold font-mono text-[#D92D20]">
               €{action.exposure.toLocaleString()}
             </span>
