@@ -208,3 +208,62 @@ export async function fetchExpiryStats(storeId: string | null): Promise<ExpirySt
   }
   return s;
 }
+
+export interface ForecastQuality {
+  /** Item forecasts measured against actual sales. */
+  measured: number;
+  /** Median weighted absolute percentage error of measured forecasts. */
+  medianWapePct: number | null;
+  /** Mean bias; positive means the forecast was too high. */
+  meanBiasPct: number | null;
+  /** Forecasts the engines will not trust for automatic reordering. */
+  drifted: number;
+}
+
+/** From forecast-evaluation's comparison of matured forecasts with actual sales. */
+export async function fetchForecastQuality(days = 30): Promise<ForecastQuality> {
+  const since = new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
+  const rows = await fetchAllRows<any>((from, to) => supabase.from('forecast_accuracy')
+    .select('wape, bias, status').gte('evaluation_date', since).in('status', ['MEASURED', 'DRIFT']).range(from, to) as any, 50_000);
+  const wapes = rows.map((r) => num(r.wape)).filter((v): v is number => v != null).sort((a, b) => a - b);
+  const biases = rows.map((r) => num(r.bias)).filter((v): v is number => v != null);
+  return {
+    measured: rows.length,
+    medianWapePct: wapes.length ? wapes[Math.floor(wapes.length / 2)] * 100 : null,
+    meanBiasPct: biases.length ? (biases.reduce((s, v) => s + v, 0) / biases.length) * 100 : null,
+    drifted: rows.filter((r) => r.status === 'DRIFT').length,
+  };
+}
+
+/** Share of SAP comparisons that matched, per store, from the reconciliation engine. */
+export async function fetchSapMatchByStore(days = 7): Promise<Map<string, { checks: number; matchPct: number }>> {
+  const since = new Date(Date.now() - days * 86400_000).toISOString();
+  const rows = await fetchAllRows<any>((from, to) => supabase.from('inventory_reconciliations')
+    .select('location_id, status').gte('created_at', since).range(from, to) as any, 50_000);
+  const by = new Map<string, { checks: number; ok: number }>();
+  for (const r of rows) {
+    const e = by.get(r.location_id) ?? { checks: 0, ok: 0 };
+    e.checks++;
+    if (r.status === 'MATCHED' || r.status === 'EXPLAINED_VARIANCE') e.ok++;
+    by.set(r.location_id, e);
+  }
+  return new Map([...by].map(([k, v]) => [k, { checks: v.checks, matchPct: (v.ok / v.checks) * 100 }]));
+}
+
+export interface CaseMixRow { case_type: string; raised: number; open: number; resolved: number; exposure: number }
+
+/** What kind of stock problems were raised in the period, and how many are closed. */
+export async function fetchCaseMix(days = 30): Promise<CaseMixRow[]> {
+  const since = new Date(Date.now() - days * 86400_000).toISOString();
+  const rows = await fetchAllRows<any>((from, to) => supabase.from('operational_cases')
+    .select('case_type, status, financial_exposure').gte('detected_at', since).range(from, to) as any, 50_000);
+  const by = new Map<string, CaseMixRow>();
+  for (const r of rows) {
+    const e = by.get(r.case_type) ?? { case_type: r.case_type, raised: 0, open: 0, resolved: 0, exposure: 0 };
+    e.raised++;
+    if (OPEN_STATUSES.includes(r.status)) { e.open++; e.exposure += num(r.financial_exposure) ?? 0; }
+    if (['RESOLVED', 'APPROVED'].includes(r.status)) e.resolved++;
+    by.set(r.case_type, e);
+  }
+  return [...by.values()].sort((a, b) => b.raised - a.raised);
+}

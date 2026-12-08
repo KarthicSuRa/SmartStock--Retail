@@ -290,3 +290,47 @@ DROP TRIGGER IF EXISTS trg_physical_count_to_case ON public.physical_counts;
 CREATE TRIGGER trg_physical_count_to_case
     AFTER INSERT ON public.physical_counts
     FOR EACH ROW EXECUTE FUNCTION public.physical_count_to_case();
+
+-- ---------------------------------------------------------------------------
+-- 7. forecast_accuracy: bring the table to the shape its writers use
+--
+--    0243 created forecast_accuracy first, so 0780's CREATE TABLE IF NOT
+--    EXISTS never ran: evaluation_date, model_version, wape, coverage, status
+--    and the backtest columns were missing, and every upsert from
+--    demand-forecast and forecast-evaluation failed. The reorder engine
+--    therefore never saw a measured forecast.
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.forecast_accuracy
+    ADD COLUMN IF NOT EXISTS evaluation_date DATE,
+    ADD COLUMN IF NOT EXISTS model_version TEXT,
+    ADD COLUMN IF NOT EXISTS sample_days INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS wape DECIMAL(8,4),
+    ADD COLUMN IF NOT EXISTS p50_coverage DECIMAL(5,4),
+    ADD COLUMN IF NOT EXISTS p90_coverage DECIMAL(5,4),
+    ADD COLUMN IF NOT EXISTS backtest_wape DECIMAL(8,4),
+    ADD COLUMN IF NOT EXISTS backtest_bias DECIMAL(8,4),
+    ADD COLUMN IF NOT EXISTS backtest_p90_coverage DECIMAL(5,4),
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'PENDING',
+    ADD COLUMN IF NOT EXISTS note TEXT,
+    ADD COLUMN IF NOT EXISTS measured_at TIMESTAMPTZ;
+
+-- The 0243 row shape (one row per forecast date) is no longer written.
+ALTER TABLE public.forecast_accuracy ALTER COLUMN forecast_date DROP NOT NULL;
+-- Bias is a ratio with four decimals, not a two-decimal percentage.
+ALTER TABLE public.forecast_accuracy ALTER COLUMN bias TYPE DECIMAL(8,4);
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'forecast_accuracy_status_check') THEN
+        ALTER TABLE public.forecast_accuracy ADD CONSTRAINT forecast_accuracy_status_check
+            CHECK (status IN ('PENDING', 'MEASURED', 'DRIFT', 'INSUFFICIENT_DATA'));
+    END IF;
+END $$;
+
+-- Target of the writers' ON CONFLICT (tenant, store, material, date, model).
+CREATE UNIQUE INDEX IF NOT EXISTS uq_forecast_accuracy_eval
+    ON public.forecast_accuracy(tenant_id, store_id, material_id, evaluation_date, model_version);
+CREATE INDEX IF NOT EXISTS idx_forecast_accuracy_eval_lookup
+    ON public.forecast_accuracy(tenant_id, store_id, material_id, evaluation_date DESC);
+CREATE INDEX IF NOT EXISTS idx_forecast_accuracy_drift_status
+    ON public.forecast_accuracy(tenant_id, status) WHERE status = 'DRIFT';

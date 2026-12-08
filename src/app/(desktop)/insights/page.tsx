@@ -1,415 +1,218 @@
 'use client';
 
 // /src/app/(desktop)/insights/page.tsx
-// SmartStock Intelligence RC1 — Role-Based Business Intelligence & Observability Console
+// Insights across every store the user can see, computed from live tables:
+// store comparison, replenishment and vendor performance, forecast quality and
+// the mix of stock problems. The findings at the top are fixed rules applied
+// to these figures; each one says which figure triggered it.
 
-import React, { useState } from 'react';
+import React, { useMemo } from 'react';
+import Link from 'next/link';
 import { useStoreContext } from '@/hooks/useStoreContext';
-import { PilotScorecard } from '@/components/domain/PilotScorecard';
-import { TruthGapWidget } from '@/components/domain/TruthGapWidget';
-import { UncertaintyValueWidget } from '@/components/domain/UncertaintyValueWidget';
-import { NetworkImbalanceWidget } from '@/components/domain/NetworkImbalanceWidget';
-import { InsightCard } from '@/components/domain/InsightCard';
-import { AnalyticsQualityControlTower } from '@/components/domain/AnalyticsQualityControlTower';
-import { MetricExplanationDrawer, MetricExplanationData } from '@/components/domain/MetricExplanationDrawer';
-import { InsightEngine } from '@/lib/analytics/insight-engine';
-import { AnalyticsService } from '@/lib/analytics/analytics-service';
-import { METRIC_CATALOG } from '@/lib/analytics/metric-catalog';
-import { DataTable, Column } from '@/components/ui/DataTable';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { BarChart3, TrendingUp, TrendingDown, ArrowRight, ShieldCheck, RefreshCw, Calendar, Sparkles, Layers, Activity } from 'lucide-react';
+import { PageHeader, ErrorBanner, Stat, Card, NoStore, Loading } from '@/components/ui/Live';
+import { useLive, eur, pct, humanize, downloadCsv, CASE_TYPE_LABEL } from '@/lib/live';
+import {
+  fetchStoreHealth, fetchReplenishmentPerformance, fetchVendorPerformance, fetchForecastQuality,
+  fetchSapMatchByStore, fetchCaseMix, StoreHealthRow, ReplenishmentPerformance, VendorPerformance,
+  ForecastQuality, CaseMixRow,
+} from '@/lib/analytics';
+import { RefreshCw, Download, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
-interface StoreBenchmarkRow {
-  storeId: string;
-  storeName: string;
-  accuracyPct: number;
-  stockoutHoursPer1kTx: number;
-  confidencePct: number;
-  openCasesCount: number;
-  unexplainedVarianceEur: number;
+interface Data {
+  stores: StoreHealthRow[];
+  sap: Map<string, { checks: number; matchPct: number }>;
+  repl: ReplenishmentPerformance | null;
+  vendors: VendorPerformance[];
+  forecast: ForecastQuality | null;
+  cases: CaseMixRow[];
+}
+const EMPTY: Data = { stores: [], sap: new Map(), repl: null, vendors: [], forecast: null, cases: [] };
+
+interface Finding { tone: 'critical' | 'warning' | 'good'; text: string; href?: string; link?: string }
+
+function findings(d: Data): Finding[] {
+  const out: Finding[] = [];
+  const worst = d.stores.filter((s) => s.critical > 0).sort((a, b) => b.critical - a.critical)[0];
+  if (worst) out.push({ tone: 'critical', text: `${worst.store_name} has ${worst.critical} item${worst.critical === 1 ? '' : 's'} at or below safety stock.`, href: '/dashboard', link: 'Replenishment' });
+  for (const s of d.stores) {
+    const m = d.sap.get(s.store_id);
+    if (m && m.checks >= 20 && m.matchPct < 95) out.push({ tone: 'warning', text: `${s.store_name}: only ${pct(m.matchPct)} of ${m.checks} SAP comparisons matched in 7 days.`, href: '/admin/reconciliation', link: 'Reconciliation' });
+  }
+  if (d.repl && d.repl.alerts >= 10 && d.repl.actionRatePct != null && d.repl.actionRatePct < 60) {
+    out.push({ tone: 'warning', text: `Only ${pct(d.repl.actionRatePct)} of ${d.repl.alerts} reorder alerts in 30 days became a requisition or transfer.`, href: '/dashboard', link: 'Open alerts' });
+  }
+  if (d.repl?.medianHoursToAction != null && d.repl.medianHoursToAction > 24) {
+    out.push({ tone: 'warning', text: `Alerts wait a median ${d.repl.medianHoursToAction.toFixed(0)} hours before a requisition is raised.` });
+  }
+  if (d.repl?.sapRejected) out.push({ tone: 'critical', text: `${d.repl.sapRejected} requisition${d.repl.sapRejected === 1 ? ' was' : 's were'} rejected by SAP in 30 days.`, href: '/procurement', link: 'Procurement' });
+  for (const v of d.vendors) {
+    if (v.deliveries >= 5 && v.onTimePct != null && v.onTimePct < 85) {
+      out.push({ tone: 'warning', text: `${v.vendor_name} delivered ${pct(v.onTimePct)} on time (${v.deliveries} deliveries, ${v.avgDriftDays != null ? `${v.avgDriftDays.toFixed(1)} days late on average` : 'lateness unknown'}). Lead times used for reorder points may be too short.` });
+    }
+  }
+  if (d.forecast && d.forecast.measured >= 20) {
+    if (d.forecast.meanBiasPct != null && Math.abs(d.forecast.meanBiasPct) > 10) {
+      out.push({ tone: 'warning', text: `Forecasts run ${d.forecast.meanBiasPct > 0 ? 'high' : 'low'} by ${pct(Math.abs(d.forecast.meanBiasPct))} on average${d.forecast.meanBiasPct > 0 ? ' (overstock risk)' : ' (stockout risk)'}.` });
+    }
+    if (d.forecast.drifted / d.forecast.measured > 0.2) {
+      out.push({ tone: 'warning', text: `${d.forecast.drifted} of ${d.forecast.measured} measured forecasts missed accuracy targets; those items fall back to sales-rate planning.` });
+    }
+  }
+  const shrink = d.cases.find((c) => c.case_type === 'SHRINK_SUSPECTED');
+  if (shrink && shrink.open > 0) out.push({ tone: 'critical', text: `${shrink.open} open suspected-shrink case${shrink.open === 1 ? '' : 's'}${shrink.exposure ? ` worth ${eur(shrink.exposure)}` : ''}.`, href: '/actions', link: 'Actions' });
+  if (!out.length && d.stores.length) out.push({ tone: 'good', text: 'No rule triggered: stock, SAP matching, replenishment and vendors are within their limits.' });
+  return out;
 }
 
 export default function InsightsPage() {
-  const { role, activeStoreId } = useStoreContext();
-  const [activeTab, setActiveTab] = useState<'EXECUTIVE' | 'STORE' | 'REGIONAL' | 'SUPPLY_CHAIN' | 'QUALITY'>(
-    role === 'store_manager'
-      ? 'STORE'
-      : role === 'supply_chain'
-      ? 'SUPPLY_CHAIN'
-      : role === 'regional_manager'
-      ? 'REGIONAL'
-      : 'EXECUTIVE'
-  );
+  const { tenantId } = useStoreContext();
+  const { data, loading, error, refresh } = useLive<Data>(async () => {
+    const [stores, sap, repl, vendors, forecast, cases] = await Promise.all([
+      fetchStoreHealth(), fetchSapMatchByStore(7), fetchReplenishmentPerformance(30), fetchVendorPerformance(90),
+      fetchForecastQuality(30), fetchCaseMix(30),
+    ]);
+    return { stores, sap, repl, vendors, forecast, cases };
+  }, [], EMPTY, Boolean(tenantId));
 
-  const [selectedMetricForExplanation, setSelectedMetricForExplanation] = useState<MetricExplanationData | null>(null);
+  const found = useMemo(() => findings(data), [data]);
+  if (!tenantId) return <NoStore />;
 
-  const pilotData = AnalyticsService.getPilotScorecard();
-  const truthGapData = AnalyticsService.getTruthGap();
-  const uncertaintyValueData = AnalyticsService.getUncertaintyValue();
-  const cohortComparisons = AnalyticsService.getCohortComparisons();
-  const rootCauses = [
-    { cause: 'Unrecorded Damaged Stock', percentage: 34, occurrences: 42 },
-    { cause: 'Physical Counting Error', percentage: 21, occurrences: 26 },
-    { cause: 'POS Register Scan Timing Gap', percentage: 18, occurrences: 22 },
-    { cause: 'Unexplained Variance', percentage: 14, occurrences: 17 },
-    { cause: 'In-Transit Transfer Timing', percentage: 13, occurrences: 16 },
-  ];
-  const insights = InsightEngine.getActiveInsights(role, activeStoreId || '1001');
-
-  const handleExplainMetric = (metricId: string) => {
-    const metric = METRIC_CATALOG[metricId];
-    if (!metric) return;
-
-    setSelectedMetricForExplanation({
-      metric,
-      currentValue:
-        metricId === 'INVENTORY_TRUTH_GAP'
-          ? `€${truthGapData.unexplainedPhysicalGapEur.toLocaleString()}`
-          : metricId === 'INVENTORY_ACCURACY_SYMMETRIC'
-          ? `${pilotData.inventoryAccuracy.current}%`
-          : metricId === 'STOCKOUT_HOURS_INTRADAY'
-          ? `${pilotData.stockoutHours.current}h`
-          : '€8.40M',
-      comparisonDelta:
-        metricId === 'INVENTORY_TRUTH_GAP'
-          ? `${truthGapData.unexplainedChangePct}% vs baseline`
-          : metricId === 'INVENTORY_ACCURACY_SYMMETRIC'
-          ? `+${pilotData.inventoryAccuracy.change}pp vs baseline`
-          : undefined,
-      sourceFactTable: metric.sourceFact,
-      freshnessTimestamp: '2.1 minutes ago',
-      topContributors: [
-        { name: 'Amsterdam Central (Store 1001)', contribution: '34% of variance' },
-        { name: 'Rotterdam Centraal (Store 1003)', contribution: '28% of variance' },
-        { name: 'Utrecht Station (Store 1004)', contribution: '19% of variance' },
-      ],
-    });
-  };
-
-  const benchmarkRows: StoreBenchmarkRow[] = [
-    {
-      storeId: '1001',
-      storeName: 'Amsterdam Central',
-      accuracyPct: 98.2,
-      stockoutHoursPer1kTx: 12.4,
-      confidencePct: 94,
-      openCasesCount: 12,
-      unexplainedVarianceEur: 1840,
-    },
-    {
-      storeId: '1002',
-      storeName: 'Amsterdam Zuid',
-      accuracyPct: 96.9,
-      stockoutHoursPer1kTx: 16.1,
-      confidencePct: 89,
-      openCasesCount: 18,
-      unexplainedVarianceEur: 3120,
-    },
-    {
-      storeId: '1003',
-      storeName: 'Rotterdam Centraal',
-      accuracyPct: 94.1,
-      stockoutHoursPer1kTx: 28.7,
-      confidencePct: 81,
-      openCasesCount: 37,
-      unexplainedVarianceEur: 8490,
-    },
-    {
-      storeId: '1004',
-      storeName: 'Utrecht Station',
-      accuracyPct: 95.8,
-      stockoutHoursPer1kTx: 19.3,
-      confidencePct: 86,
-      openCasesCount: 22,
-      unexplainedVarianceEur: 4210,
-    },
-  ];
-
-  const benchmarkColumns: Column<StoreBenchmarkRow>[] = [
-    {
-      key: 'storeName',
-      header: 'Store',
-      render: (r) => (
-        <span className="font-semibold text-xs text-[#101828]">
-          {r.storeName} <span className="font-mono text-[11px] text-[#667085]">({r.storeId})</span>
-        </span>
-      ),
-      sortable: true,
-    },
-    {
-      key: 'accuracyPct',
-      header: 'Symmetric Accuracy',
-      align: 'right',
-      render: (r) => (
-        <span className="font-mono font-bold text-xs text-[#101828]">{r.accuracyPct}%</span>
-      ),
-      sortable: true,
-    },
-    {
-      key: 'stockoutHoursPer1kTx',
-      header: 'Stockout / 1k Tx',
-      align: 'right',
-      render: (r) => (
-        <span className={`font-mono text-xs ${r.stockoutHoursPer1kTx > 20 ? 'text-[#D92D20] font-bold' : 'text-[#475467]'}`}>
-          {r.stockoutHoursPer1kTx}h
-        </span>
-      ),
-      sortable: true,
-    },
-    {
-      key: 'confidencePct',
-      header: 'Confidence Score',
-      align: 'right',
-      render: (r) => (
-        <span className="font-mono text-xs text-[#039855] font-semibold">{r.confidencePct}%</span>
-      ),
-      sortable: true,
-    },
-    {
-      key: 'openCasesCount',
-      header: 'Open Exceptions',
-      align: 'right',
-      render: (r) => <span className="font-mono text-xs text-[#101828]">{r.openCasesCount}</span>,
-      sortable: true,
-    },
-    {
-      key: 'unexplainedVarianceEur',
-      header: 'Unexplained Gap',
-      align: 'right',
-      render: (r) => (
-        <span className="font-mono text-xs font-semibold text-[#D92D20]">
-          €{r.unexplainedVarianceEur.toLocaleString()}
-        </span>
-      ),
-      sortable: true,
-    },
-  ];
+  const totals = data.stores.reduce((t, s) => ({ items: t.items + s.items, critical: t.critical + s.critical, atRisk: t.atRisk + s.atRisk, value: t.value + s.stockValue }), { items: 0, critical: 0, atRisk: 0, value: 0 });
+  const { repl, forecast } = data;
 
   return (
-    <div className="space-y-6">
-      {/* ── TOP HEADER & WORKSPACE TABS ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E4E7EC] pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold text-[#101828] tracking-tight">Intelligence & Analytics</h1>
-            <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded bg-[#E8F4F3] text-[#14706B] border border-[#14706B]/20">
-              RC1 Hardened
-            </span>
-          </div>
-          <p className="text-xs text-[#475467] mt-0.5">
-            Decoupled analytical plane, like-for-like reconciliation truth, and data lineage governance.
-          </p>
-        </div>
-
-        {/* Workspace Selector */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-[#F2F4F7] rounded-[6px] text-xs font-medium">
-          <button
-            onClick={() => setActiveTab('EXECUTIVE')}
-            className={`px-3 py-1.5 rounded-[4px] transition-colors ${
-              activeTab === 'EXECUTIVE' ? 'bg-white text-[#101828] font-semibold shadow-2xs' : 'text-[#667085] hover:text-[#101828]'
-            }`}
-          >
-            Executive Pilot Scorecard
-          </button>
-          <button
-            onClick={() => setActiveTab('STORE')}
-            className={`px-3 py-1.5 rounded-[4px] transition-colors ${
-              activeTab === 'STORE' ? 'bg-white text-[#101828] font-semibold shadow-2xs' : 'text-[#667085] hover:text-[#101828]'
-            }`}
-          >
-            Store Root Cause
-          </button>
-          <button
-            onClick={() => setActiveTab('REGIONAL')}
-            className={`px-3 py-1.5 rounded-[4px] transition-colors ${
-              activeTab === 'REGIONAL' ? 'bg-white text-[#101828] font-semibold shadow-2xs' : 'text-[#667085] hover:text-[#101828]'
-            }`}
-          >
-            Regional Benchmark
-          </button>
-          <button
-            onClick={() => setActiveTab('SUPPLY_CHAIN')}
-            className={`px-3 py-1.5 rounded-[4px] transition-colors ${
-              activeTab === 'SUPPLY_CHAIN' ? 'bg-white text-[#101828] font-semibold shadow-2xs' : 'text-[#667085] hover:text-[#101828]'
-            }`}
-          >
-            Supply Chain & Network
-          </button>
-          <button
-            onClick={() => setActiveTab('QUALITY')}
-            className={`px-3 py-1.5 rounded-[4px] transition-colors ${
-              activeTab === 'QUALITY' ? 'bg-white text-[#101828] font-semibold shadow-2xs' : 'text-[#667085] hover:text-[#101828]'
-            }`}
-          >
-            Data Quality
-          </button>
-        </div>
-      </div>
-
-      {/* ── TAB 1: EXECUTIVE & PILOT SCORECARD ── */}
-      {activeTab === 'EXECUTIVE' && (
-        <div className="space-y-6">
-          <PilotScorecard data={pilotData} onExplainMetric={handleExplainMetric} />
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <TruthGapWidget
-              data={truthGapData}
-              onExplain={() => handleExplainMetric('INVENTORY_TRUTH_GAP')}
-            />
-            <UncertaintyValueWidget
-              data={uncertaintyValueData}
-              onExplain={() => handleExplainMetric('VALUE_AT_RISK_UNCERTAINTY')}
-            />
-          </div>
-
-          {/* Cohort Comparison: Pilot vs Control */}
-          <div className="op-card p-6 bg-white border border-[#E4E7EC] rounded-[8px] space-y-4">
-            <div className="flex items-center justify-between border-b border-[#EAECF0] pb-3">
-              <div>
-                <h3 className="text-sm font-semibold text-[#101828]">Cohort Performance Comparison</h3>
-                <p className="text-xs text-[#667085]">
-                  Statistically normalized performance: 4 Pilot Stores vs 12 Control Stores.
-                </p>
-              </div>
-              <Badge status="healthy" size="sm">
-                Cohort Confidence: 95%
-              </Badge>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
-              {cohortComparisons.map((c, i) => (
-                <div key={i} className="p-4 rounded-[6px] bg-[#F9FAFB] border border-[#EAECF0] space-y-2">
-                  <span className="text-[11px] font-sans font-semibold text-[#101828] block">
-                    {c.metricName}
-                  </span>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#667085] font-sans">Pilot Cohort:</span>
-                    <strong className="text-[#039855]">{c.pilotStoresValue}</strong>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[#667085] font-sans">Control Cohort:</span>
-                    <span className="text-[#475467]">{c.controlStoresValue}</span>
-                  </div>
-                  <div className="pt-1 border-t border-[#EAECF0] flex justify-between font-sans text-xs">
-                    <span className="text-[#667085]">Net Improvement:</span>
-                    <strong className="text-[#039855] font-mono">{c.netDelta}</strong>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB 2: STORE MANAGER ("What keeps going wrong?") ── */}
-      {activeTab === 'STORE' && (
-        <div className="space-y-6">
-          <div className="op-card p-6 bg-white border border-[#E4E7EC] rounded-[8px] space-y-4">
-            <div>
-              <h3 className="text-sm font-semibold text-[#101828]">
-                Discrepancy Root Causes — Store {activeStoreId || '1001'} (Last 30 Days)
-              </h3>
-              <p className="text-xs text-[#667085]">
-                Aggregated primary causes behind verified physical inventory variances.
-              </p>
-            </div>
-
-            <div className="space-y-3 pt-2">
-              {rootCauses.map((rc, idx) => (
-                <div key={idx} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#101828]">{rc.cause}</span>
-                    <span className="font-mono text-[#667085]">
-                      {rc.occurrences} cases ({rc.percentage}%)
-                    </span>
-                  </div>
-                  <div className="w-full bg-[#EAECF0] h-2 rounded-full overflow-hidden">
-                    <div
-                      className="bg-[#14706B] h-full rounded-full"
-                      style={{ width: `${rc.percentage}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB 3: REGIONAL BENCHMARK ── */}
-      {activeTab === 'REGIONAL' && (
-        <div className="space-y-4">
-          <div>
-            <h3 className="text-sm font-semibold text-[#101828]">Netherlands West Store Benchmarking</h3>
-            <p className="text-xs text-[#667085]">
-              Cross-store accuracy, stockout hours per 1,000 transaction lines, and unexplained variance.
-            </p>
-          </div>
-          <DataTable
-            columns={benchmarkColumns}
-            data={benchmarkRows}
-            keyExtractor={(r) => r.storeId}
-            density="comfortable"
-          />
-        </div>
-      )}
-
-      {/* ── TAB 4: SUPPLY CHAIN & NETWORK ── */}
-      {activeTab === 'SUPPLY_CHAIN' && (
-        <div className="space-y-6">
-          <NetworkImbalanceWidget />
-
-          <div className="op-card p-5 bg-white border border-[#E4E7EC] rounded-[8px] space-y-3">
-            <h4 className="text-xs font-semibold uppercase text-[#667085]">
-              Demand Forecast Performance (Prophet Model Evaluation)
-            </h4>
-            <div className="grid grid-cols-3 gap-3 font-mono text-center text-xs">
-              <div className="p-3 bg-[#F9FAFB] rounded-[6px] border border-[#EAECF0]">
-                <span className="text-[10px] font-sans text-[#667085] block">Weighted WAPE</span>
-                <strong className="text-base font-bold text-[#101828]">14.2%</strong>
-              </div>
-              <div className="p-3 bg-[#F9FAFB] rounded-[6px] border border-[#EAECF0]">
-                <span className="text-[10px] font-sans text-[#667085] block">Forecast Bias</span>
-                <strong className="text-base font-bold text-[#039855]">-2.1%</strong>
-              </div>
-              <div className="p-3 bg-[#F9FAFB] rounded-[6px] border border-[#EAECF0]">
-                <span className="text-[10px] font-sans text-[#667085] block">Optimal Model Share</span>
-                <strong className="text-base font-bold text-[#14706B]">Prophet 52%</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB 5: DATA QUALITY & OBSERVABILITY ── */}
-      {activeTab === 'QUALITY' && (
-        <div className="space-y-6">
-          <AnalyticsQualityControlTower />
-        </div>
-      )}
-
-      {/* ── ACTIONABLE & DEDUPLICATED INSIGHTS FEED (Across all tabs) ── */}
-      <div className="space-y-3 pt-2">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#14706B]" />
-          <h2 className="text-sm font-semibold text-[#101828]">Actionable Business Insights</h2>
-          <span className="text-xs font-mono text-[#667085]">({insights.length} Active Deduplicated)</span>
-        </div>
-
-        <div className="space-y-3">
-          {insights.map((ins) => (
-            <InsightCard key={ins.id} insight={ins} />
-          ))}
-        </div>
-      </div>
-
-      {/* ── "EXPLAIN THIS NUMBER" LINEAGE DRAWER ── */}
-      <MetricExplanationDrawer
-        isOpen={Boolean(selectedMetricForExplanation)}
-        onClose={() => setSelectedMetricForExplanation(null)}
-        explanationData={selectedMetricForExplanation}
+    <div className="space-y-5">
+      <PageHeader
+        title="Insights"
+        subtitle={`All ${data.stores.length} store${data.stores.length === 1 ? '' : 's'} you can see · live figures`}
+        actions={
+          <>
+            <Button variant="ghost" size="sm" onClick={refresh} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>Refresh</Button>
+            <Button variant="secondary" size="sm" disabled={!data.stores.length} leftIcon={<Download className="w-3.5 h-3.5" />}
+              onClick={() => downloadCsv('store-comparison.csv', data.stores.map((s) => ({
+                store: s.store_name, items: s.items, critical: s.critical, at_risk: s.atRisk, low_confidence: s.lowConfidence,
+                sap_differences: s.sapDifferences, sap_match_pct_7d: data.sap.get(s.store_id)?.matchPct ?? null, stock_value: s.stockValue,
+                open_actions: s.openCases, awaiting_approval_value: s.awaitingApprovalValue,
+              })))}>
+              Export stores
+            </Button>
+          </>
+        }
       />
+      <ErrorBanner error={error} onRetry={refresh} />
+
+      {loading && !data.stores.length ? <Loading /> : (
+        <>
+          <Card title="Findings">
+            <ul className="space-y-2">
+              {found.map((f, i) => (
+                <li key={i} className="flex items-start gap-2 text-xs">
+                  {f.tone === 'good'
+                    ? <CheckCircle2 className="w-4 h-4 text-[#067647] shrink-0" />
+                    : <AlertTriangle className={`w-4 h-4 shrink-0 ${f.tone === 'critical' ? 'text-[#D92D20]' : 'text-[#B54708]'}`} />}
+                  <span className="flex-1">{f.text}</span>
+                  {f.href && <Link href={f.href} className="font-semibold text-[#14706B] shrink-0">{f.link}</Link>}
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Stat label="Items tracked" value={totals.items} hint={`${totals.atRisk} need attention`} />
+            <Stat label="Critical items" value={totals.critical} tone={totals.critical ? 'critical' : 'good'} />
+            <Stat label="Alerts acted on (30 d)" value={repl?.actionRatePct != null ? pct(repl.actionRatePct) : '—'} hint={repl ? `${repl.alerts} raised` : undefined} />
+            <Stat label="Forecast error (WAPE)" value={forecast?.medianWapePct != null ? pct(forecast.medianWapePct) : '—'} hint={forecast?.measured ? `${forecast.measured} measured, median` : 'No matured forecasts yet'} />
+          </div>
+
+          <Card title="Store comparison">
+            {data.stores.length === 0 ? <p className="text-xs text-[#667085]">No stock positions yet.</p> : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-[11px] uppercase text-[#667085] border-b border-[#EAECF0]">
+                      <th className="py-2 pr-3">Store</th>
+                      <th className="py-2 pr-3 text-right">Items</th>
+                      <th className="py-2 pr-3 text-right">Critical</th>
+                      <th className="py-2 pr-3 text-right">At risk</th>
+                      <th className="py-2 pr-3 text-right">Low confidence</th>
+                      <th className="py-2 pr-3 text-right">SAP match (7 d)</th>
+                      <th className="py-2 pr-3 text-right">Stock value</th>
+                      <th className="py-2 pr-3 text-right">Open actions</th>
+                      <th className="py-2 text-right">To approve</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F2F4F7]">
+                    {data.stores.map((s) => {
+                      const m = data.sap.get(s.store_id);
+                      return (
+                        <tr key={s.store_id}>
+                          <td className="py-2 pr-3 font-semibold">{s.store_name}</td>
+                          <td className="py-2 pr-3 text-right font-mono">{s.items}</td>
+                          <td className={`py-2 pr-3 text-right font-mono ${s.critical ? 'text-[#B42318] font-semibold' : ''}`}>{s.critical}</td>
+                          <td className="py-2 pr-3 text-right font-mono">{s.atRisk}</td>
+                          <td className="py-2 pr-3 text-right font-mono">{s.lowConfidence}</td>
+                          <td className={`py-2 pr-3 text-right font-mono ${m && m.matchPct < 95 ? 'text-[#B54708]' : ''}`}>{m ? `${pct(m.matchPct)} of ${m.checks}` : '—'}</td>
+                          <td className="py-2 pr-3 text-right font-mono">{eur(s.stockValue)}{s.unpriced ? <span className="text-[#98A2B3]"> +{s.unpriced}?</span> : null}</td>
+                          <td className="py-2 pr-3 text-right font-mono">{s.openCases}</td>
+                          <td className="py-2 text-right font-mono">{s.awaitingApproval ? `${s.awaitingApproval} · ${eur(s.awaitingApprovalValue)}` : '—'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {data.stores.some((s) => s.unpriced) && <p className="text-[11px] text-[#667085] pt-2">“+n?” = items without a SAP standard price, not in the value.</p>}
+              </div>
+            )}
+          </Card>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card title="Stock problems raised (30 days)">
+              {data.cases.length === 0 ? <p className="text-xs text-[#667085]">No cases raised.</p> : (
+                <ul className="divide-y divide-[#F2F4F7] text-xs">
+                  {data.cases.map((c) => (
+                    <li key={c.case_type} className="py-2 flex justify-between gap-2">
+                      <span>{CASE_TYPE_LABEL[c.case_type] ?? humanize(c.case_type)}</span>
+                      <span className="font-mono text-[#475467]">{c.raised} raised · {c.resolved} closed · {c.open} open{c.exposure ? ` · ${eur(c.exposure)}` : ''}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card title="Vendor delivery (90 days)">
+              {data.vendors.length === 0 ? (
+                <p className="text-xs text-[#667085]">No deliveries matched to purchase orders yet. They are measured when goods receipts sync from SAP.</p>
+              ) : (
+                <ul className="divide-y divide-[#F2F4F7] text-xs">
+                  {data.vendors.slice(0, 15).map((v) => (
+                    <li key={v.vendor_id} className="py-2 flex justify-between gap-2">
+                      <span>{v.vendor_name} <span className="font-mono text-[#98A2B3]">{v.vendor_code}</span></span>
+                      <span className="font-mono">
+                        <span className={v.onTimePct != null && v.onTimePct < 85 ? 'text-[#B42318]' : ''}>{v.onTimePct != null ? pct(v.onTimePct) : '—'}</span>
+                        <span className="text-[#667085]"> · {v.avgDriftDays != null ? `${v.avgDriftDays > 0 ? '+' : ''}${v.avgDriftDays.toFixed(1)} d` : '—'} · {v.deliveries}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+
+          <Card title="Forecast quality (30 days)">
+            {!forecast?.measured ? (
+              <p className="text-xs text-[#667085]">No forecast has matured yet. forecast-evaluation compares each forecast with actual sales once its period has passed.</p>
+            ) : (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <Stat label="Measured" value={forecast.measured} />
+                <Stat label="Median error (WAPE)" value={pct(forecast.medianWapePct)} />
+                <Stat label="Average bias" value={forecast.meanBiasPct != null ? `${forecast.meanBiasPct > 0 ? '+' : ''}${pct(forecast.meanBiasPct)}` : '—'} hint="+ forecast too high" />
+                <Stat label="Not trusted" value={forecast.drifted} hint="Fall back to sales-rate planning" tone={forecast.drifted ? 'warning' : 'good'} />
+              </div>
+            )}
+          </Card>
+        </>
+      )}
     </div>
   );
 }
