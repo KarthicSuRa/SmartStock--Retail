@@ -1961,11 +1961,10 @@ export class SAPAdapter extends BaseERPAdapter {
     const fallback = map['*'];
     if (fallback) return fallback;
 
-    // Heuristic: 3-digit numeric = likely a plant ID; anything else = likely
-    // a store code and should not be used as a plant without explicit mapping.
-    if (/^\d{3}$/.test(store_id)) {
-      console.warn(`[sap-adapter] No plant mapping for store_id '${store_id}'; using as plant fallback. ` +
-        'Configure plant_map in erp_configurations.metadata for correct behavior.');
+    // A SAP plant (WERKS) is up to 4 letters or digits, which is what callers
+    // pass from stores.sap_plant_code. Anything else (a store UUID, a store
+    // code) must not be used as a plant without an explicit mapping.
+    if (/^[A-Za-z0-9]{3,4}$/.test(store_id)) {
       return store_id;
     }
 

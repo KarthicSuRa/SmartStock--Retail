@@ -27,7 +27,7 @@ const SEV_BADGE: Record<string, 'critical' | 'warning' | 'info' | 'neutral'> = {
 };
 
 const PR_BADGE: Record<string, 'pending' | 'processing' | 'completed' | 'critical' | 'neutral'> = {
-  staged: 'pending', manager_review: 'pending', approved: 'processing', submitted_to_erp: 'processing',
+  staged: 'pending', manager_review: 'pending', approved: 'processing', raised_in_sap: 'completed', submitted_to_erp: 'processing',
   erp_accepted: 'completed', completed: 'completed', erp_rejected: 'critical', rejected: 'neutral',
 };
 
@@ -93,7 +93,7 @@ export default function ReplenishmentDashboard() {
     const { data: res, error: err } = await fn();
     setBusy(null);
     if (err) { toast({ type: 'error', title: 'Not done', description: err }); return err; }
-    toast({ type: 'success', title: success, description: res?.erp_po_number ? `SAP PO ${res.erp_po_number}` : res?.note });
+    toast({ type: 'success', title: success, description: res?.erp_pr_number ? `SAP requisition ${res.erp_pr_number}` : res?.note });
     refresh();
     return null;
   };
@@ -243,11 +243,11 @@ export default function ReplenishmentDashboard() {
                 {canApprove ? (
                   <div className="flex flex-wrap gap-1">
                     <Button size="sm" isLoading={busy === `approve-${p.id}`} disabled={Boolean(busy)}
-                      onClick={() => run(`approve-${p.id}`, () => procurementAction({ action: 'approve_pr', staged_pr_id: p.id }), 'Approved – goes to SAP in the next batch')}>
+                      onClick={() => run(`approve-${p.id}`, () => procurementAction({ action: 'approve_pr', staged_pr_id: p.id }), 'Approved')}>
                       Approve
                     </Button>
                     {p.fulfillment_method !== 'STO' && (
-                      <Button size="sm" variant="secondary" disabled={Boolean(busy)} onClick={() => setDialog({ kind: 'emergency', pr: p })}>Emergency PO now</Button>
+                      <Button size="sm" variant="secondary" disabled={Boolean(busy)} onClick={() => setDialog({ kind: 'emergency', pr: p })}>Urgent requisition now</Button>
                     )}
                     <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => setDialog({ kind: 'reject', pr: p })}>Reject</Button>
                   </div>
@@ -270,7 +270,7 @@ export default function ReplenishmentDashboard() {
                   <span className="text-[#667085]"> · {qty(p.qty_rounded ?? p.qty_requested, p.uom)} · {humanize(p.fulfillment_method)}</span>
                 </span>
                 <span className="flex items-center gap-2 shrink-0">
-                  {(p.erp_po_number || p.erp_pr_number) && <span className="font-mono text-[11px]">{p.erp_po_number ? `PO ${p.erp_po_number}` : `PR ${p.erp_pr_number}`}</span>}
+                  {(p.erp_po_number || p.erp_pr_number || p.sap_reference) && <span className="font-mono text-[11px]">{p.erp_po_number ? `PO ${p.erp_po_number}` : p.erp_pr_number ? `PR ${p.erp_pr_number}` : `SAP ${p.sap_reference}`}</span>}
                   {p.status === 'erp_rejected' && p.erp_document_status && <span className="text-[11px] text-[#B42318]">{p.erp_document_status}</span>}
                   <Badge status={PR_BADGE[p.status] ?? 'neutral'} size="sm">{prStatusLabel(p)}</Badge>
                 </span>
@@ -308,15 +308,15 @@ export default function ReplenishmentDashboard() {
       />
       <ReasonDialog
         open={dialog?.kind === 'emergency'}
-        title="Create emergency purchase order in SAP"
-        description={dialog?.kind === 'emergency' ? `Creates a purchase order in SAP immediately for ${dialog.pr.description ?? dialog.pr.sku}, outside the daily batch. It is recorded against your name.` : undefined}
+        title="Create urgent requisition"
+        description={dialog?.kind === 'emergency' ? `Approves ${dialog.pr.description ?? dialog.pr.sku} as urgent, outside the daily batch. In level 2 it is sent to SAP now as a purchase requisition; in level 1 you raise it in SAP. It is recorded against your name.` : undefined}
         label="Business justification"
-        confirmLabel="Create PO in SAP"
+        confirmLabel="Create urgent requisition"
         minLength={5}
         onCancel={() => setDialog(null)}
         onSubmit={async (reason) => {
           if (dialog?.kind !== 'emergency') return null;
-          const e = await run(`emergency-${dialog.pr.id}`, () => emergencyPo(dialog.pr.id, reason), 'Emergency PO created in SAP');
+          const e = await run(`emergency-${dialog.pr.id}`, () => emergencyPo(dialog.pr.id, reason), 'Urgent requisition created');
           if (!e) setDialog(null);
           return e;
         }}

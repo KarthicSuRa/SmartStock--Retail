@@ -187,7 +187,7 @@ export function ProcurementCenter() {
                 Download approved as CSV
               </Button>
             )}
-            {tab === 'approved' && mode === 'SAP_REQUISITIONS' && (
+            {tab === 'approved' && mode === 'SAP_REQUISITIONS' && canApprove && (
               <Button size="sm" disabled={!approvedForSap.length || Boolean(busy)} isLoading={busy === 'batch'} onClick={releaseBatch} leftIcon={<Send className="w-3.5 h-3.5" />}>
                 Send approved to SAP now
               </Button>

@@ -4,9 +4,9 @@
 // Fulfillment options for one reorder alert, all from live data:
 //   1. transfer from a store that can spare the stock (its stock above its own
 //      reorder point / safety stock),
-//   2. a vendor requisition in the daily SAP batch, priced and rounded by the
+//   2. a vendor requisition (level 2: in the daily SAP batch; level 1: raised in SAP by a buyer), priced and rounded by the
 //      primary purchasing-info record,
-//   3. an emergency purchase order created in SAP now (managers).
+//   3. an urgent requisition, outside the daily batch (managers).
 // The comparison shows whether each option arrives before the item runs out.
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -20,7 +20,7 @@ import { PageHeader, ErrorBanner, Card, NoStore, Loading, ReasonDialog } from '@
 import { useLive, must, num, qty, eur, humanize } from '@/lib/live';
 import { spareQty } from '@/components/domain/NetworkPositionMatrix';
 import {
-  fetchAlerts, sortAlerts, fetchVendorTerms, roundOrderQty, procurementAction, emergencyPo, AlertRow, VendorTerms,
+  fetchAlerts, sortAlerts, fetchVendorTerms, roundOrderQty, procurementAction, emergencyPo, urgentRequisitionMessage, AlertRow, VendorTerms,
   ALERT_TYPE_LABEL, PROCUREMENT_MANAGER_ROLES, PROCUREMENT_PLANNER_ROLES,
 } from '@/lib/procurement';
 import { ArrowLeft, RefreshCw, Truck, ShoppingCart, Zap } from 'lucide-react';
@@ -232,15 +232,15 @@ export default function ReplenishmentOptionsPage() {
                     )}
                   </div>
 
-                  {/* 3. Emergency PO */}
+                  {/* 3. Urgent requisition */}
                   <div className="op-card p-4 bg-white border border-[#E4E7EC] rounded-[8px] space-y-2 flex flex-col">
-                    <h3 className="text-sm font-semibold flex items-center gap-1.5"><Zap className="w-4 h-4 text-[#B54708]" /> Emergency PO now</h3>
+                    <h3 className="text-sm font-semibold flex items-center gap-1.5"><Zap className="w-4 h-4 text-[#B54708]" /> Urgent requisition now</h3>
                     <p className="text-[11px] text-[#667085] flex-1">
-                      Creates the purchase order in SAP immediately, outside the daily batch, with the same vendor, quantity and price as the requisition.
-                      Needs a manager and a written justification.
+                      Approves the requisition as urgent, outside the daily batch, with the same vendor, quantity and price. In level 2 it is sent to SAP
+                      now as a purchase requisition; in level 1 you raise it in SAP. Needs a manager and a written justification.
                     </p>
                     <Button size="sm" variant="danger" disabled={!canApprove || !v || Boolean(busy) || !(requested > 0)} onClick={() => setEmergencyOpen(true)}>
-                      Create emergency PO
+                      Create urgent requisition
                     </Button>
                     {!canApprove && <p className="text-[11px] text-[#667085]">Managers only.</p>}
                   </div>
@@ -254,10 +254,10 @@ export default function ReplenishmentOptionsPage() {
 
       <ReasonDialog
         open={emergencyOpen && Boolean(alert)}
-        title="Create emergency purchase order in SAP"
+        title="Create urgent requisition"
         description={alert ? `${rounded ?? orderQty} × ${alert.material_master?.description ?? alert.material_master?.sku} from ${v?.vendor_name ?? 'the primary vendor'}. Recorded against your name.` : undefined}
         label="Business justification"
-        confirmLabel="Create PO in SAP"
+        confirmLabel="Create urgent requisition"
         minLength={5}
         onCancel={() => setEmergencyOpen(false)}
         onSubmit={async (reason) => {
@@ -267,13 +267,14 @@ export default function ReplenishmentOptionsPage() {
           if (staged.error || !staged.data?.staged_pr_id) { setBusy(null); return fail(staged.error ?? 'Could not stage the requisition'); }
           const po = await emergencyPo(staged.data.staged_pr_id, reason);
           setBusy(null);
-          if (po.error) {
+          if (po.error || po.data?.error) {
             // The requisition stays staged so the need is not lost.
             alertsLive.refresh();
-            return fail(`${po.error} The requisition was staged and is waiting for approval instead.`);
+            return fail(`${po.error ?? po.data?.error} The requisition was staged and is waiting for approval instead.`);
           }
           setEmergencyOpen(false);
-          done('Emergency PO created in SAP', po.data?.erp_po_number ? `SAP PO ${po.data.erp_po_number}` : undefined);
+          const m = urgentRequisitionMessage(po.data);
+          done(m.title, m.description);
           return null;
         }}
       />
