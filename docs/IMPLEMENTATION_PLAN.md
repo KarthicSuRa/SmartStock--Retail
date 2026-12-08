@@ -132,3 +132,87 @@ Source: `docs/DEMO_READINESS.md` §5 "Still open".
 - **STO posting to SAP:** it needs the transport-order API and a decision on order types.
 - **A migration baseline from the live schema:** it needs `supabase db pull` against the real project.
 - **Deployment and enabling the schedules:** done by the owner.
+
+---
+
+# Phase 2: implementing docs/DECISIONS.md
+
+The ground rules above still apply. Read `docs/DECISIONS.md` first: it states the why, and when a choice is unclear, choose what keeps the store's figure right without creating false work.
+
+## WP-D (Sonnet): POS-timing explanations and count posting that leaves SAP right
+
+1. **Migration `0890_pos_cutoff_and_count_posting.sql`:**
+   - Table `sap_pos_posting_watermarks` (tenant_id, store_id, last_pos_posting_at timestamptz null, source text `'SAP'`|`'CHECKPOINT'`, checked_at, PK tenant+store). RLS: tenant read, service-role write.
+   - `ALTER TABLE automation_controls ADD COLUMN IF NOT EXISTS limit_value numeric`. Admins already write the table; check that the column grant or policy allows it. Seed `limit_value = 500` for `sap_post_count_differences` rows where it is null. The value is the count-difference value limit (decision 1).
+   - `release_held_posting(p_id uuid, p_note text)`: admin only, `MANUAL_REVIEW` → `PENDING`. Audit it with `log_user_action`, following `retry_outbox_message` in 0860.
+   - Mark the storage location used for sales: add `storage_locations.is_sales_location boolean default false` if it is not already there. Check the columns first.
+   - If `enqueue_count_difference` (0870) needs changes for the new payload, use `CREATE OR REPLACE` here:
+     - payload gains `counted_at` (the count's timestamp from the case or task) and `store_id`;
+     - drop the bin-derived storage location; the worker decides it (decision 1).
+2. **SAP adapter (`sap-adapter.ts`, targeted edits; another agent edits other methods at the same time):**
+   - `fetchLatestPosPosting(plant): Promise<string|null>`: the latest material document with goods movement type 251 or 252 at the plant, using `API_MATERIAL_DOCUMENT_SRV`. Filter items by Plant and GoodsMovementType, order by posting date and time descending, top 1; read what the service exposes and look at how the GR read builds its queries. Return an ISO timestamp, or null when there is none.
+   - In `postPhysicalInventoryDifference`:
+     - Before the PATCH, GET the item and send its ETag in `If-Match` (fall back to `*` when there is none).
+     - When the quantity is 0, send `PhysicalInventoryItemIsZero: true`.
+     - Update the tests in `sap-physical-inventory.test.ts`.
+   - A method (or reuse of `fetchStockBaselines` filtered by material) that returns unrestricted stock per storage location for one material at the plant.
+3. **New `_shared/reconciliation/unposted.ts`:**
+   - `getPosCutoff(db, adapter, tenantId, storeId)`:
+     - Refreshes the watermark row from SAP at most once per reconciliation run.
+     - When SAP has none, falls back to the position's `checkpoint_watermark` with source `CHECKPOINT`.
+     - When the SAP read fails, uses the stored row, else the checkpoint, and reports the source.
+   - `unpostedPosNet(db, tenantId, storeId, materialIds, from, to?)`: for each material, net units SAP has not been told about. That is sales and returns from `inventory_events` between the cutoff and `to`, with sales positive and returns negative (check the event types and the sign of `quantity_delta`). Skip quarantined, `INVALID` and `DUPLICATE` events, the same way `persist.ts` does now.
+   - `pendingScraps(...)`: the existing buffered-scrap logic, moved here, with an optional `before` timestamp.
+4. **Reconciliation (`persist.ts`, `classify.ts`, tests, `erp-reconciliation/index.ts`):**
+   - Replace `pendingUnpostedReturns` and `inTransitQty` with `unpostedPosNet` (signed; it explains a variance in its own direction) plus pending scraps.
+   - Keep `in_transit_qty` in `explanation` as information only, not counted as explained.
+   - Store `pos_cutoff` and `pos_cutoff_source` in the run's explanation.
+   - Update the tests.
+5. **Posting worker, `POST_PHYSICAL_INVENTORY_DIFF` branch:**
+   1. Resolve the target storage location: the store's `is_sales_location` row, else the connection's `defaultStorageLocation`.
+   2. Read SAP unrestricted stock for the material in the plant's other storage locations.
+   3. `counted_for_SAP = counted + unpostedPosNet(cutoff → counted_at) + pendingScraps(before counted_at)`, then target-location quantity = `counted_for_SAP − other locations`.
+   4. If that is negative, or if the value `|counted_for_SAP − SAP plant total| × standard_price` exceeds `limit_value` (no price: hold), set the job to `MANUAL_REVIEW` with a `last_error_details` explanation that gives the numbers.
+      - A job released by an administrator through `release_held_posting` must not be held again for value: record the release in the payload or details and check it.
+   5. Otherwise post. Store the computed numbers in `last_error_details` or the completion details, so the posting can be audited.
+6. **Verification:** deno check and deno test on everything touched; apply 0890 twice to sstest, with a SQL behaviour test inside a rolled-back transaction.
+
+**Your files:**
+- `0890_pos_cutoff_and_count_posting.sql`;
+- `sap-adapter.ts` (only `postPhysicalInventoryDifference`, the new `fetchLatestPosPosting` and the per-location stock read);
+- `types.ts` (new types only);
+- `sap-physical-inventory.test.ts`;
+- `_shared/reconciliation/*`;
+- `erp-reconciliation/index.ts`;
+- `reconciliation-engine/index.ts` if it needs it;
+- `posting-worker/index.ts`.
+
+## WP-F (Sonnet): batch backfill from SAP, and reversals
+
+1. **SAP adapter (targeted edits; WP-D edits other methods):**
+   - `fetchBatchStock(plant)`: unrestricted stock per material, batch and storage location from `A_MatlStkInAcctMod` (rows with a non-empty `Batch`).
+   - `fetchBatchExpiry(materials, plant)`: `API_BATCH_SRV` `A_Batch` (or `A_BatchPlant`; check which carries `ShelfLifeExpirationDate` and `ManufactureDate`), batched with an `$filter` per chunk.
+   - Add tests with a stubbed `fetch`, following `sap-stock.test.ts`.
+2. **New Edge Function `supabase/functions/erp-batch-stock-sync/index.ts`:** the same auth pattern as `erp-goods-receipt` (service role or admin). For each store with a plant:
+   - read batch stock and expiries;
+   - for each SAP batch with an expiry, create the `inventory_batches` row when it does not exist (initial_qty = remaining_qty = SAP quantity); never change an existing row's quantity;
+   - mark active SmartStock batches that SAP no longer holds as `sold`, but only batches created at least a day ago, so a receipt still in flight is not closed;
+   - return counts.
+
+   Register its schedule in the same way as the others in `0830_job_scheduling.sql` / `smartstock_enable_schedules`, using `CREATE OR REPLACE` in a new migration `0900_batch_sync_and_reversals.sql`. Read 0830 first.
+3. **Reversals (movement 102) in `erp-goods-receipt` and `record_batch_receipt`:**
+   - A reversal line reduces the batch it reverses (same batch number, store and material), at most to zero, recorded once per GR line in `inventory_batch_receipts`.
+   - Replace `record_batch_receipt` with `CREATE OR REPLACE` in 0900 if its signature has to change (for example a signed quantity, or a movement type parameter).
+   - Remove `skipped_reversal`; report `reversed`.
+4. **Verification:** deno check and deno test; apply 0900 twice to sstest, with a behaviour test (receipt then reversal, and a backfill that creates no duplicates).
+
+**Your files:** `sap-adapter.ts` (only the new batch methods), `types.ts` (new types only), new adapter tests, `erp-batch-stock-sync/` (new), `erp-goods-receipt/index.ts`, `0900_batch_sync_and_reversals.sql`.
+
+## WP-G (Haiku): screens for the decisions
+
+1. **`src/components/domain/AutomationControls.tsx`:** for `sap_post_count_differences`, show and let admins edit `limit_value`, labelled "Hold differences worth more than" (a number ≥ 0). Save it with the same upsert, and log it with `logActivity`. Update that control's running text: differences above the limit are held for an administrator on Failed SAP Work.
+2. **`src/app/(desktop)/admin/dead-letter/page.tsx`:** for `MANUAL_REVIEW` rows, add a "Release to SAP" button that calls `supabase.rpc('release_held_posting', { p_id, p_note })` with a required note (at least 5 characters; reuse `ReasonDialog` from `@/components/ui/Live`). Show `last_error_details` numbers when present (`counted`, `counted_for_sap`, `target_storage_location`, `other_locations_qty`, `value`): render any numeric or string fields of `last_error_details` as a small key/value list.
+3. **`src/app/(dashboard)/floor/count/[id]/page.tsx`:** make the instruction explicit: count every unit in the store, on the shelf, in the back room and on displays, because the count replaces the whole store's figure.
+4. **`src/app/(desktop)/admin/reconciliation/page.tsx`:** wait until WP-D is merged. The planner will do this part.
+
+**Your files:** `AutomationControls.tsx`, `admin/dead-letter/page.tsx`, `floor/count/[id]/page.tsx`.
