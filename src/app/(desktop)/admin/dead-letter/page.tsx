@@ -9,12 +9,14 @@
 // Administrators re-queue a refused posting after fixing the cause
 // (retry_outbox_message) or close an item after checking SAP
 // (resolve_failed_posting). Both are audit-logged on the server.
+// A MANUAL_REVIEW posting (a held count difference, decision 1) is released to
+// SAP with a note (release_held_posting), or closed after checking SAP.
 
 import React, { useState } from 'react';
 import { AlertTriangle, RotateCcw, CheckCircle2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/domain/RoleGuard';
-import { ErrorBanner, Loading } from '@/components/ui/Live';
+import { ErrorBanner, Loading, ReasonDialog } from '@/components/ui/Live';
 import { useToast } from '@/hooks/useToast';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { supabase } from '@/lib/supabase';
@@ -29,14 +31,31 @@ interface DlqRow { id: string; original_staged_pr_id: string | null; erp_entity_
 const STATUS_HELP: Record<string, string> = {
   DEAD_LETTER: 'SAP refused this or it failed too often. Fix the cause (master data, configuration), then re-queue it.',
   OUTCOME_UNKNOWN: 'SmartStock does not know whether SAP posted this. Check SAP for the document first: record it if it exists, cancel if not.',
-  MANUAL_REVIEW: 'Held for a person to review before anything is sent.',
+  MANUAL_REVIEW: 'Held for review: nothing is sent to SAP until an administrator releases it, or closes it after checking SAP.',
 };
+
+/** Lists the numeric and text fields of a posting's last_error_details (for example the counted quantities of a held count difference). */
+function DetailList({ details }: { details: Record<string, unknown> }) {
+  const entries = Object.entries(details).filter(([, v]) => typeof v === 'number' || typeof v === 'string');
+  if (entries.length === 0) return null;
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+      {entries.map(([k, v]) => (
+        <React.Fragment key={k}>
+          <dt className="font-mono text-[#667085]">{k}</dt>
+          <dd className="font-mono text-[#101828] break-all">{String(v)}</dd>
+        </React.Fragment>
+      ))}
+    </dl>
+  );
+}
 
 export default function DeadLetterConsolePage() {
   const { tenantId, verifiedRole } = useStoreContext();
   const canAct = Boolean(verifiedRole && ADMINS.has(verifiedRole));
   const { toast } = useToast();
   const [closing, setClosing] = useState<{ source: 'outbox' | 'dlq'; id: string; status: string; label: string } | null>(null);
+  const [releasing, setReleasing] = useState<OutboxRow | null>(null);
 
   const data = useLive(async () => {
     const [outbox, dlq] = await Promise.all([
@@ -55,6 +74,16 @@ export default function DeadLetterConsolePage() {
     if (error) { toast({ type: 'error', title: 'Not re-queued', description: error.message }); return; }
     toast({ type: 'success', title: 'Re-queued', description: 'The posting worker sends it on its next run.' });
     data.refresh();
+  };
+
+  const release = async (note: string): Promise<string | null> => {
+    if (!releasing) return 'Nothing selected.';
+    const { error } = await supabase.rpc('release_held_posting', { p_id: releasing.id, p_note: note });
+    if (error) return error.message;
+    toast({ type: 'success', title: 'Released', description: 'The posting worker sends it to SAP on its next run.' });
+    setReleasing(null);
+    data.refresh();
+    return null;
   };
 
   return (
@@ -81,10 +110,12 @@ export default function DeadLetterConsolePage() {
                 </div>
                 <p className="text-xs text-[#B42318] flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {r.last_error_code ?? 'Error'}: {String(r.last_error_details?.error ?? 'no detail recorded')}</p>
                 <p className="text-[11px] text-[#475467]">{STATUS_HELP[r.status]}</p>
+                {r.status === 'MANUAL_REVIEW' && r.last_error_details && <DetailList details={r.last_error_details} />}
                 {r.idempotency_key && <p className="text-[11px] text-[#667085]">Reference to search in SAP: <span className="font-mono">{r.idempotency_key}</span></p>}
                 {canAct && (
                   <div className="flex gap-2">
                     {r.status === 'DEAD_LETTER' && <button onClick={() => retry(r)} className="inline-flex items-center gap-1 px-3 h-8 rounded-lg border border-[#D0D5DD] text-xs font-semibold"><RotateCcw className="w-3.5 h-3.5" /> Re-queue</button>}
+                    {r.status === 'MANUAL_REVIEW' && <button onClick={() => setReleasing(r)} className="inline-flex items-center gap-1 px-3 h-8 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#14706B]"><CheckCircle2 className="w-3.5 h-3.5" /> Release to SAP</button>}
                     <button onClick={() => setClosing({ source: 'outbox', id: r.id, status: r.status, label: `${r.operation_type} ${r.aggregate_id}` })} className="px-3 h-8 rounded-lg border border-[#D0D5DD] text-xs font-semibold">Close after checking SAP</button>
                   </div>
                 )}
@@ -111,6 +142,17 @@ export default function DeadLetterConsolePage() {
           </section>
         </>
       )}
+
+      <ReasonDialog
+        open={Boolean(releasing)}
+        title={`Release ${releasing ? `${releasing.operation_type} ${releasing.aggregate_id}` : 'posting'} to SAP`}
+        description="The held posting is sent to SAP on the next posting run. Check the figures above first, and say why it is right to release it."
+        label="Note (what you checked)"
+        confirmLabel="Release to SAP"
+        minLength={5}
+        onCancel={() => setReleasing(null)}
+        onSubmit={release}
+      />
 
       {closing && <CloseDialog item={closing} onCancel={() => setClosing(null)} onDone={() => { setClosing(null); data.refresh(); }} />}
     </div>

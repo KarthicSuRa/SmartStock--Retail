@@ -23,7 +23,7 @@ import { Plus, Minus, ArrowLeft } from 'lucide-react';
 const OUTCOMES = [
   { id: 'COUNTED', label: 'Counted all locations for this item' },
   { id: 'DAMAGED_FOUND', label: 'Found damaged units (moved to quarantine, not counted)' },
-  { id: 'PARTIAL', label: 'Could not reach every location' },
+  { id: 'PARTIAL', label: 'Could not reach every location (a full recount will be needed)' },
 ] as const;
 
 export default function CountExecutionPage() {
@@ -56,7 +56,7 @@ export default function CountExecutionPage() {
   const handleSubmit = async () => {
     if (!task) return;
     setIsSubmitting(true);
-    const { error, needsApproval } = await submitCount(task, count, outcome, userId);
+    const { error, needsApproval, delta } = await submitCount(task, count, outcome, userId);
     setIsSubmitting(false);
     if (error) {
       toast({ type: 'error', title: 'Count not saved', description: error });
@@ -66,9 +66,13 @@ export default function CountExecutionPage() {
     toast({
       type: 'success',
       title: `Count recorded (${count} units)`,
-      description: needsApproval
-        ? 'The difference has been sent to your manager for approval.'
-        : 'The count matched SmartStock. No adjustment needed.',
+      description: outcome === 'PARTIAL'
+        ? 'Saved as a partial count. Nothing is adjusted; the whole store needs counting again.'
+        : needsApproval
+          ? 'The difference has been sent to your manager for approval.'
+          : delta === 0
+            ? 'The count matched SmartStock. No adjustment needed.'
+            : 'The count was recorded.',
     });
     router.push('/floor');
   };
@@ -100,8 +104,16 @@ export default function CountExecutionPage() {
             {d.reason && <p className="text-xs text-[#475467]">{d.reason}</p>}
           </div>
 
+          <div className="op-card p-4 bg-white border border-[#E4E7EC] rounded-[8px] space-y-1">
+            <p className="text-xs font-semibold text-[#101828]">Count every unit in the store.</p>
+            <p className="text-xs text-[#475467]">
+              Include units on the shelf, in the back room and on displays. This count replaces the figure for the whole store, not for one location.
+              If you cannot reach every location, choose &quot;Could not reach every location&quot; below.
+            </p>
+          </div>
+
           <div className="op-card p-5 bg-white border border-[#E4E7EC] rounded-[8px] space-y-4 text-center">
-            <span className="text-xs font-semibold uppercase text-[#667085] block">Units counted (shelf + backroom)</span>
+            <span className="text-xs font-semibold uppercase text-[#667085] block">Units counted in the whole store (shelf, back room, displays)</span>
             <div className="flex items-center justify-center gap-4">
               <button
                 onClick={() => setCount((c) => Math.max(0, c - 1))}

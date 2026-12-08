@@ -204,7 +204,11 @@ export async function submitCount(
   const delta = expected == null ? null : Math.round((countedQty - expected) * 10000) / 10000;
   const now = new Date().toISOString();
   const matched = delta === 0;
-  const needsApproval = Boolean(task.operational_case_id) && delta != null && !matched;
+  // A partial count did not cover the whole store, so it cannot replace the
+  // store's figure (and must never be posted to SAP). It is recorded, and the
+  // case stays open for a full recount.
+  const partial = outcome === 'PARTIAL';
+  const needsApproval = !partial && Boolean(task.operational_case_id) && delta != null && !matched;
 
   const { data: updated, error: taskErr } = await supabase
     .from('workflow_tasks')
@@ -239,7 +243,18 @@ export async function submitCount(
     const { error: caseErr } = await supabase
       .from('operational_cases')
       .update(
-        needsApproval
+        partial
+          ? {
+              status: 'OPEN',
+              updated_at: now,
+              recommended_action: {
+                ...ra,
+                action: 'RECOUNT_REQUIRED',
+                reason: `A partial count found ${countedQty} (not every location was reached). Count the whole store again before anything is adjusted.`,
+                partial_count: { counted_qty: countedQty, expected_at_count: expected, counted_by: userId, counted_at: now, count_task_id: task.id },
+              },
+            }
+          : needsApproval
           ? {
               status: 'AWAITING_APPROVAL',
               updated_at: now,
@@ -252,6 +267,7 @@ export async function submitCount(
                 // Applied by count-approval-handler on approval.
                 variance_delta: delta,
                 count_task_id: task.id,
+                counted_at: now,
               },
             }
           : {

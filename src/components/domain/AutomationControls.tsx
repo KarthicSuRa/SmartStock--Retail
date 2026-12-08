@@ -8,7 +8,9 @@
 //                          going to SAP immediately
 //   sap_batch_execute      erp-batch-execute sends nothing to SAP
 //   sap_post_count_differences  approved floor-count differences are not
-//                          queued for SAP (0870); off unless switched on
+//                          queued for SAP (0870); off unless switched on.
+//                          Its limit_value holds differences worth more than
+//                          the limit for an administrator (decision 1).
 // Alerts and recommendations keep being produced while paused.
 
 import React, { useState } from 'react';
@@ -23,7 +25,7 @@ import { useStoreContext } from '@/hooks/useStoreContext';
 
 const ADMINS = new Set(['system_admin', 'tenant_admin', 'admin', 'integration_admin']);
 
-export const CONTROLS: { key: string; title: string; running: string; paused: string; defaultPaused?: boolean }[] = [
+export const CONTROLS: { key: string; title: string; running: string; paused: string; defaultPaused?: boolean; limitLabel?: string }[] = [
   {
     key: 'auto_reorder',
     title: 'Automatic ordering',
@@ -45,21 +47,32 @@ export const CONTROLS: { key: string; title: string; running: string; paused: st
   {
     key: 'sap_post_count_differences',
     title: 'Posting count differences to SAP',
-    running: 'When a manager approves a floor count, the difference is posted to SAP as a physical inventory document (posting worker).',
+    running: 'When a manager approves a floor count, the difference is posted to SAP as a physical inventory document (posting worker). Differences worth more than the limit are held for an administrator on Failed SAP Work.',
     paused: 'Approved counts correct SmartStock only; SAP is not changed. Counts approved while paused are not posted later. Turn on only after testing physical inventory posting in SAP.',
     defaultPaused: true,
+    limitLabel: 'Hold differences worth more than',
   },
 ];
 
-interface ControlRow { control_key: string; is_paused: boolean; reason: string | null; updated_by: string | null; updated_at: string }
+interface ControlRow { control_key: string; is_paused: boolean; reason: string | null; updated_by: string | null; updated_at: string; limit_value: number | null }
+
+/** Parses the limit typed by an administrator: a finite number of at least 0, else null. */
+export function parseLimit(text: string): number | null {
+  const t = text.trim();
+  if (t === '') return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 
 export function AutomationControls() {
   const { tenantId, verifiedRole } = useStoreContext();
   const canEdit = Boolean(verifiedRole && ADMINS.has(verifiedRole));
   const [pausing, setPausing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [limitDraft, setLimitDraft] = useState<string | null>(null);
+  const [savingLimit, setSavingLimit] = useState(false);
 
-  const rows = useLive(async () => must(await supabase.from('automation_controls').select('control_key, is_paused, reason, updated_by, updated_at')) as ControlRow[],
+  const rows = useLive(async () => must(await supabase.from('automation_controls').select('control_key, is_paused, reason, updated_by, updated_at, limit_value')) as ControlRow[],
     [], [] as ControlRow[], Boolean(tenantId));
 
   const set = async (key: string, paused: boolean, reason: string | null): Promise<string | null> => {
@@ -70,6 +83,21 @@ export function AutomationControls() {
     if (!data?.length) return 'Only an administrator can change this.';
     const title = CONTROLS.find((c) => c.key === key)?.title ?? key;
     logActivity({ module: 'procurement', action: paused ? 'Automation paused' : 'Automation resumed', entity: title, status: paused ? 'warning' : 'success', message: reason ?? undefined });
+    rows.refresh();
+    return null;
+  };
+
+  // The upsert always carries is_paused, so saving a limit on a row that does
+  // not exist yet keeps the control's default pause instead of resetting it.
+  const saveLimit = async (key: string, paused: boolean, reason: string | null, value: number): Promise<string | null> => {
+    if (!tenantId) return 'No tenant';
+    const { data, error: e } = await supabase.from('automation_controls')
+      .upsert({ tenant_id: tenantId, control_key: key, is_paused: paused, reason, limit_value: value }, { onConflict: 'tenant_id,control_key' }).select('control_key');
+    if (e) return e.message;
+    if (!data?.length) return 'Only an administrator can change this.';
+    const title = CONTROLS.find((c) => c.key === key)?.title ?? key;
+    logActivity({ module: 'procurement', action: 'Count difference limit changed', entity: title, status: 'success', message: `Differences worth more than ${value} are held for review` });
+    setLimitDraft(null);
     rows.refresh();
     return null;
   };
@@ -97,6 +125,40 @@ export function AutomationControls() {
                 </div>
                 <p className="text-xs text-[#475467]">{paused ? c.paused : c.running}</p>
                 {paused && r?.reason && <p className="text-[11px] text-[#B54708]">Reason: {r.reason} · {formatAgo(r.updated_at)}</p>}
+                {c.limitLabel && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#344054]">
+                    <span>{c.limitLabel}</span>
+                    {canEdit ? (
+                      <>
+                        <input
+                          type="number"
+                          min={0}
+                          step="any"
+                          aria-label={c.limitLabel}
+                          value={limitDraft ?? (r?.limit_value ?? '')}
+                          onChange={(e) => setLimitDraft(e.target.value)}
+                          className="w-28 h-8 px-2 border border-[#D0D5DD] rounded-lg text-xs font-mono"
+                        />
+                        <button
+                          disabled={savingLimit || limitDraft === null || parseLimit(limitDraft) === null}
+                          onClick={async () => {
+                            const value = parseLimit(limitDraft ?? '');
+                            if (value === null) return;
+                            setSavingLimit(true);
+                            const err = await saveLimit(c.key, paused, r?.reason ?? null, value);
+                            setSavingLimit(false);
+                            setError(err);
+                          }}
+                          className="inline-flex items-center px-3 h-8 rounded-lg border border-[#D0D5DD] text-xs font-semibold text-[#101828] disabled:opacity-40"
+                        >
+                          {savingLimit ? 'Saving…' : 'Save limit'}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="font-mono font-semibold">{r?.limit_value ?? 'not set'}</span>
+                    )}
+                  </div>
+                )}
               </div>
               {canEdit && (
                 paused ? (
