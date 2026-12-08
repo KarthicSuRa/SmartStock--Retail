@@ -16,8 +16,17 @@ Deno.serve((req) => withResilienceHandler(req, async (r) => {
   const scope = resolveTenantScope(auth.ctx, r.headers.get('x-tenant-id'))
   if (!scope.ok) return authFailureResponse(scope, corsHeaders)
   const tenant_id = scope.tenantId
-  const { store_id, limit = 15 } = await r.json();
+  const body = await r.json().catch(() => ({}));
+  const store_id = body.store_id;
+  const limit = Math.min(100, Math.max(1, Number(body.limit) || 15));
+  if (!store_id) {
+    return new Response(JSON.stringify({ error: 'store_id is required' }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400,
+    });
+  }
 
+  // Read beyond the limit so items already counted today can be dropped
+  // without leaving the list short.
   const { data: recommendations, error } = await supabase
     .from('daily_count_recommendations')
     .select('*')
@@ -25,45 +34,40 @@ Deno.serve((req) => withResilienceHandler(req, async (r) => {
     .eq('store_id', store_id)
     .in('recommendation', ['COUNT_TODAY', 'COUNT_THIS_WEEK'])
     .order('priority_score', { ascending: false })
-    .limit(limit);
+    .order('material_id', { ascending: true })
+    .limit(Math.min(500, limit * 4));
 
   if (error) throw error;
 
   const today = new Date().toISOString().split('T')[0];
-  const materialIds = recommendations?.map(rec => rec.material_id) || [];
-  
-  let alreadyCounted: any[] = [];
-  if (materialIds.length > 0) {
-    const { data } = await supabase
-      .from('physical_counts')
-      .select('material_id')
-      .eq('tenant_id', tenant_id)
-      .eq('store_id', store_id)
-      .in('material_id', materialIds)
-      .gte('counted_at', `${today}T00:00:00`);
-    alreadyCounted = data || [];
-  }
-
-  const countedSet = new Set(alreadyCounted.map(c => c.material_id));
-  const filtered = recommendations?.filter(rec => !countedSet.has(rec.material_id)) || [];
+  const notCountedToday = (recommendations ?? []).filter(
+    (rec: any) => !rec.last_counted_at || String(rec.last_counted_at).slice(0, 10) < today
+  );
+  const items = notCountedToday.slice(0, limit);
 
   return new Response(JSON.stringify({
     date: today,
-    total_recommended: recommendations?.length || 0,
-    remaining: filtered.length,
-    items: filtered.map(item => ({
-      material_id: item.material_id,
-      sku: item.sku,
-      description: item.description,
-      current_stock: item.current_calculated_stock,
-      priority_score: item.priority_score,
-      reason: item.last_variance_abs_pct > 10 
-        ? `Last count had ${item.last_variance_abs_pct.toFixed(0)}% variance`
-        : item.abc_class === 'A' 
-        ? 'High-value item - weekly count required'
-        : 'Overdue for count',
-      abc_class: item.abc_class,
-      days_since_last_count: item.days_since_last_count,
-    }))
+    total_recommended: notCountedToday.length,
+    remaining: items.length,
+    items: items.map((item: any) => {
+      const variance = Number(item.last_variance_abs_pct ?? 0);
+      const days = item.days_since_last_count;
+      return {
+        material_id: item.material_id,
+        sku: item.sku,
+        description: item.description,
+        current_stock: Number(item.current_calculated_stock),
+        priority_score: Number(item.priority_score),
+        reason: variance > 10
+          ? `Last count had ${variance.toFixed(0)}% variance`
+          : item.abc_class === 'A'
+          ? 'High-value item - weekly count required'
+          : days == null
+          ? 'Never counted'
+          : `Last counted ${days} days ago`,
+        abc_class: item.abc_class,
+        days_since_last_count: days,
+      };
+    }),
   }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 });
 }));

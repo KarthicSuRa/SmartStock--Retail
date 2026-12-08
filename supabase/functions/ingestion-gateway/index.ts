@@ -302,7 +302,12 @@ async function processEvent(
   if (rawEvent && typeof rawEvent === "object" && !Array.isArray(rawEvent)) {
     const e = rawEvent as Record<string, unknown>;
     if (!e.source_system) e.source_system = auth.source_system;
-    if (!e.tenant_id) e.tenant_id = auth.tenant_id;
+    // The tenant comes from the authenticated caller only. A body that names a
+    // different tenant is refused rather than written into that tenant.
+    if (e.tenant_id && e.tenant_id !== auth.tenant_id) {
+      return { status: "REJECTED", message: "tenant_id in the event does not match the caller's tenant" };
+    }
+    e.tenant_id = auth.tenant_id;
     if (!e.schema_version) e.schema_version = "1.0";
     if (!e.raw_payload) e.raw_payload = {};
     if (!e.metadata) e.metadata = {};

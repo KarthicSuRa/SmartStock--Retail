@@ -47,6 +47,53 @@ These screens now run on live data (the "Simulated data" banner is gone from `/a
 - **Floor**: count tasks appear on `/floor`. The count is blind (no expected quantity). A matching count closes the case; a difference goes to the manager for approval. Approval runs `count-approval-handler`, which corrects SmartStock's stock and **does not post to SAP**.
 - Who can do what is enforced server-side: running a comparison and approving need `store_manager`, `district_manager`, `regional_manager` or an admin role.
 
+### Business logic and calculations on live stock
+Every planning engine now reads the event-sourced stock (`inventory_position`) through a new view, `v_inventory_planning` (migration `0840`). Before, most of them read the retired `live_inventory_ledger`. Missing inputs give an empty figure rather than an invented one.
+
+- **Projection worker** (turns stock events into positions):
+  - Claims queue items atomically, so two workers never apply the same event.
+  - Writes through `apply_projection_event_v2` with an optimistic version check, and retries on conflict.
+  - The old fallback write after an error was removed. It could count an event twice.
+  - Takes SKU and name from the material master (no more "SKU-AUTO").
+  - Keeps the SAP checkpoint watermarks, and requeues items a crashed worker left behind.
+  - Replay is paginated and skips duplicate and invalid events.
+- **Sales history and velocity**:
+  - Sales come from `inventory_events` (sales minus reversals), over complete days only.
+  - Days with no sale count as zero, not as missing.
+  - SAP stock-out days are left out of the average.
+  - `demand-forecast` and `forecast-evaluation` use the same history; they used to read `inventory_movements`, which POS no longer writes to.
+- **Safety stock**: the service-level z-score is now computed for any level (95% → 1.645, 98.5% → 2.17), not looked up in a short table. Order rounding supports fractional pack sizes, and the minimum order quantity is rounded to a whole pack.
+- **Reorder engine**:
+  - One alert per store and item: a later run updates it instead of adding another.
+  - An open alert whose stock has recovered is dismissed.
+  - An alert that already has a staged requisition is not staged again.
+- **Store-to-store transfer suggestion**: a sister store keeps the larger of its reorder point and safety stock. Before, it kept the sum of both, so safety stock was counted twice. It must also be healthy and have a confidence score of at least 70. Transfer cost is no longer shown as €0.
+- **Case engine**: it used invented figures (€420 exposure, 48 units, €12.50 per expiring unit, a fake tenant and store) and read a table that does not exist. Now:
+  - Stock-out cases come from the planning view. Exposure is lead-time demand that stock cannot cover × standard price. The suggested quantity is velocity × (lead time + 7 days) + safety stock − available.
+  - Expiry cases come from `inventory_batches`, with first-expiry-first-out demand at the current sales rate.
+  - It runs for every tenant, updates the case already open, and resolves unassigned cases once the risk has gone.
+- **Confidence engine**:
+  - Real signals replace flags that were always "false":
+    - events not yet applied, or failed;
+    - feed sequence gaps in the last 7 days;
+    - damage/expiry write-offs above 3× the item's usual weekly rate.
+  - One uncertainty case per item, with SKU and due date, instead of a new one on every run. It is resolved when confidence recovers. Results are paginated.
+- **FEFO (expiry) transfers**: one suggestion per batch. The excess is split across target stores without exceeding it, and the value at risk is counted once. Before, it was added again for every target store. The "Transfer" button no longer claims a transfer was dispatched: SmartStock does not post stock transport orders.
+- **Morning brief**:
+  - Reads live stock and real batch expiry.
+  - Lists orders sent to SAP as orders, not as "incoming today".
+  - Reports `no_phone` or `not_configured` instead of claiming it sent to a placeholder number.
+  - Its store columns did not exist, so every run failed; `0840` adds them.
+- **Offline PWA sync**: damage logs and counts made offline were written to the retired `inventory_movements` table, so they never changed stock. They now go through the ingestion gateway as `DAMAGE` and `PHYSICAL_COUNT` events, deduplicated per item.
+- **Barcode scan screen**: every scan was silently queued as a *damage write-off*. Scanning is now a lookup only. Damage is recorded only from the damage screen.
+- **Ad-hoc cycle count (`/floor/count`)**:
+  - The insert always failed: wrong columns, and a security policy that could never match.
+  - The count now starts at 0 (blind) and records who counted.
+  - It does not change stock. A difference is applied only through an approved count task.
+  - The count recommendation list now runs on live stock and includes counts applied through count tasks.
+- **Ingestion gateway (security)**: a signed-in user could post events into another tenant by putting its `tenant_id` in the body. The body's tenant must now match the caller's.
+- `calculate-contextual-velocity`, an unused prototype built on invented inputs, now answers 410 Gone. `projection-comparator` needs a real tenant and compares per store.
+
 ### SAP stock read fixed (affects master sync, ATP and reconciliation)
 - Stock was read from `A_MaterialStock` filtered by `Plant`. In standard S/4HANA, `Plant`, storage location, stock type and quantity are fields of `A_MatlStkInAcctMod`. `A_MaterialStock` is keyed by material only, so the plant filter would probably be rejected. Preflight also required these fields on `A_MaterialStock`, so it would probably have blocked a correctly configured system.
 - Separately, every stock quantity was read as **0** because of a coding error, so baselines from `erp-master-sync` would have loaded zero stock.
@@ -60,7 +107,7 @@ Users provisioned the documented way (`app_metadata.tenant_id` only) now get the
 ### Build, tests, deployment
 - Migrations renumbered to a 4-digit sequence (section 3).
 - A single `next.config.js`. The ignored `next.config.ts` was merged in, with `optimizePackageImports` corrected.
-- `npm test` (Vitest, 35 tests) and `npm run test:edge` (Deno, 51 tests) both pass. CI is in `.github/workflows/ci.yml`.
+- `npm test` (Vitest, 35 tests) and `npm run test:edge` (Deno, 67 tests) both pass. CI is in `.github/workflows/ci.yml`.
 - `.env.example`, `supabase/config.toml`, and opt-in job scheduling (`0830_job_scheduling.sql`).
 - CLI and Netlify local state (`supabase/.temp`, `.netlify`) are no longer committed.
 
@@ -109,7 +156,7 @@ If the remote lists old versions (`01`, `02`, … `81`), mark them reverted and 
 ```bash
 supabase migration repair --status reverted 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 018 019 020 021 022 023 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81
 supabase migration repair --status applied 0010 0020 0030 0040 0050 0060 0070 0080 0090 0100 0110 0120 0130 0140 0150 0160 0170 0180 0190 0200 0210 0220 0230 0240 0241 0242 0243 0244 0245 0246 0250 0260 0270 0280 0290 0300 0310 0320 0330 0340 0350 0360 0370 0380 0390 0400 0410 0420 0430 0440 0450 0460 0470 0480 0490 0500 0510 0520 0530 0540 0550 0560 0570 0580 0590 0600 0610 0620 0630 0640 0650 0660 0670 0680 0690 0700 0710 0720 0730 0735 0740 0750 0760 0770 0780 0790 0800 0810
-supabase db push                   # applies only 0820 and 0830
+supabase db push                   # applies 0820, 0830 and 0840
 ```
 
 If the history is empty, run only the `--status applied` line. Apply `0820` in a quiet period: users must be provisioned (section 2) right after, or they will see empty screens.
@@ -138,6 +185,9 @@ Jobs that create SAP documents (`erp-batch-execute`, `sap-batch-sync`) are delib
 
 | Item | Why it is open | Effect on the demo |
 |---|---|---|
+| Nothing fills `inventory_batches` yet | Needs goods receipts with batch and expiry from SAP (`ShelfLifeExpirationDate`) and first-expiry-first-out depletion on sale | Expiry cases, the FEFO screen and the brief's expiry list stay empty until it is fed |
+| Stock never shown below zero | `estimated_on_hand` is kept at ≥ 0 by design (a property test requires it), so a sale past zero is absorbed rather than shown as negative stock | A count or SAP comparison corrects it; mention if asked |
+| Migration `0840` must be applied | Adds `v_inventory_planning`, `apply_projection_event_v2`, `inventory_batches`, store contact columns, count view and policy | Engines and floor screens fail until it is applied (deploy script) |
 | ~25 screens on sample data (Inventory, Replenishment, Insights, Manager analytics, admin screens, `/demo`) | Need new queries and, for some, new backend views | Labelled "Simulated data"; covered in Part B of the demo script |
 | Returns and transfers in flight are not used to explain SAP differences | Only unposted scraps are tracked today | The console says "not tracked yet"; such differences show as unexplained |
 | Count corrections and accepted SAP quantities are not posted to SAP | See the next row | Say "corrects SmartStock", not "posts to SAP" |

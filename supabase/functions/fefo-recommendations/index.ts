@@ -1,9 +1,11 @@
 // /supabase/functions/fefo-recommendations/index.ts
+// FEFO transfer suggestions for one store, one entry per expiring batch.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { withResilienceHandler, corsHeaders } from '../_shared/middleware/resilience.ts'
 import { requireAuth, resolveTenantScope, authFailureResponse } from '../_shared/security/require-auth.ts'
+import { allocateFefo, FefoRow } from '../_shared/fefo/allocate.ts'
 
 const supabase = createClient(
   Deno.env.get('SUPABASE_URL')!,
@@ -16,31 +18,37 @@ Deno.serve((req) => withResilienceHandler(req, async (r) => {
   const scope = resolveTenantScope(auth.ctx, r.headers.get('x-tenant-id'))
   if (!scope.ok) return authFailureResponse(scope, corsHeaders)
   const tenant_id = scope.tenantId
-  const { store_id } = await r.json();
-
-  const { data: recommendations, error } = await supabase
-    .from('fefo_transfer_recommendations')
-    .select('*')
-    .eq('tenant_id', tenant_id)
-    .eq('source_store_id', store_id)
-    .limit(20);
-
-  if (error) throw error;
-
-  const grouped = (recommendations || []).reduce((acc: any, item: any) => {
-    if (!acc[item.sku]) acc[item.sku] = { ...item, targets: [] };
-    acc[item.sku].targets.push({
-      store_id: item.target_store_id,
-      store_name: item.target_store_name,
-      transfer_qty: item.suggested_transfer_qty,
-      absorption: item.target_absorption_capacity,
+  const { store_id } = await r.json().catch(() => ({}));
+  if (!store_id) {
+    return new Response(JSON.stringify({ error: 'store_id is required' }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400,
     });
-    return acc;
-  }, {});
+  }
 
+  // All batch × target rows for this store (the view is one row per target).
+  const rows: FefoRow[] = [];
+  const PAGE = 1000;
+  for (let from = 0; from < 10_000; from += PAGE) {
+    const { data, error } = await supabase
+      .from('fefo_transfer_recommendations')
+      .select('batch_id, sku, description, batch_number, expiry_date, remaining_qty, days_until_expiry, excess_at_risk, target_store_id, target_store_name, target_absorption_capacity, priority, value_at_risk')
+      .eq('tenant_id', tenant_id)
+      .eq('source_store_id', store_id)
+      .order('batch_id')
+      .order('target_store_id')
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as FefoRow[]));
+    if (!data || data.length < PAGE) break;
+  }
+
+  const items = allocateFefo(rows);
+  const priced = items.filter((i) => i.value_at_risk != null);
   return new Response(JSON.stringify({
-    count: recommendations?.length || 0,
-    total_value_at_risk: recommendations?.reduce((sum: number, r: any) => sum + (r.value_at_risk || 0), 0),
-    items: Object.values(grouped),
+    count: items.length,
+    // Once per batch. Null when no batch has a standard price.
+    total_value_at_risk: priced.length ? priced.reduce((sum, i) => sum + (i.value_at_risk ?? 0), 0) : null,
+    unpriced_batches: items.length - priced.length,
+    items,
   }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 });
 }));

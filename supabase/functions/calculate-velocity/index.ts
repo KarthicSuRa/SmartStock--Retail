@@ -35,61 +35,89 @@ Deno.serve(async (req) => {
     const velocityCalc = new VelocityCalculator(supabase)
     const contextMult = new ContextMultipliers(supabase)
 
-    // Fetch items from live inventory ledger
-    let query = supabase.from('live_inventory_ledger').select('store_id, material_id, sku').eq('tenant_id', tenantId)
-    if (storeId) {
-      query = query.eq('store_id', storeId)
+    // Every store × material with a live stock position.
+    const items: Array<{ store_id: string; material_id: string }> = []
+    const PAGE = 1000
+    for (let from = 0; ; from += PAGE) {
+      let query = supabase
+        .from('v_inventory_planning')
+        .select('store_id, material_id')
+        .eq('tenant_id', tenantId)
+        .order('store_id')
+        .order('material_id')
+        .range(from, from + PAGE - 1)
+      if (storeId) query = query.eq('store_id', storeId)
+      const { data, error } = await query
+      if (error) throw error
+      items.push(...(data ?? []))
+      if (!data || data.length < PAGE) break
     }
 
-    const { data: ledgerItems, error: ledgerError } = await query
-    if (ledgerError) throw ledgerError
+    // Per-item lookback and lead time, as the reorder engine uses them.
+    const { data: configs, error: cfgErr } = await supabase
+      .from('reorder_config')
+      .select('store_id, material_id, velocity_lookback_days, velocity_smoothing_factor, lead_time_days')
+      .eq('tenant_id', tenantId)
+    if (cfgErr) throw cfgErr
+    const configByKey = new Map((configs ?? []).map((c: any) => [`${c.store_id}|${c.material_id}`, c]))
 
     let processed = 0
-    for (const item of ledgerItems || []) {
-      const velocity = await velocityCalc.calculate({
-        tenantId,
-        storeId: item.store_id,
-        materialId: item.material_id,
-        lookbackDays: 14,
-        smoothingFactor: 0.30
-      })
+    const failures: Array<{ store_id: string; material_id: string; error: string }> = []
+    for (const item of items) {
+      try {
+        const cfg: any = configByKey.get(`${item.store_id}|${item.material_id}`)
+        const lookbackDays = Number(cfg?.velocity_lookback_days ?? 14)
+        const leadTimeDays = Number(cfg?.lead_time_days ?? 7)
+        const velocity = await velocityCalc.calculate({
+          tenantId,
+          storeId: item.store_id,
+          materialId: item.material_id,
+          lookbackDays,
+          smoothingFactor: Number(cfg?.velocity_smoothing_factor ?? 0.30),
+        })
 
-      const context = await contextMult.calculate({
-        tenantId,
-        storeId: item.store_id,
-        materialId: item.material_id,
-        forecastDate: new Date(Date.now() + 7 * 86400000),
-        baseVelocity: velocity.adjustedVelocityDaily
-      })
+        const context = await contextMult.calculate({
+          tenantId,
+          storeId: item.store_id,
+          materialId: item.material_id,
+          forecastDate: new Date(Date.now() + leadTimeDays * 86400000),
+          baseVelocity: velocity.adjustedVelocityDaily,
+        })
 
-      const forecastVelocity = velocity.adjustedVelocityDaily * context.compositeMultiplier
+        const forecastVelocity = Math.max(0, velocity.adjustedVelocityDaily * context.compositeMultiplier)
 
-      await supabase.from('sales_velocity').insert({
-        tenant_id: tenantId,
-        store_id: item.store_id,
-        material_id: item.material_id,
-        period_start: new Date(Date.now() - 14 * 86400000).toISOString().split('T')[0],
-        period_end: new Date().toISOString().split('T')[0],
-        period_days: 14,
-        base_velocity_daily: velocity.baseVelocityDaily,
-        adjusted_velocity_daily: velocity.adjustedVelocityDaily,
-        weather_multiplier: context.weatherMultiplier,
-        holiday_multiplier: context.holidayMultiplier,
-        promotion_multiplier: context.promotionMultiplier,
-        forecast_velocity_daily: forecastVelocity,
-        data_points: velocity.dataPoints,
-        stockout_days: velocity.stockoutDays,
-        coefficient_of_variation: velocity.coefficientOfVariation,
-        velocity_vs_prev_period_pct: velocity.trendPct
-      })
-
-      processed++
+        const { error: insErr } = await supabase.from('sales_velocity').insert({
+          tenant_id: tenantId,
+          store_id: item.store_id,
+          material_id: item.material_id,
+          // The exact window the calculator used (complete days up to yesterday).
+          period_start: velocity.periodStart,
+          period_end: velocity.periodEnd,
+          period_days: lookbackDays,
+          base_velocity_daily: velocity.baseVelocityDaily,
+          adjusted_velocity_daily: velocity.adjustedVelocityDaily,
+          weather_multiplier: context.weatherMultiplier,
+          holiday_multiplier: context.holidayMultiplier,
+          promotion_multiplier: context.promotionMultiplier,
+          forecast_velocity_daily: forecastVelocity,
+          data_points: velocity.dataPoints,
+          stockout_days: velocity.stockoutDays,
+          coefficient_of_variation: velocity.coefficientOfVariation,
+          velocity_vs_prev_period_pct: velocity.trendPct,
+        })
+        if (insErr) throw insErr
+        processed++
+      } catch (err) {
+        failures.push({ store_id: item.store_id, material_id: item.material_id, error: (err as Error).message })
+      }
     }
 
     return new Response(JSON.stringify({
       status: 'completed',
       tenant_id: tenantId,
       items_calculated: processed,
+      failed: failures.length,
+      failures: failures.slice(0, 20),
       timestamp: new Date().toISOString()
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 })
 

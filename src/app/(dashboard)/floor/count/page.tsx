@@ -25,7 +25,8 @@ interface CountTask {
 
 export default function FloorCountPage() {
   const router = useRouter();
-  const { activeStoreId, tenantId } = useStoreContext();
+  const { activeStoreId, tenantId, userId } = useStoreContext();
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const { items, lastUpdate } = useRealtimeInventory();
   const [activeCountSku, setActiveCountSku] = useState<string | null>(null);
   const [physicalQty, setPhysicalQty] = useState<number>(0);
@@ -66,6 +67,7 @@ export default function FloorCountPage() {
             item.stock_status === 'EXPIRY_RISK' ? 'FEFO expiry risk batch tracking' :
             'Scheduled cycle count',
     priority_score: item.stock_status === 'CRITICAL_RISK' ? 95 : 70,
+    material_id: item.material_id,
   })), [items]);
 
   const countTasks = liveCountList.length > 0 ? liveCountList : fallbackCountTasks;
@@ -77,33 +79,46 @@ export default function FloorCountPage() {
     keywords: t.description.toLowerCase().split(' ').filter(w => w.length > 3),
   })), [countTasks]);
 
-  const handleStartCount = (sku: string, currentStock: number) => {
+  const handleStartCount = (sku: string) => {
+    // Blind count: start from 0 so the system figure does not anchor the counter.
     setActiveCountSku(sku);
-    setPhysicalQty(currentStock);
+    setPhysicalQty(0);
     setShowVoice(false);
+    setSubmitError(null);
   };
 
+  // Records the count in physical_counts (count history, variance and ABC
+  // scheduling). It does not change stock: a difference is applied only through
+  // a count task that a manager approves in the Actions inbox.
   const handleSubmitCount = async () => {
-    if (!activeCountSku) return;
-    setSubmitting(true);
-    try {
-      await supabase.from('physical_counts').insert({
-        tenant_id: tenantId || 'default-tenant',
-        store_id: activeStoreId || '1001',
-        sku: activeCountSku,
-        physical_qty: physicalQty,
-        system_qty: items.find(i => i.sku === activeCountSku)?.current_calculated_stock || 0,
-        counted_at: new Date().toISOString(),
-      });
-      if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
-      setCompletedSkus(prev => new Set([...prev, activeCountSku]));
-    } catch {
-      // Offline: will sync via BackgroundSync
-      setCompletedSkus(prev => new Set([...prev, activeCountSku!]));
-    } finally {
-      setSubmitting(false);
-      setActiveCountSku(null);
+    if (!activeCountSku || !tenantId || !activeStoreId) return;
+    const task = countTasks.find((t) => t.sku === activeCountSku);
+    const live = items.find((i) => i.sku === activeCountSku);
+    const materialId = task?.material_id ?? live?.material_id;
+    if (!materialId) {
+      setSubmitError('This item is not linked to a material, so the count cannot be saved.');
+      return;
     }
+    setSubmitting(true);
+    setSubmitError(null);
+    const { error } = await supabase.from('physical_counts').insert({
+      tenant_id: tenantId,
+      store_id: activeStoreId,
+      material_id: materialId,
+      counted_by: userId,
+      physical_qty: physicalQty,
+      system_qty: live?.current_calculated_stock ?? task?.current_stock ?? 0,
+      count_method: showVoice ? 'voice' : 'manual',
+      counted_at: new Date().toISOString(),
+    });
+    setSubmitting(false);
+    if (error) {
+      setSubmitError(`Count not saved: ${error.message}`);
+      return;
+    }
+    if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+    setCompletedSkus((prev) => new Set([...prev, activeCountSku]));
+    setActiveCountSku(null);
   };
 
   // VoiceCountInput callback — sets the qty on the active SKU and confirms immediately
@@ -155,6 +170,10 @@ export default function FloorCountPage() {
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3 pb-28">
         {/* Voice input panel — toggled by the mic button in header */}
+        {submitError && (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{submitError}</div>
+        )}
+
         {showVoice && (
           <VoiceCountInput
             knownSkus={knownSkus}
@@ -180,7 +199,7 @@ export default function FloorCountPage() {
           <div className="text-center py-10 bg-emerald-50 border border-emerald-200 rounded-2xl">
             <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto mb-3" />
             <p className="font-bold text-emerald-800 text-lg">All counts complete!</p>
-            <p className="text-sm text-emerald-600">Results synced to inventory ledger.</p>
+            <p className="text-sm text-emerald-600">Counts recorded. Stock changes only after a manager approves a count task.</p>
           </div>
         )}
 
@@ -248,7 +267,7 @@ export default function FloorCountPage() {
               </div>
             ) : (
               <button
-                onClick={() => handleStartCount(task.sku, task.current_stock)}
+                onClick={() => handleStartCount(task.sku)}
                 className="mt-3 w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm rounded-xl transition-all"
               >
                 Start Count

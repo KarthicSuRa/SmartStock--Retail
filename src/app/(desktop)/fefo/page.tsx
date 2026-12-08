@@ -34,8 +34,10 @@ export default function DesktopFefoPage() {
     }).finally(() => setLoading(false));
   }, [tenantId, activeStoreId]);
 
+  // SmartStock does not post stock transport orders: the SAP adapter refuses UB
+  // documents, so the transfer is created in SAP by the planner.
   const handleTransfer = (sku: string, targetStoreId: string, qty: number) => {
-    alert(`⚡ FEFO Rebalance Transfer Dispatched!\n${qty} units of ${sku} queued for transfer to Store ${targetStoreId}`);
+    alert(`Create this transfer in SAP:\n${qty} units of ${sku} to store ${targetStoreId}.\nSmartStock does not post stock transport orders.`);
   };
 
   return (
@@ -75,7 +77,7 @@ export default function DesktopFefoPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {fefoItems.map(item => (
-          <div key={item.sku + item.batch_number} className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs">
+          <div key={item.batch_id ?? item.sku + item.batch_number} className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs">
             <FefoActionCard
               item={item}
               onTransfer={(targetStoreId, qty) => handleTransfer(item.sku, targetStoreId, qty)}

@@ -13,7 +13,7 @@
 #   1. Link the project.
 #   2. Repair migration history after the NN_ → NNNN_ renumbering
 #      (history table only; no schema change).
-#   3. Show pending migrations (dry run), then apply them (0820, 0830).
+#   3. Show pending migrations (dry run), then apply them (0820, 0830, 0840).
 #   4. Deploy all Edge Functions (verify_jwt settings from supabase/config.toml).
 #   5. Print the post-deploy checklist.
 
@@ -66,7 +66,7 @@ elif echo "$REMOTE" | grep -qxE '[0-9]{2,3}'; then
   fi
 elif [[ -z "$REMOTE" ]]; then
   echo "Remote history is empty (schema was applied through the SQL editor)."
-  echo "Migrations 0010..0810 will be recorded as applied; only 0820 and 0830 will run."
+  echo "Migrations 0010..0810 will be recorded as applied; only 0820, 0830 and 0840 will run."
   if confirm "Record existing migrations as applied?"; then
     # shellcheck disable=SC2086
     $SUPABASE migration repair --status applied $NEW_VERSIONS
@@ -82,7 +82,7 @@ echo
 echo "== 3. Pending migrations (dry run)"
 $SUPABASE db push --dry-run
 echo
-echo "Expected: only 0820_security_hardening.sql and 0830_job_scheduling.sql."
+echo "Expected: only 0820_security_hardening.sql, 0830_job_scheduling.sql and 0840_planning_on_live_position.sql."
 echo "0820 restricts data access immediately: users see their tenant's data only"
 echo "after an admin sets app_metadata.tenant_id (docs/DEMO_READINESS.md §2)."
 if confirm "Apply these migrations now?"; then

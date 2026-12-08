@@ -8,7 +8,7 @@ import {
   ContextFeature, forecastDemand,
 } from "../_shared/forecast/baseline-forecaster.ts"
 import { ContextMultipliers, ContextualResult } from "../_shared/reorder-engine/context-multipliers.ts"
-import { fetchPagedRows } from "../_shared/utils/pagination.ts"
+import { buildDailyHistory, fetchDailySales, fetchStockoutDays } from "../_shared/demand/sales-history.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
@@ -20,8 +20,6 @@ const corsHeaders = {
 // this is a bounded number of round trips rather than one silent 1000-row cut.
 const HISTORY_DAYS = 400
 const DEFAULT_HORIZON = 14
-const PAGE_SIZE = 1000
-const MAX_PAGES = 40
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -36,15 +34,6 @@ function iso(date: Date): string {
 
 function addDays(dateStr: string, days: number): string {
   return iso(new Date(new Date(`${dateStr}T00:00:00Z`).getTime() + days * 86400000))
-}
-
-async function fetchPaged(
-  queryFactory: (from: number, to: number) => any,
-  pageSize = PAGE_SIZE,
-  maxPages = MAX_PAGES,
-): Promise<any[]> {
-  const result = await fetchPagedRows(queryFactory, pageSize, maxPages)
-  return result.rows
 }
 
 Deno.serve(async (req) => {
@@ -78,51 +67,30 @@ Deno.serve(async (req) => {
       .maybeSingle()
     if (!material?.sku) return json({ error: 'material not found for this tenant' }, 404)
 
-    const since = new Date(Date.now() - HISTORY_DAYS * 86400000).toISOString()
-    const sales = await fetchPaged((from, to) =>
-      supabase
-        .from('inventory_movements')
-        .select('created_at, quantity')
-        .eq('tenant_id', tenantId)
-        .eq('store_id', storeId)
-        .eq('sku', material.sku)
-        .eq('movement_type', 'SALE')
-        .gte('created_at', since)
-        .order('created_at', { ascending: true })
-        .range(from, to)
-    )
-
-    const stockHistory = await fetchPaged((from, to) =>
-      supabase
-        .from('stock_baselines')
-        .select('last_synced_at, qty_unrestricted')
-        .eq('tenant_id', tenantId)
-        .eq('store_id', storeId)
-        .eq('material_id', materialId)
-        .gte('last_synced_at', since)
-        .order('last_synced_at', { ascending: true })
-        .range(from, to)
-    )
-
-    const stockoutDays = new Set<string>(
-      stockHistory
-        .filter((row: any) => Number(row.qty_unrestricted ?? 0) <= 1)
-        .map((row: any) => String(row.last_synced_at).split('T')[0]),
-    )
-    const byDate = new Map<string, number>()
-    for (const row of sales) {
-      const date = String(row.created_at).split('T')[0]
-      byDate.set(date, (byDate.get(date) ?? 0) + Math.abs(Number(row.quantity ?? 0)))
-    }
-    const history = Array.from(byDate.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, qty]) => ({ date, qty, stockout: stockoutDays.has(date) }))
+    // Sales come from inventory_events (SALE minus SALE_REVERSAL), where POS,
+    // PWA and SAP land; complete UTC days only, ending yesterday.
+    const now = new Date()
+    const until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 1)
+    const since = new Date(until.getTime() + 1 - HISTORY_DAYS * 86400000)
+    const q = { tenantId, locationId: storeId, materialId, since }
+    const [{ byDate, truncated }, stockoutDays] = await Promise.all([
+      fetchDailySales(supabase, { ...q, until }),
+      fetchStockoutDays(supabase, q),
+    ])
+    // Days without sales are zero-demand days, not missing data. History
+    // starts at the first sale so a newly listed item is not padded with zeros.
+    const firstSale = [...byDate.entries()].filter(([, v]) => v > 0).map(([d]) => d).sort()[0]
+    const history = firstSale
+      ? buildDailyHistory(byDate, stockoutDays, new Date(`${firstSale}T00:00:00Z`), until)
+      : []
+    if (truncated) console.warn('[demand-forecast] sales history truncated at the page limit')
 
     if (history.length < 14) {
       return json({
         status: 'insufficient_data',
         error: 'At least 14 days of sales history are required before a forecast is trusted.',
         days: history.length,
+        history_starts: firstSale ?? null,
       }, 422)
     }
 

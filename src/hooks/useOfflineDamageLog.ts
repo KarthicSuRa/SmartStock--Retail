@@ -22,7 +22,7 @@ export function useOfflineDamageLog() {
       const { error: invokeError } = await supabase.functions.invoke('pwa-offline-sync', {
         body: {
           action_type: 'damage_log',
-          items: [payload]
+          items: [{ ...payload, client_id: localId }]
         }
       });
 
@@ -67,7 +67,7 @@ export function useOfflineDamageLog() {
         const { error: invokeError } = await supabase.functions.invoke('pwa-offline-sync', {
           body: {
             action_type: 'damage_log',
-            items: queue.map(i => i.payload)
+            items: queue.map(i => ({ ...i.payload, client_id: i.id }))
           }
         });
         

@@ -5,6 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { fetchPagedRows } from "../_shared/utils/pagination.ts"
+import { fetchDailySales } from "../_shared/demand/sales-history.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
@@ -173,27 +174,16 @@ Deno.serve(async (req) => {
 
       const firstDate = rows.reduce((a, r) => (r.forecast_date < a ? r.forecast_date : a), rows[0].forecast_date)
       const lastDate = rows.reduce((a, r) => (r.forecast_date > a ? r.forecast_date : a), rows[0].forecast_date)
-      const salesResult = await fetchPagedRows<{ created_at: string; quantity: number }>((from, to) =>
-        supabase
-          .from('inventory_movements')
-          .select('created_at, quantity')
-          .eq('tenant_id', tenantId)
-          .eq('store_id', storeId)
-          .eq('sku', sku)
-          .eq('movement_type', 'SALE')
-          .gte('created_at', `${firstDate}T00:00:00Z`)
-          .lte('created_at', `${lastDate}T23:59:59Z`)
-          .order('created_at', { ascending: true })
-          .order('movement_id', { ascending: true })
-          .range(from, to)
-      )
-      const sales = salesResult.rows
-
-      const actualByDate = new Map<string, number>()
-      for (const sale of sales ?? []) {
-        const date = String(sale.created_at).split('T')[0]
-        actualByDate.set(date, (actualByDate.get(date) ?? 0) + Math.abs(Number(sale.quantity ?? 0)))
-      }
+      // Actuals from inventory_events (SALE minus SALE_REVERSAL). Days with no
+      // sale are real zeros: measure() treats missing dates as 0.
+      const { byDate: actualByDate, truncated } = await fetchDailySales(supabase, {
+        tenantId,
+        locationId: storeId,
+        materialId,
+        since: new Date(`${firstDate}T00:00:00Z`),
+        until: new Date(`${lastDate}T23:59:59.999Z`),
+      })
+      if (truncated) console.warn(`[forecast-evaluation] actuals truncated for ${storeId}/${materialId}`)
       if (!actualByDate.size) {
         insufficient++
         continue

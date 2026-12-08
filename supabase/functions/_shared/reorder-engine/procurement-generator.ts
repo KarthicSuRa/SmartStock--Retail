@@ -138,8 +138,14 @@ export class ProcurementGenerator {
   }
 
   private applyRounding(qty: number, roundingValue: number, minOrderQty: number): number {
-    const rounded = Math.ceil(qty / Math.max(1, roundingValue)) * Math.max(1, roundingValue);
-    return Math.max(rounded, minOrderQty);
+    // Rounding values below 1 are valid for weight/volume units (e.g. 0.5 KG);
+    // only a missing or non-positive value falls back to whole units.
+    const step = Number.isFinite(roundingValue) && roundingValue > 0 ? roundingValue : 1;
+    const rounded = Math.round(Math.ceil(qty / step - 1e-9) * step * 1000) / 1000;
+    const moq = Number.isFinite(minOrderQty) && minOrderQty > 0 ? minOrderQty : 0;
+    // An MOQ that is not a multiple of the rounding step is rounded up to one.
+    const moqRounded = moq > 0 ? Math.round(Math.ceil(moq / step - 1e-9) * step * 1000) / 1000 : 0;
+    return Math.max(rounded, moqRounded);
   }
 
   private calculateDeliveryDate(leadTimeDays: number): string {

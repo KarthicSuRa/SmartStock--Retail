@@ -1,10 +1,13 @@
 // /src/hooks/useRealtimeInventory.ts
+// Live stock for the active store, read from v_inventory_planning (built on
+// inventory_position, the event-sourced stock) and refreshed when a position changes.
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { useStoreContext } from './useStoreContext';
 
 export interface LiveStockItem {
+  material_id: string;
   sku: string;
   description: string;
   current_calculated_stock: number;
@@ -24,6 +27,9 @@ export function useRealtimeInventory(filter?: { status?: string[]; search?: stri
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
+  // A page can mount this hook more than once (e.g. one per status filter);
+  // each needs its own realtime channel, as a shared name is rejected.
+  const channelSuffix = useRef(Math.random().toString(36).slice(2, 10));
 
   const fetchInventory = useCallback(async () => {
     setLoading(true);
@@ -39,8 +45,8 @@ export function useRealtimeInventory(filter?: { status?: string[]; search?: stri
 
     try {
       let query = supabase
-        .from('live_inventory_ledger')
-        .select('*')
+        .from('v_inventory_planning')
+        .select('store_id, material_id, sku, description, ean_gtin, uom, current_calculated_stock, stock_status, runout_days, forecast_velocity_daily, unit_cost, last_movement_at')
         .eq('tenant_id', tenantId)
         .eq('store_id', activeStoreId);
 
@@ -54,7 +60,10 @@ export function useRealtimeInventory(filter?: { status?: string[]; search?: stri
         query = query.or(`sku.ilike.%${search}%,description.ilike.%${search}%`);
       }
 
-      const { data, error: queryError } = await query.order('stock_status', { ascending: false }).limit(200);
+      const { data, error: queryError } = await query
+        .order('runout_days', { ascending: true, nullsFirst: false })
+        .order('sku', { ascending: true })
+        .limit(200);
       if (queryError) throw queryError;
       setItems((data ?? []) as LiveStockItem[]);
     } catch (e) {
@@ -69,16 +78,16 @@ export function useRealtimeInventory(filter?: { status?: string[]; search?: stri
   useEffect(() => {
     fetchInventory();
 
-    if (isSupabaseConfigured && activeStoreId) {
+    if (isSupabaseConfigured && activeStoreId && tenantId) {
       const channel = supabase
-        .channel(`store-${activeStoreId}`)
+        .channel(`inventory-${activeStoreId}-${channelSuffix.current}`)
         .on(
           'postgres_changes',
           {
             event: '*',
             schema: 'public',
-            table: 'inventory_movements',
-            filter: `store_id=eq.${activeStoreId}`,
+            table: 'inventory_position',
+            filter: `location_id=eq.${activeStoreId}`,
           },
           () => {
             setLastUpdate(new Date());

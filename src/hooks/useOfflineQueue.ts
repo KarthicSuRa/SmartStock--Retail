@@ -77,7 +77,8 @@ export function useOfflineQueue() {
           const { error } = await supabase.functions.invoke('pwa-offline-sync', {
             body: {
               action_type: item.type.toLowerCase(),
-              items: [item.payload]
+              // client_id makes a replay of the same item idempotent server-side.
+              items: [{ ...item.payload, client_id: item.id }]
             },
           });
 
