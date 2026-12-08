@@ -17,7 +17,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role, className = '' }) =>
   const pathname = usePathname();
 
   const items = [
-    { label: 'Tasks', href: '/floor', icon: ClipboardList, badge: '6' },
+    { label: 'Tasks', href: '/floor', icon: ClipboardList, badge: undefined as string | undefined },
     { label: 'Scan', href: '/floor/scan', icon: QrCode },
     { label: 'Search', href: '/inventory', icon: Search },
   ];

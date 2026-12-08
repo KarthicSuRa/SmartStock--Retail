@@ -181,3 +181,112 @@ BEGIN
        AND column_name NOT IN ('webhook_secret', 'api_key', 'api_secret', 'access_token', 'refresh_token', 'credentials', 'oauth_token');
     EXECUTE format('GRANT SELECT (%s) ON public.pos_configurations TO authenticated', cols);
 END $$;
+
+-- ---------------------------------------------------------------------------
+-- 5. Physical counts: the generic FOR ALL tenant policy let any user edit or
+--    delete anyone's count; 0840's select/insert policies are the only ones.
+-- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS physical_counts_tenant_isolation ON public.physical_counts;
+
+-- ---------------------------------------------------------------------------
+-- 6. A recorded count reaches a manager
+--
+--    Cycle counts from the daily count list were stored and then nothing
+--    happened. Now, on insert:
+--      * the expected quantity is SmartStock's own position at that moment
+--        (the client's figure is not trusted);
+--      * the position records when it was last counted (feeds confidence);
+--      * a difference opens, or updates, an INVENTORY_UNCERTAINTY case
+--        AWAITING_APPROVAL with the signed difference, which the Actions
+--        inbox shows and count-approval-handler applies. Stock never changes
+--        without that approval.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.physical_count_expected()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_expected numeric;
+BEGIN
+    SELECT estimated_on_hand INTO v_expected
+      FROM inventory_position
+     WHERE tenant_id = NEW.tenant_id AND location_id = NEW.store_id AND material_id = NEW.material_id;
+    NEW.system_qty := COALESCE(v_expected, 0);
+    NEW.counted_at := COALESCE(NEW.counted_at, now());
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.physical_count_to_case()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_delta numeric := NEW.physical_qty - NEW.system_qty;
+    v_case uuid;
+    v_sku text;
+    v_price numeric;
+    v_action jsonb;
+BEGIN
+    UPDATE inventory_position
+       SET last_physical_count_qty = NEW.physical_qty,
+           last_physical_count_at  = NEW.counted_at
+     WHERE tenant_id = NEW.tenant_id AND location_id = NEW.store_id AND material_id = NEW.material_id;
+
+    IF v_delta = 0 THEN
+        RETURN NEW;
+    END IF;
+
+    SELECT sku, standard_price INTO v_sku, v_price FROM material_master WHERE id = NEW.material_id;
+    v_action := jsonb_build_object(
+        'action', 'APPROVE_COUNT_ADJUSTMENT',
+        'reason', format('Cycle count found %s; SmartStock expected %s. Approve to adjust by %s%s.',
+                         trim_scale(NEW.physical_qty), trim_scale(NEW.system_qty),
+                         CASE WHEN v_delta > 0 THEN '+' ELSE '' END, trim_scale(v_delta)),
+        'counted_qty', NEW.physical_qty,
+        'expected_at_count', NEW.system_qty,
+        'variance_delta', v_delta,
+        'physical_count_id', NEW.id,
+        'counted_by', NEW.counted_by);
+
+    SELECT id INTO v_case
+      FROM operational_cases
+     WHERE tenant_id = NEW.tenant_id AND location_id = NEW.store_id AND material_id = NEW.material_id
+       AND case_type = 'INVENTORY_UNCERTAINTY'
+       AND status IN ('OPEN', 'ASSIGNED', 'IN_PROGRESS', 'AWAITING_APPROVAL')
+     ORDER BY detected_at DESC
+     LIMIT 1;
+
+    IF v_case IS NOT NULL THEN
+        UPDATE operational_cases
+           SET status = 'AWAITING_APPROVAL',
+               recommended_action = COALESCE(recommended_action, '{}'::jsonb) || v_action,
+               financial_exposure = CASE WHEN v_price IS NULL THEN NULL ELSE abs(v_delta) * v_price END,
+               updated_at = now()
+         WHERE id = v_case;
+    ELSE
+        INSERT INTO operational_cases (tenant_id, case_type, severity, status, location_id, material_id, sku,
+                                       financial_exposure, detected_at, due_at, assigned_role, recommended_action)
+        VALUES (NEW.tenant_id, 'INVENTORY_UNCERTAINTY',
+                CASE WHEN NEW.system_qty <> 0 AND abs(v_delta) / abs(NEW.system_qty) >= 0.2 THEN 'HIGH' ELSE 'MEDIUM' END,
+                'AWAITING_APPROVAL', NEW.store_id, NEW.material_id, v_sku,
+                CASE WHEN v_price IS NULL THEN NULL ELSE abs(v_delta) * v_price END,
+                now(), now() + interval '24 hours', 'store_manager', v_action);
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_physical_count_expected ON public.physical_counts;
+CREATE TRIGGER trg_physical_count_expected
+    BEFORE INSERT ON public.physical_counts
+    FOR EACH ROW EXECUTE FUNCTION public.physical_count_expected();
+
+DROP TRIGGER IF EXISTS trg_physical_count_to_case ON public.physical_counts;
+CREATE TRIGGER trg_physical_count_to_case
+    AFTER INSERT ON public.physical_counts
+    FOR EACH ROW EXECUTE FUNCTION public.physical_count_to_case();

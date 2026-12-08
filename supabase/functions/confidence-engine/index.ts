@@ -242,7 +242,14 @@ async function evaluateTenant(supabase: any, tenantId: string, locationId?: stri
     if (evalResult.classification === "LOW") {
       low++;
       const action = { action: "CYCLE_COUNT_REQUIRED", reasons: evalResult.reasons };
-      if (existing) {
+      if (existing?.status === "AWAITING_APPROVAL") {
+        // A count is waiting for a manager: keep its counted difference.
+        await supabase
+          .from("operational_cases")
+          .update({ confidence: evalResult.score, updated_at: nowIso })
+          .eq("id", existing.id);
+        casesUpdated++;
+      } else if (existing) {
         await supabase
           .from("operational_cases")
           .update({ confidence: evalResult.score, recommended_action: action, updated_at: nowIso })

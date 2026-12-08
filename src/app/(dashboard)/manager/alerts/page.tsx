@@ -1,109 +1,99 @@
-// src/app/(dashboard)/manager/alerts/page.tsx
-
 'use client';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useRealtimeInventory } from '@/hooks/useRealtimeInventory';
-import { useStoreContext } from '@/hooks/useStoreContext';
-import { AlertCard } from '@/components/alerts/AlertCard';
-import { BottomNav } from '@/components/layout/BottomNav';
-import { SyncStatusBar } from '@/components/layout/SyncStatusBar';
-import { ArrowLeft, AlertTriangle, Clock, ShieldAlert, Filter } from 'lucide-react';
+// /src/app/(dashboard)/manager/alerts/page.tsx
+// Reorder alerts and requisitions awaiting approval for the active store, on
+// the manager's phone. Live; actions are role-checked server-side.
 
-type FilterType = 'ALL' | 'CRITICAL_RISK' | 'REPLENISHMENT_NEEDED' | 'EXPIRY_RISK';
+import React, { useState } from 'react';
+import { useStoreContext } from '@/hooks/useStoreContext';
+import { useToast } from '@/hooks/useToast';
+import { AlertCard } from '@/components/alerts/AlertCard';
+import { Button } from '@/components/ui/Button';
+import { ErrorBanner, Loading, NoStore, ReasonDialog } from '@/components/ui/Live';
+import { useLive, qty, eur } from '@/lib/live';
+import {
+  fetchAlerts, sortAlerts, fetchStagedPrs, procurementAction, AlertRow, StagedPrRow,
+  PROCUREMENT_MANAGER_ROLES, PROCUREMENT_PLANNER_ROLES,
+} from '@/lib/procurement';
 
 export default function ManagerAlertsPage() {
-  const router = useRouter();
-  const { perms } = useStoreContext();
-  const [filter, setFilter] = useState<FilterType>('ALL');
+  const { tenantId, activeStoreId, activeStoreName, verifiedRole } = useStoreContext();
+  const { toast } = useToast();
+  const canPlan = PROCUREMENT_PLANNER_ROLES.has(verifiedRole ?? '');
+  const canApprove = PROCUREMENT_MANAGER_ROLES.has(verifiedRole ?? '');
+  const [rejecting, setRejecting] = useState<StagedPrRow | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  const { items: criticalItems, lastUpdate: lastCritical } = useRealtimeInventory({ status: ['CRITICAL_RISK'] });
-  const { items: replenItems, lastUpdate: lastReplen } = useRealtimeInventory({ status: ['REPLENISHMENT_NEEDED'] });
-  const { items: expiryItems, lastUpdate: lastExpiry } = useRealtimeInventory({ status: ['EXPIRY_RISK'] });
+  const { data, loading, error, refresh } = useLive(async () => {
+    const [alerts, prs] = await Promise.all([fetchAlerts(activeStoreId, ['open', 'acknowledged']), fetchStagedPrs(activeStoreId, 7)]);
+    return { alerts: sortAlerts(alerts), awaiting: prs.filter((p) => p.status === 'staged' || p.status === 'manager_review') };
+  }, [activeStoreId], { alerts: [] as AlertRow[], awaiting: [] as StagedPrRow[] }, Boolean(tenantId && activeStoreId));
 
-  const allItems = [...criticalItems, ...replenItems, ...expiryItems];
-  const filteredItems = filter === 'ALL' ? allItems
-    : filter === 'CRITICAL_RISK' ? criticalItems
-    : filter === 'REPLENISHMENT_NEEDED' ? replenItems
-    : expiryItems;
+  if (!tenantId) return <NoStore />;
 
-  const lastUpdate = lastCritical;
-
-  const filterButtons: { key: FilterType; label: string; count: number; color: string }[] = [
-    { key: 'ALL', label: 'All Alerts', count: allItems.length, color: 'bg-slate-100 text-slate-700' },
-    { key: 'CRITICAL_RISK', label: '🔴 Critical', count: criticalItems.length, color: 'bg-rose-100 text-rose-800' },
-    { key: 'REPLENISHMENT_NEEDED', label: '🟡 Reorder', count: replenItems.length, color: 'bg-amber-100 text-amber-800' },
-    { key: 'EXPIRY_RISK', label: '🟣 Expiry', count: expiryItems.length, color: 'bg-purple-100 text-purple-800' },
-  ];
+  const changed = (ok: string, err?: string) => {
+    if (err) toast({ type: 'error', title: 'Not done', description: err });
+    else { toast({ type: 'success', title: ok }); refresh(); }
+  };
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 pb-24">
-      <SyncStatusBar lastSync={lastUpdate} />
-
-      <header className="px-4 py-4 bg-white border-b">
-        <div className="flex items-center gap-3 mb-4">
-          <button onClick={() => router.back()} className="p-2 -ml-2 text-slate-600">
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">Active Alerts Centre</h1>
-            <p className="text-xs text-slate-500">Real-time replenishment & expiry risk signals</p>
-          </div>
-        </div>
-
-        {/* Summary chips */}
-        <div className="grid grid-cols-3 gap-2">
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-center">
-            <AlertTriangle className="w-4 h-4 text-rose-600 mx-auto mb-1" />
-            <p className="text-xl font-extrabold text-rose-700">{criticalItems.length}</p>
-            <p className="text-[10px] font-semibold text-rose-600">Critical</p>
-          </div>
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
-            <ShieldAlert className="w-4 h-4 text-amber-600 mx-auto mb-1" />
-            <p className="text-xl font-extrabold text-amber-700">{replenItems.length}</p>
-            <p className="text-[10px] font-semibold text-amber-600">Reorder Due</p>
-          </div>
-          <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 text-center">
-            <Clock className="w-4 h-4 text-purple-600 mx-auto mb-1" />
-            <p className="text-xl font-extrabold text-purple-700">{expiryItems.length}</p>
-            <p className="text-[10px] font-semibold text-purple-600">FEFO Risk</p>
-          </div>
-        </div>
-      </header>
-
-      {/* Filter bar */}
-      <div className="flex gap-2 px-4 py-3 overflow-x-auto bg-white border-b">
-        <Filter className="w-4 h-4 text-slate-400 shrink-0 mt-1" />
-        {filterButtons.map(btn => (
-          <button
-            key={btn.key}
-            onClick={() => setFilter(btn.key)}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold transition-all ${
-              filter === btn.key ? btn.color + ' ring-2 ring-offset-1 ring-current' : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            {btn.label} ({btn.count})
-          </button>
-        ))}
+    <div className="space-y-3">
+      <div>
+        <h1 className="text-base font-semibold">Alerts</h1>
+        <p className="text-xs text-[#667085]">{activeStoreName}</p>
       </div>
+      <ErrorBanner error={error} onRetry={refresh} />
 
-      {/* Alert list */}
-      <div className="flex-1 p-4 space-y-3">
-        {filteredItems.length === 0 ? (
-          <div className="text-center py-16 text-slate-400">
-            <ShieldAlert className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p className="font-medium">No alerts in this category</p>
-            <p className="text-sm">All stock levels are healthy.</p>
-          </div>
-        ) : (
-          filteredItems.map(item => (
-            <AlertCard key={item.sku} item={item} showActions={perms.canApprovePR} />
-          ))
-        )}
-      </div>
+      {canApprove && data.awaiting.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-xs font-semibold uppercase text-[#667085]">Awaiting your approval ({data.awaiting.length})</h2>
+          {data.awaiting.map((p) => (
+            <div key={p.id} className="bg-white rounded-[8px] border border-[#E4E7EC] p-3 space-y-2">
+              <div>
+                <p className="text-sm font-semibold">{p.description ?? p.sku}</p>
+                <p className="text-[11px] text-[#667085]">
+                  {qty(p.qty_rounded ?? p.qty_requested, p.uom)} · {p.fulfillment_method === 'STO' ? `transfer from ${p.source?.name ?? 'store'}` : p.vendor_master?.vendor_name ?? 'no vendor'} · {p.estimated_total_price != null ? eur(p.estimated_total_price) : 'no price'}
+                </p>
+              </div>
+              <div className="flex gap-1.5">
+                <Button size="sm" disabled={Boolean(busy)} isLoading={busy === p.id}
+                  onClick={async () => {
+                    setBusy(p.id);
+                    const { error: e } = await procurementAction({ action: 'approve_pr', staged_pr_id: p.id });
+                    setBusy(null);
+                    changed('Approved', e ?? undefined);
+                  }}>
+                  Approve
+                </Button>
+                <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => setRejecting(p)}>Reject</Button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
-      <BottomNav role="store_manager" />
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase text-[#667085]">Reorder alerts ({data.alerts.length})</h2>
+        {loading && !data.alerts.length ? <Loading /> : data.alerts.length === 0 ? (
+          <p className="text-xs text-[#667085] bg-white rounded-[8px] border border-[#E4E7EC] p-4 text-center">No open reorder alerts.</p>
+        ) : data.alerts.map((a) => <AlertCard key={a.id} alert={a} canAct={canPlan} onChanged={changed} />)}
+      </section>
+
+      <ReasonDialog
+        open={Boolean(rejecting)}
+        title="Reject requisition"
+        description="The reorder alert is reopened."
+        confirmLabel="Reject"
+        onCancel={() => setRejecting(null)}
+        onSubmit={async (reason) => {
+          if (!rejecting) return null;
+          const { error: e } = await procurementAction({ action: 'reject_pr', staged_pr_id: rejecting.id, reason });
+          if (e) return e;
+          setRejecting(null);
+          changed('Rejected');
+          return null;
+        }}
+      />
     </div>
   );
 }

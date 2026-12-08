@@ -14,7 +14,7 @@ import { InventoryConfidenceBar } from '@/components/domain/InventoryConfidenceB
 import { NetworkPositionMatrix } from '@/components/domain/NetworkPositionMatrix';
 import {
   useLive, must, num, qty, humanize, PlanningRow, CASE_TYPE_LABEL, OPEN_STATUSES,
-  STOCK_STATUS_BADGE, STOCK_STATUS_LABEL,
+  STOCK_STATUS_BADGE, STOCK_STATUS_LABEL, EVENT_LABEL,
 } from '@/lib/live';
 import { formatAgo } from '@/lib/operations';
 
@@ -27,22 +27,6 @@ interface Detail {
 
 const EMPTY: Detail = { explanation: null, lastCount: { qty: null, at: null }, events: [], cases: [] };
 
-const EVENT_LABEL: Record<string, string> = {
-  SAP_CHECKPOINT: 'SAP stock checkpoint',
-  SALE: 'Sale',
-  SALE_REVERSAL: 'Sale reversed',
-  RETURN: 'Customer return',
-  GOODS_RECEIPT: 'Goods received',
-  TRANSFER_IN: 'Transfer in',
-  TRANSFER_OUT: 'Transfer out',
-  DAMAGE: 'Damage write-off',
-  EXPIRY: 'Expiry write-off',
-  PHYSICAL_COUNT: 'Physical count',
-  COUNT_ADJUSTMENT: 'Count adjustment',
-  MANUAL_ADJUSTMENT: 'Manual adjustment',
-  RESERVATION: 'Reserved',
-  RESERVATION_RELEASE: 'Reservation released',
-};
 
 export function ProductDrawer({ row, onClose }: { row: PlanningRow | null; onClose: () => void }) {
   const { data, loading, error } = useLive<Detail>(async () => {

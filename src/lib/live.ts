@@ -235,3 +235,28 @@ export function downloadCsv(filename: string, rows: Record<string, unknown>[]): 
   a.click();
   URL.revokeObjectURL(url);
 }
+
+/** Plain-language names of inventory event types. */
+export const EVENT_LABEL: Record<string, string> = {
+  SAP_CHECKPOINT: 'SAP stock checkpoint',
+  SALE: 'Sale',
+  SALE_REVERSAL: 'Sale reversed',
+  RETURN: 'Customer return',
+  GOODS_RECEIPT: 'Goods received',
+  TRANSFER_IN: 'Transfer in',
+  TRANSFER_OUT: 'Transfer out',
+  DAMAGE: 'Damage write-off',
+  EXPIRY: 'Expiry write-off',
+  PHYSICAL_COUNT: 'Physical count',
+  COUNT_ADJUSTMENT: 'Count adjustment',
+  MANUAL_ADJUSTMENT: 'Manual adjustment',
+  RESERVATION: 'Reserved',
+  RESERVATION_RELEASE: 'Reservation released',
+};
+
+/** SAP plant code of a store (store tasks, bins and messages are keyed by plant). */
+export async function fetchStorePlant(storeId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('stores').select('sap_plant_code').eq('id', storeId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data?.sap_plant_code as string | undefined) ?? null;
+}
