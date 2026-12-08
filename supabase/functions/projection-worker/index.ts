@@ -140,6 +140,23 @@ Deno.serve(async (req: Request) => {
 
         const outcome = await applyWithRetry(supabase, item, event, materialId, loadMaterial);
         if (outcome === "DUPLICATE") duplicates++;
+        // Batch depletion (first expiry first out). Runs for DUPLICATE too: the
+        // call is idempotent per event id, so it also repairs a crash between
+        // the projection write and this step. An error fails the item and the
+        // queue retries it.
+        if (BATCH_CONSUMING_EVENTS.has(String(item.event_type)) && item.quantity_delta != null) {
+          const qty = Math.abs(Number(item.quantity_delta));
+          if (qty > 0) {
+            const { error: fefoErr } = await supabase.rpc("consume_batches_fefo", {
+              p_tenant: item.tenant_id,
+              p_store: item.location_id,
+              p_material: materialId,
+              p_qty: qty,
+              p_event_id: item.event_id,
+            });
+            if (fefoErr) throw new Error(`consume_batches_fefo failed: ${fefoErr.message}`);
+          }
+        }
         await supabase
           .from("projection_queue")
           .update({ status: "COMPLETED", processed_at: new Date().toISOString(), last_error: null })
@@ -185,6 +202,9 @@ Deno.serve(async (req: Request) => {
 
 
 const MAX_ATTEMPTS = 5;
+// Sales and write-offs (damage, expiry) take stock out of the oldest batch first.
+// Returns add nothing back: the batch they came from is unknown.
+const BATCH_CONSUMING_EVENTS = new Set(["SALE", "DAMAGE", "EXPIRY"]);
 const MAX_CONFLICT_RETRIES = 5;
 
 function toState(pos: any | null): PositionState {

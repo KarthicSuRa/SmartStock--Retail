@@ -7,8 +7,13 @@
 // A scrap or damage recorded in SmartStock lowers SmartStock's estimate
 // at once, but SAP still holds the units until the scrap document is posted
 // (buffered_scraps PENDING/PROCESSING). So a POSITIVE variance up to the
-// pending scrap quantity is explained. Anything beyond that, and any negative
-// variance, is unexplained.
+// pending scrap quantity is explained. Units in transit between stores explain
+// a positive variance the same way (SAP has already moved them, SmartStock has
+// not received them yet).
+//
+// A customer return raises SmartStock's estimate at once but SAP only learns of
+// it when the return is posted, so a NEGATIVE variance up to the unposted
+// return quantity is explained. Anything beyond that is unexplained.
 
 export type ReconciliationStatus = "MATCHED" | "EXPLAINED_VARIANCE" | "UNEXPLAINED_VARIANCE";
 export type VarianceSeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
@@ -20,13 +25,20 @@ export interface ReconciliationInput {
   sapQty: number;
   /** Units recorded as scrapped/damaged in SmartStock but not yet posted to SAP. */
   pendingUnpostedDecrease?: number;
+  /** Units in transit that SAP already shows as moved but SmartStock has not received. */
+  inTransitQty?: number;
+  /** POS return units SmartStock has added that SAP has not received yet. */
+  pendingUnpostedReturns?: number;
   /** Unit value from material master; null when SAP supplied none. */
   unitPrice?: number | null;
 }
 
 export interface ReconciliationOutcome {
   totalVariance: number;
+  /** Signed: positive when SAP is higher, negative when SAP is lower. */
   explainedVariance: number;
+  /** Signed parts of explainedVariance. Scrap is used first, then in-transit. */
+  explainedParts: { scrap: number; in_transit: number; returns: number };
   unexplainedVariance: number;
   status: ReconciliationStatus;
   /** |unexplained| × unit price, or null when no price is known (never invented). */
@@ -51,9 +63,18 @@ export function classifyVariance(input: ReconciliationInput): ReconciliationOutc
   const expected = Number(input.expectedQty) || 0;
   const sap = Number(input.sapQty) || 0;
   const pending = Math.max(0, Number(input.pendingUnpostedDecrease) || 0);
+  const inTransit = Math.max(0, Number(input.inTransitQty) || 0);
+  const returns = Math.max(0, Number(input.pendingUnpostedReturns) || 0);
 
   const total = round4(sap - expected);
-  const explained = total > QTY_TOLERANCE ? round4(Math.min(total, pending)) : 0;
+  const parts = { scrap: 0, in_transit: 0, returns: 0 };
+  if (total > QTY_TOLERANCE) {
+    parts.scrap = round4(Math.min(total, pending));
+    parts.in_transit = round4(Math.min(total - parts.scrap, inTransit));
+  } else if (total < -QTY_TOLERANCE) {
+    parts.returns = -round4(Math.min(-total, returns));
+  }
+  const explained = round4(parts.scrap + parts.in_transit + parts.returns);
   const unexplained = round4(total - explained);
 
   let status: ReconciliationStatus;
@@ -70,6 +91,7 @@ export function classifyVariance(input: ReconciliationInput): ReconciliationOutc
   return {
     totalVariance: total,
     explainedVariance: explained,
+    explainedParts: parts,
     unexplainedVariance: status === "MATCHED" ? 0 : unexplained,
     status,
     financialExposure: exposure,

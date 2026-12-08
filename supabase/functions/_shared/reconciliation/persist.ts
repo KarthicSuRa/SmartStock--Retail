@@ -36,6 +36,10 @@ export interface PersistedLine extends ReconciliationOutcome {
   expected_qty: number;
   sap_qty: number;
   pending_scrap_qty: number;
+  /** POS returns SmartStock has applied since the last SAP checkpoint. Optional: the preview path does not look them up. */
+  pending_return_qty?: number;
+  /** Units SmartStock still shows as in transit (inventory_position.in_transit_qty). */
+  in_transit_qty?: number;
   operational_case_id: string | null;
 }
 
@@ -86,16 +90,66 @@ export async function persistReconciliations(db: Db, opts: PersistOptions): Prom
     }
   }
 
+  // 1b. Returns not yet in SAP and stock in transit, from the live position.
+  //     RETURN events recorded after the position's SAP checkpoint are in
+  //     SmartStock's estimate but not in the SAP snapshot the position is
+  //     anchored to. A position with no checkpoint has nothing to compare with,
+  //     so no returns are counted for it.
+  const returnsByMaterial = new Map<string, number>();
+  const inTransitByMaterial = new Map<string, number>();
+  const watermarkByMaterial = new Map<string, string>();
+  const materialIds = lines.map((l) => l.materialId);
+  for (const ids of chunks(materialIds)) {
+    const { data, error } = await db
+      .from("inventory_position")
+      .select("material_id, checkpoint_watermark, in_transit_qty")
+      .eq("tenant_id", tenantId)
+      .eq("location_id", locationId)
+      .in("material_id", ids);
+    if (error) throw new Error(`inventory_position read failed: ${error.message}`);
+    for (const p of data ?? []) {
+      const transit = Number(p.in_transit_qty ?? 0);
+      if (transit > 0) inTransitByMaterial.set(p.material_id, transit);
+      if (p.checkpoint_watermark) watermarkByMaterial.set(p.material_id, String(p.checkpoint_watermark));
+    }
+  }
+  if (watermarkByMaterial.size > 0) {
+    const earliest = [...watermarkByMaterial.values()].reduce((m, w) => (Date.parse(w) < Date.parse(m) ? w : m));
+    for (const ids of chunks([...watermarkByMaterial.keys()])) {
+      const { data, error } = await db
+        .from("inventory_events")
+        .select("material_id, quantity_delta, business_timestamp, sequence_status, quarantined")
+        .eq("tenant_id", tenantId)
+        .eq("location_id", locationId)
+        .eq("event_type", "RETURN")
+        .in("material_id", ids)
+        .gt("business_timestamp", earliest);
+      if (error) throw new Error(`inventory_events read failed: ${error.message}`);
+      for (const e of data ?? []) {
+        if (e.quarantined || e.sequence_status === "INVALID" || e.sequence_status === "DUPLICATE") continue;
+        const mark = watermarkByMaterial.get(e.material_id);
+        if (!mark || Date.parse(e.business_timestamp) <= Date.parse(mark)) continue;
+        returnsByMaterial.set(e.material_id, (returnsByMaterial.get(e.material_id) ?? 0) + Math.abs(Number(e.quantity_delta ?? 0)));
+      }
+    }
+  }
+
   // 2. Classify.
   const classified = lines.map((l) => {
     const pending = pendingBySku.get(l.sku) ?? 0;
+    const pendingReturns = returnsByMaterial.get(l.materialId) ?? 0;
+    const inTransit = inTransitByMaterial.get(l.materialId) ?? 0;
     return {
       line: l,
       pending,
+      pendingReturns,
+      inTransit,
       outcome: classifyVariance({
         expectedQty: l.expectedQty,
         sapQty: l.sapQty,
         pendingUnpostedDecrease: pending,
+        pendingUnpostedReturns: pendingReturns,
+        inTransitQty: inTransit,
         unitPrice: l.unitPrice ?? null,
       }),
     };
@@ -127,7 +181,7 @@ export async function persistReconciliations(db: Db, opts: PersistOptions): Prom
         action: "CYCLE_COUNT_REQUIRED",
         reason:
           `SAP shows ${c.line.sapQty} units, SmartStock expects ${c.line.expectedQty}. ` +
-          `${o.unexplainedVariance > 0 ? "+" : ""}${o.unexplainedVariance} units are not explained by unposted scraps.`,
+          `${o.unexplainedVariance > 0 ? "+" : ""}${o.unexplainedVariance} units are not explained by unposted scraps, returns or stock in transit.`,
         sap_quantity: c.line.sapQty,
         expected_quantity: c.line.expectedQty,
         explained_units: o.explainedVariance,
@@ -193,6 +247,9 @@ export async function persistReconciliations(db: Db, opts: PersistOptions): Prom
       source,
       sap_plant: plantCode,
       pending_scrap_qty: c.pending,
+      pending_return_qty: c.pendingReturns,
+      in_transit_qty: c.inTransit,
+      explained_by: c.outcome.explainedParts,
       unit_price: c.line.unitPrice ?? null,
       financial_exposure: c.outcome.financialExposure,
       product_name: c.line.productName ?? null,
@@ -236,6 +293,8 @@ export async function persistReconciliations(db: Db, opts: PersistOptions): Prom
       expected_qty: c.line.expectedQty,
       sap_qty: c.line.sapQty,
       pending_scrap_qty: c.pending,
+      pending_return_qty: c.pendingReturns,
+      in_transit_qty: c.inTransit,
       operational_case_id: caseIdByMaterial.get(c.line.materialId) ?? null,
     });
   }

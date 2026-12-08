@@ -56,6 +56,10 @@ interface ReconRow {
   explained: number;
   unexplained: number;
   pendingScrap: number;
+  pendingReturns: number;
+  inTransit: number;
+  /** Signed parts of `explained`; null for records written before returns and transfers were tracked. */
+  explainedBy: { scrap: number; in_transit: number; returns: number } | null;
   exposure: number | null;
   confidence: number | null;
   status: string;
@@ -172,6 +176,15 @@ export default function ReconciliationConsolePage() {
       explained: Number(r.explained_variance),
       unexplained: Number(r.unexplained_variance),
       pendingScrap: Number(ex.pending_scrap_qty ?? 0),
+      pendingReturns: Number(ex.pending_return_qty ?? 0),
+      inTransit: Number(ex.in_transit_qty ?? 0),
+      explainedBy: ex.explained_by
+        ? {
+            scrap: Number(ex.explained_by.scrap ?? 0),
+            in_transit: Number(ex.explained_by.in_transit ?? 0),
+            returns: Number(ex.explained_by.returns ?? 0),
+          }
+        : null,
       exposure: ex.financial_exposure != null ? Number(ex.financial_exposure) : null,
       confidence: confidence.get(`${r.location_id}:${r.material_id}`) ?? null,
       status: r.status,
@@ -364,7 +377,7 @@ export default function ReconciliationConsolePage() {
           <span className="text-lg font-bold text-[#039855]">{totals.matched.toLocaleString()}</span>
         </div>
         <div className="op-card p-4 bg-white">
-          <span className="text-[11px] font-sans text-[#667085] block">Explained (scrap not yet posted to SAP)</span>
+          <span className="text-[11px] font-sans text-[#667085] block">Explained (scrap, returns or transfers not yet in SAP)</span>
           <span className="text-lg font-bold text-[#1570EF]">{totals.explained.toLocaleString()}</span>
         </div>
         <div className="op-card p-4 bg-white border-[#FECDCA] bg-[#FEF3F2]/30">
@@ -449,11 +462,15 @@ export default function ReconciliationConsolePage() {
               <div className="p-3 bg-white rounded-[6px] border border-[#EAECF0] space-y-1.5 font-mono">
                 <div className="flex justify-between text-[#475467]">
                   <span>Scrap recorded, not yet posted to SAP ({fmt(selectedRow.pendingScrap)} pending):</span>
-                  <span>{signed(selectedRow.explained)}</span>
+                  <span>{signed(selectedRow.explainedBy ? selectedRow.explainedBy.scrap : selectedRow.explained)}</span>
                 </div>
-                <div className="flex justify-between text-[#98A2B3]">
-                  <span>Returns and transfers in flight:</span>
-                  <span>not tracked yet</span>
+                <div className="flex justify-between text-[#475467]">
+                  <span>Customer returns taken back, not yet in SAP ({fmt(selectedRow.pendingReturns)} since the last SAP stock snapshot):</span>
+                  <span>{signed(selectedRow.explainedBy?.returns ?? 0)}</span>
+                </div>
+                <div className="flex justify-between text-[#475467]">
+                  <span>Transfers in flight ({fmt(selectedRow.inTransit)} in transit):</span>
+                  <span>{signed(selectedRow.explainedBy?.in_transit ?? 0)}</span>
                 </div>
                 <div className="flex justify-between text-[#D92D20] font-bold pt-1 border-t border-[#F2F4F7]">
                   <span>Unexplained:</span>
@@ -469,7 +486,7 @@ export default function ReconciliationConsolePage() {
               <span className="text-[10px] uppercase font-semibold text-[#14706B] tracking-wider block">Next step</span>
               <p className="text-xs font-semibold text-[#101828]">
                 {selectedRow.unexplained === 0
-                  ? 'No action needed. The difference clears when SAP posts the pending scrap.'
+                  ? 'No action needed. The difference clears when SAP posts the pending scrap or return, or the transfer arrives.'
                   : 'Count the item. A manager then approves the adjustment in Actions, or accepts the SAP quantity there.'}
               </p>
             </div>

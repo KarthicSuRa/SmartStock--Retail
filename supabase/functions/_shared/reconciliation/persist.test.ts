@@ -29,6 +29,7 @@ function fakeDb(tables: Record<string, Row[]>) {
         insert: (p: any) => { op = "insert"; payload = p; return b; },
         update: (p: any) => { op = "update"; payload = p; return b; },
         eq: (k: string, v: any) => { filters.push((r) => r[k] === v); return b; },
+        gt: (k: string, v: any) => { filters.push((r) => Date.parse(r[k]) > Date.parse(v)); return b; },
         in: (k: string, v: any[]) => { filters.push((r) => v.includes(r[k])); return b; },
         maybeSingle: () => Promise.resolve({ data: run().data[0] ?? null, error: null }),
         then: (res: any, rej: any) => Promise.resolve(run()).then(res, rej),
@@ -98,4 +99,45 @@ Deno.test("persists records, explains scraps, and does not duplicate open cases"
   });
   assertEquals([again.cases_opened, again.cases_updated], [0, 1]);
   assertEquals(db.tables.operational_cases.length, 2);
+});
+
+Deno.test("returns after the checkpoint and stock in transit explain SAP differences", async () => {
+  const CP = "2026-12-01T00:00:00Z";
+  const db = fakeDb({
+    inventory_position: [
+      { tenant_id: T, location_id: L, material_id: "r1", checkpoint_watermark: CP, in_transit_qty: 0 },
+      { tenant_id: T, location_id: L, material_id: "r2", checkpoint_watermark: CP, in_transit_qty: 6 },
+      { tenant_id: T, location_id: L, material_id: "r3", checkpoint_watermark: null, in_transit_qty: 0 },
+    ],
+    inventory_events: [
+      // r1: two counted returns, one before the checkpoint, one invalid, one at another location.
+      { tenant_id: T, location_id: L, material_id: "r1", event_type: "RETURN", quantity_delta: 2, business_timestamp: "2026-12-02T10:00:00Z", sequence_status: "IN_ORDER" },
+      { tenant_id: T, location_id: L, material_id: "r1", event_type: "RETURN", quantity_delta: 1, business_timestamp: "2026-12-03T10:00:00Z", sequence_status: "IN_ORDER" },
+      { tenant_id: T, location_id: L, material_id: "r1", event_type: "RETURN", quantity_delta: 7, business_timestamp: "2026-11-30T10:00:00Z", sequence_status: "IN_ORDER" },
+      { tenant_id: T, location_id: L, material_id: "r1", event_type: "RETURN", quantity_delta: 5, business_timestamp: "2026-12-03T11:00:00Z", sequence_status: "DUPLICATE" },
+      { tenant_id: T, location_id: "other", material_id: "r1", event_type: "RETURN", quantity_delta: 9, business_timestamp: "2026-12-03T10:00:00Z", sequence_status: "IN_ORDER" },
+      // r3 has no checkpoint: nothing to compare against.
+      { tenant_id: T, location_id: L, material_id: "r3", event_type: "RETURN", quantity_delta: 4, business_timestamp: "2026-12-03T10:00:00Z", sequence_status: "IN_ORDER" },
+    ],
+  });
+
+  const summary = await persistReconciliations(db, {
+    tenantId: T, locationId: L, plantCode: null, source: "test",
+    lines: [
+      { materialId: "r1", sku: "R1", expectedQty: 13, sapQty: 10 },   // -3 = returns 2 + 1
+      { materialId: "r2", sku: "R2", expectedQty: 10, sapQty: 16 },   // +6 = in transit
+      { materialId: "r3", sku: "R3", expectedQty: 14, sapQty: 10 },   // -4, return not counted
+    ],
+  });
+
+  assertEquals([summary.matched, summary.explained, summary.unexplained], [0, 2, 1]);
+  const recs = db.tables.inventory_reconciliations;
+  const r1 = recs.find((r) => r.material_id === "r1")!;
+  assertEquals([r1.explanation.pending_return_qty, r1.explained_variance, r1.unexplained_variance], [3, -3, 0]);
+  assertEquals(r1.explanation.explained_by, { scrap: 0, in_transit: 0, returns: -3 });
+  const r2 = recs.find((r) => r.material_id === "r2")!;
+  assertEquals([r2.explanation.in_transit_qty, r2.explained_variance, r2.status], [6, 6, "EXPLAINED_VARIANCE"]);
+  const r3 = recs.find((r) => r.material_id === "r3")!;
+  assertEquals([r3.explanation.pending_return_qty, r3.unexplained_variance, r3.status], [0, -4, "UNEXPLAINED_VARIANCE"]);
+  assertEquals(summary.lines.find((l) => l.sku === "R1")!.pending_return_qty, 3);
 });
