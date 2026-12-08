@@ -1,359 +1,270 @@
 'use client';
 
 // /src/app/(desktop)/tasks/page.tsx
-// SmartStock — Store employee daily task board (cleaning, bin movements, replenishment, counts, receiving)
-// plus team communication (announcements, shift notes, messages with read receipts).
+// Store tasks and team messages for the active store, live. Tasks come from
+// managers, replenishment (transfers, shelf refills), shelf checks and
+// repeating templates; staff start and finish them and tick checklists.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, CheckCheck, Clock, MapPin, Megaphone, MessageSquare, Pin, Plus, StickyNote, User, X } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
-import { ExportMenu } from '@/components/ui/ExportMenu';
-import { PageHeader, RoleGuard } from '@/components/domain/RoleGuard';
+import { supabase } from '@/lib/supabase';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { useToast } from '@/hooks/useToast';
-import { EMPLOYEES, STORES } from '@/lib/master-data';
-import { messageStore, StoreMessage, StoreTask, TASK_TYPES, taskStore, TaskStatus, TaskType } from '@/lib/tasks';
-import { logActivity } from '@/lib/activity-log';
-import { formatTs, newId } from '@/lib/local-store';
-import { useAuthorization } from '@/lib/roles';
-import { useI18n } from '@/lib/i18n';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { PageHeader, ErrorBanner, Card, NoStore, Loading, Stat } from '@/components/ui/Live';
+import { useLive, fetchStorePlant, humanize } from '@/lib/live';
+import { formatAgo, MANAGER_ROLES } from '@/lib/operations';
+import {
+  fetchTasks, fetchDirectory, spawnRecurring, createTask, setTaskStatus, assignTask, toggleChecklist,
+  fetchMessages, postMessage, acknowledgeMessage, setPinned,
+  StoreTask, StoreMessage, Person, TaskType, TaskPriority, Recurrence, TaskStatus,
+  TASK_TYPES, TASK_TYPE_LABEL, SOURCE_LABEL,
+} from '@/lib/tasks';
+import { Plus, RefreshCw, Pin, Check } from 'lucide-react';
 
-const PRIORITY_BADGE = { high: 'critical', medium: 'warning', low: 'neutral' } as const;
+const today = () => new Date().toLocaleDateString('en-CA');
 const COLUMNS: { key: TaskStatus; label: string }[] = [
-  { key: 'open', label: 'Open' },
-  { key: 'in_progress', label: 'In progress' },
-  { key: 'done', label: 'Done' },
+  { key: 'open', label: 'To do' }, { key: 'in_progress', label: 'In progress' }, { key: 'done', label: 'Done' },
 ];
+const PRIORITY_BADGE: Record<string, 'critical' | 'warning' | 'neutral'> = { high: 'critical', medium: 'warning', low: 'neutral' };
+
+interface Data { plant: string | null; tasks: StoreTask[]; messages: StoreMessage[]; people: Person[] }
 
 export default function TasksPage() {
-  return (
-    <RoleGuard module="tasks">
-      <TasksInner />
-    </RoleGuard>
-  );
-}
-
-function TasksInner() {
-  const { activeStoreId, role } = useStoreContext();
-  const { canEdit, canApprove } = useAuthorization('tasks');
+  const { tenantId, activeStoreId, activeStoreName, userId, verifiedRole } = useStoreContext();
   const { toast } = useToast();
-  const { t } = useI18n();
-  const [tasks, setTasks] = taskStore.useStore();
-  const [messages, setMessages] = messageStore.useStore();
-
-  const taskStores = Array.from(new Set(EMPLOYEES.map((e) => e.store)));
-  const [store, setStore] = useState(taskStores.includes(activeStoreId ?? '') ? (activeStoreId as string) : '1001');
-  const staff = EMPLOYEES.filter((e) => e.store === store);
-  const defaultMe = () => (staff.find((e) => e.role === role) ?? staff[0])?.name ?? 'Karthic B';
-  const [me, setMe] = useState(defaultMe);
+  const isManager = MANAGER_ROLES.has(verifiedRole ?? '');
+  const [date, setDate] = useState(today());
   const [onlyMine, setOnlyMine] = useState(false);
-  const [typeFilter, setTypeFilter] = useState<'all' | TaskType>('all');
-  const [mobileCol, setMobileCol] = useState<TaskStatus>('open');
+  const [type, setType] = useState<'all' | TaskType>('all');
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState({ title: '', type: 'cleaning' as TaskType, assignee: '', due: '12:00', priority: 'medium' as StoreTask['priority'], recurrence: 'once' as StoreTask['recurrence'], location: '', checklist: '' });
-  const [msgDraft, setMsgDraft] = useState<{ kind: StoreMessage['kind']; text: string }>({ kind: 'message', text: '' });
-  const [nowHM, setNowHM] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ title: '', type: 'cleaning' as TaskType, priority: 'medium' as TaskPriority, recurrence: 'once' as Recurrence, due: '', location: '', sku: '', assignee: '', checklist: '' });
+  const [msg, setMsg] = useState<{ kind: StoreMessage['kind']; body: string; pinned: boolean }>({ kind: 'message', body: '', pinned: false });
+  const enabled = Boolean(tenantId && activeStoreId);
 
-  useEffect(() => setMe(defaultMe()), [store, role]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data, loading, error, refresh } = useLive<Data>(async () => {
+    const plant = await fetchStorePlant(activeStoreId!);
+    if (!plant) return { plant: null, tasks: [], messages: [], people: [] };
+    if (date === today()) await spawnRecurring();
+    const [tasks, messages, people] = await Promise.all([fetchTasks(plant, date, date), fetchMessages(plant), fetchDirectory()]);
+    return { plant, tasks, messages, people };
+  }, [activeStoreId, date], { plant: null, tasks: [], messages: [], people: [] }, enabled);
+
   useEffect(() => {
-    const tick = () => setNowHM(new Date().toTimeString().slice(0, 5));
-    tick();
-    const id = setInterval(tick, 60_000);
-    return () => clearInterval(id);
-  }, []);
+    if (!data.plant) return;
+    const filter = `plant_code=eq.${data.plant}`;
+    const ch = supabase.channel(`tasks-${data.plant}-${Math.random().toString(36).slice(2, 8)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_tasks', filter }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'store_messages', filter }, refresh)
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [data.plant, refresh]);
 
-  const storeTasks = useMemo(
-    () => tasks.filter((tk) => tk.store === store && (!onlyMine || tk.assignee === me) && (typeFilter === 'all' || tk.type === typeFilter)).sort((a, b) => a.due.localeCompare(b.due)),
-    [tasks, store, onlyMine, me, typeFilter]
-  );
-  const allStoreTasks = tasks.filter((tk) => tk.store === store);
-  const doneCount = allStoreTasks.filter((tk) => tk.status === 'done').length;
-  const isOverdue = (tk: StoreTask) => !!nowHM && tk.status !== 'done' && tk.due < nowHM;
-  const overdue = allStoreTasks.filter(isOverdue).length;
-  const storeMsgs = messages.filter((m) => m.store === store).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.ts.localeCompare(a.ts));
+  const people = useMemo(() => new Map(data.people.map((p) => [p.user_id, p])), [data.people]);
+  const name = (id: string | null) => (id ? people.get(id)?.display_name ?? 'Former colleague' : null);
+  const storePeople = data.people.filter((p) => !p.store_ids.length || p.store_ids.includes(activeStoreId ?? ''));
 
-  const update = (id: string, patch: Partial<StoreTask>) => setTasks((prev) => prev.map((tk) => (tk.id === id ? { ...tk, ...patch } : tk)));
-  const canWorkOn = (tk: StoreTask) => canApprove || (canEdit && tk.assignee === me);
+  const visible = data.tasks.filter((t) => (type === 'all' || t.task_type === type) && (!onlyMine || t.assignee_id === userId));
 
-  const setStatus = (tk: StoreTask, status: TaskStatus) => {
-    if (!canWorkOn(tk)) {
-      toast({ type: 'warning', title: 'Not assigned to you', description: `Only ${tk.assignee} or a manager can update this task.` });
-      logActivity({ module: 'tasks', action: `Task → ${status}`, entity: `${tk.id} ${tk.title}`, status: 'error', actor: me, message: 'Not authorized: task assigned to another employee' });
-      return;
-    }
-    if (status === 'done' && tk.checklist.some((c) => !c.done)) {
-      toast({ type: 'error', title: 'Checklist incomplete', description: 'Tick off every checklist step before completing the task.' });
-      logActivity({ module: 'tasks', action: 'Task completion', entity: `${tk.id} ${tk.title}`, status: 'error', actor: me, message: `${tk.checklist.filter((c) => !c.done).length} checklist step(s) open` });
-      return;
-    }
-    update(tk.id, status === 'done' ? { status, completedAt: new Date().toISOString(), completedBy: me } : { status, completedAt: undefined, completedBy: undefined });
-    logActivity({ module: 'tasks', action: `Task ${status === 'done' ? 'completed' : status === 'in_progress' ? 'started' : 'reopened'}`, entity: `${tk.id} ${tk.title}`, status: 'success', actor: me, ref: tk.id });
-    if (status === 'done') toast({ type: 'success', title: 'Task completed', description: tk.title });
+  if (!tenantId) return <NoStore />;
+
+  const run = async (key: string, fn: () => Promise<void>, ok?: string) => {
+    setBusy(key);
+    try { await fn(); if (ok) toast({ type: 'success', title: ok }); refresh(); }
+    catch (e) { toast({ type: 'error', title: 'Not saved', description: (e as Error).message }); }
+    finally { setBusy(null); }
   };
 
-  const toggleCheck = (tk: StoreTask, idx: number) => {
-    if (!canWorkOn(tk)) return;
-    update(tk.id, { checklist: tk.checklist.map((c, i) => (i === idx ? { ...c, done: !c.done } : c)), status: tk.status === 'open' ? 'in_progress' : tk.status });
-  };
-
-  const addTask = () => {
-    const assignee = draft.assignee || staff[0]?.name;
-    if (!draft.title.trim() || !assignee) {
-      toast({ type: 'error', title: 'Title and assignee are required' });
-      return;
-    }
-    const tk: StoreTask = {
-      id: newId('TSK'),
-      title: draft.title.trim(),
-      type: draft.type,
-      store,
-      assignee,
-      due: draft.due,
-      priority: draft.priority,
-      status: 'open',
-      recurrence: draft.recurrence,
-      location: draft.location.trim() || undefined,
-      checklist: draft.checklist.split('\n').map((s) => s.trim()).filter(Boolean).map((text) => ({ text, done: false })),
-      createdBy: me,
-    };
-    setTasks((prev) => [...prev, tk]);
-    logActivity({ module: 'tasks', action: 'Task assigned', entity: `${tk.title} → ${assignee}`, status: 'success', actor: me, ref: tk.id });
-    toast({ type: 'success', title: 'Task assigned', description: `${tk.title} → ${assignee}` });
-    setDraft({ ...draft, title: '', location: '', checklist: '' });
-    setAdding(false);
-  };
-
-  const postMessage = () => {
-    if (!msgDraft.text.trim()) return;
-    if (msgDraft.kind === 'announcement' && !canApprove) {
-      toast({ type: 'warning', title: 'Announcements are manager-only' });
-      return;
-    }
-    const m: StoreMessage = { id: newId('MSG'), ts: new Date().toISOString(), author: me, store, kind: msgDraft.kind, text: msgDraft.text.trim(), pinned: msgDraft.kind === 'announcement', acknowledgedBy: [] };
-    setMessages((prev) => [...prev, m]);
-    logActivity({ module: 'tasks', action: `Posted ${m.kind.replace('_', ' ')}`, entity: m.text.slice(0, 60), status: 'success', actor: me });
-    setMsgDraft({ ...msgDraft, text: '' });
-  };
-
-  const acknowledge = (m: StoreMessage) => {
-    if (m.acknowledgedBy.includes(me)) return;
-    setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, acknowledgedBy: [...x.acknowledgedBy, me] } : x)));
-    logActivity({ module: 'tasks', action: 'Message acknowledged', entity: `${m.id} by ${me}`, status: 'success', actor: me });
-  };
-
-  const typeLabel = (k: TaskType) => t(TASK_TYPES.find((x) => x.key === k)?.label ?? k);
-  const inp = 'border border-[#D0D5DD] rounded-lg px-2 py-1.5 text-xs bg-white';
-
-  const renderCard = (tk: StoreTask) => (
-    <div key={tk.id} className={`p-3 rounded-lg border bg-white space-y-2 ${isOverdue(tk) ? 'border-[#FDA29B]' : 'border-[#EAECF0]'}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="text-xs font-semibold text-[#101828] leading-snug">{tk.title}</div>
-        <Badge status={PRIORITY_BADGE[tk.priority]} size="sm" showIcon={false}>{tk.priority}</Badge>
-      </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#667085]">
-        <span className="inline-flex items-center gap-1"><Badge status="info" size="sm" showIcon={false}>{typeLabel(tk.type)}</Badge></span>
-        <span className={`inline-flex items-center gap-1 ${isOverdue(tk) ? 'text-[#B42318] font-bold' : ''}`}><Clock className="w-3 h-3" /> {tk.due}{isOverdue(tk) ? ' · overdue' : ''}</span>
-        <span className="inline-flex items-center gap-1"><User className="w-3 h-3" /> {tk.assignee}</span>
-        {tk.location && <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" /> {tk.location}</span>}
-        {tk.recurrence !== 'once' && <span className="font-mono">↻ {tk.recurrence}</span>}
-      </div>
-      {tk.checklist.length > 0 && (
-        <ul className="space-y-1">
-          {tk.checklist.map((c, i) => (
-            <li key={i}>
-              <label className={`flex items-center gap-2 text-[11px] ${canWorkOn(tk) ? 'cursor-pointer' : ''}`}>
-                <input type="checkbox" checked={c.done} disabled={!canWorkOn(tk) || tk.status === 'done'} onChange={() => toggleCheck(tk, i)} className="accent-[#14706B]" />
-                <span className={c.done ? 'line-through text-[#98A2B3]' : 'text-[#344054]'}>{c.text}</span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
-      {tk.status === 'done' ? (
-        <div className="text-[10px] text-[#027A48] font-mono flex items-center justify-between">
-          <span>✓ {tk.completedBy} · {tk.completedAt ? formatTs(tk.completedAt).slice(11, 16) : ''} UTC</span>
-          {canWorkOn(tk) && <button onClick={() => setStatus(tk, 'open')} className="text-[#667085] hover:underline">reopen</button>}
-        </div>
-      ) : (
-        canWorkOn(tk) && (
-          <div className="flex gap-1.5">
-            {tk.status === 'open' && <button onClick={() => setStatus(tk, 'in_progress')} className="flex-1 py-1.5 text-[11px] font-semibold rounded border border-[#D0D5DD] hover:bg-[#F9FAFB]">{t('Start')}</button>}
-            <button onClick={() => setStatus(tk, 'done')} className="flex-1 py-1.5 text-[11px] font-bold rounded bg-[#14706B] text-white hover:bg-[#0E5652] inline-flex items-center justify-center gap-1"><Check className="w-3 h-3" /> {t('Mark done')}</button>
-          </div>
-        )
-      )}
-    </div>
-  );
+  const overdue = (t: StoreTask) => t.status !== 'done' && date === today() && t.due_time != null && t.due_time.slice(0, 5) < new Date().toTimeString().slice(0, 5);
+  const done = data.tasks.filter((t) => t.status === 'done').length;
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title={t('Daily Tasks')}
-        subtitle="Plan and track store employees' daily work — cleaning rounds, bin movements, shelf replenishment, counts, receiving — and keep the team informed."
-        badge={<Badge status="healthy" size="sm">{STORES.find((s) => s.code === store)?.name}</Badge>}
+        title="Store tasks"
+        subtitle={`${activeStoreName ?? ''}${data.plant ? ` · plant ${data.plant}` : ''}`}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <select value={store} onChange={(e) => setStore(e.target.value)} className={inp} aria-label={t('Store')}>
-              {taskStores.map((s) => <option key={s} value={s}>{s} · {STORES.find((x) => x.code === s)?.name}</option>)}
-            </select>
-            <select value={me} onChange={(e) => setMe(e.target.value)} className={inp} aria-label="Viewing as">
-              {staff.map((e) => <option key={e.id} value={e.name}>Me: {e.name}</option>)}
-            </select>
-          </div>
+          <>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value || today())} className="text-xs border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" aria-label="Day" />
+            <Button variant="ghost" size="sm" onClick={refresh} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>Refresh</Button>
+            <Button size="sm" onClick={() => setAdding((a) => !a)} leftIcon={<Plus className="w-3.5 h-3.5" />} disabled={!data.plant}>New task</Button>
+          </>
         }
       />
+      <ErrorBanner error={error} onRetry={refresh} />
+      {!loading && enabled && !data.plant && (
+        <p className="text-xs text-[#B54708]">This store has no SAP plant code. Tasks and messages are kept per plant; set it under Admin → Stores.</p>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile label="Today's tasks" value={String(allStoreTasks.length)} />
-        <Tile label="Completed" value={`${allStoreTasks.length ? Math.round((doneCount / allStoreTasks.length) * 100) : 0}%`} bar={allStoreTasks.length ? doneCount / allStoreTasks.length : 0} />
-        <Tile label="Overdue" value={nowHM ? String(overdue) : '–'} tone={overdue ? 'crit' : undefined} />
-        <Tile label="My open tasks" value={String(allStoreTasks.filter((tk) => tk.assignee === me && tk.status !== 'done').length)} />
+        <Stat label="Tasks" value={data.tasks.length} />
+        <Stat label="Done" value={data.tasks.length ? `${done}/${data.tasks.length}` : '—'} tone={data.tasks.length && done === data.tasks.length ? 'good' : 'neutral'} />
+        <Stat label="Overdue" value={data.tasks.filter(overdue).length} tone={data.tasks.some(overdue) ? 'critical' : 'good'} />
+        <Stat label="Unassigned" value={data.tasks.filter((t) => !t.assignee_id && t.status !== 'done').length} />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        {/* Board */}
-        <div className="xl:col-span-2 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-2 items-center">
-              <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as typeof typeFilter)} className={inp} aria-label="Task type">
-                <option value="all">{t('All')}</option>
-                {TASK_TYPES.map((x) => <option key={x.key} value={x.key}>{t(x.label)}</option>)}
-              </select>
-              <label className="text-xs flex items-center gap-1.5 text-[#344054]">
-                <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="accent-[#14706B]" /> My tasks only
-              </label>
+      {adding && data.plant && (
+        <Card title="New task">
+          <form
+            className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (draft.title.trim().length < 3) { toast({ type: 'warning', title: 'Give the task a title' }); return; }
+              run('create', () => createTask({
+                tenantId, plant: data.plant!, title: draft.title.trim(), type: draft.type, priority: draft.priority,
+                recurrence: draft.recurrence, date, dueTime: draft.due || null, location: draft.location, sku: draft.sku,
+                assigneeId: draft.assignee || null, createdBy: userId, checklist: draft.checklist.split('\n'),
+              }).then(() => { setAdding(false); setDraft((d) => ({ ...d, title: '', location: '', sku: '', checklist: '' })); }), 'Task created');
+            }}
+          >
+            <input className="md:col-span-2 border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" placeholder="Title" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            <select className="border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value as TaskType })}>
+              {TASK_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+            </select>
+            <select className="border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" value={draft.assignee} onChange={(e) => setDraft({ ...draft, assignee: e.target.value })}>
+              <option value="">Unassigned</option>
+              {storePeople.map((p) => <option key={p.user_id} value={p.user_id}>{p.display_name}</option>)}
+            </select>
+            <select className="border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value as TaskPriority })}>
+              <option value="high">High priority</option><option value="medium">Medium priority</option><option value="low">Low priority</option>
+            </select>
+            <select className="border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" value={draft.recurrence} onChange={(e) => setDraft({ ...draft, recurrence: e.target.value as Recurrence })}>
+              <option value="once">Once</option><option value="daily">Every day</option><option value="weekly">Every week</option>
+            </select>
+            <input type="time" className="border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" value={draft.due} onChange={(e) => setDraft({ ...draft, due: e.target.value })} aria-label="Due time" />
+            <input className="border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" placeholder="Location (optional)" value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} />
+            <textarea className="md:col-span-3 border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" rows={2} placeholder="Checklist, one step per line (optional)" value={draft.checklist} onChange={(e) => setDraft({ ...draft, checklist: e.target.value })} />
+            <div className="flex gap-2 items-start">
+              <Button size="sm" type="submit" isLoading={busy === 'create'}>Create</Button>
+              <Button size="sm" variant="ghost" type="button" onClick={() => setAdding(false)}>Cancel</Button>
             </div>
-            <div className="flex gap-2">
-              <ExportMenu
-                title={`Daily Tasks ${store}`}
-                module="tasks"
-                landscape
-                rows={storeTasks}
-                columns={[
-                  { header: 'ID', value: (x) => x.id },
-                  { header: 'Task', value: (x) => x.title },
-                  { header: 'Type', value: (x) => TASK_TYPES.find((y) => y.key === x.type)?.label },
-                  { header: 'Assignee', value: (x) => x.assignee },
-                  { header: 'Due', value: (x) => x.due },
-                  { header: 'Priority', value: (x) => x.priority },
-                  { header: 'Status', value: (x) => x.status },
-                  { header: 'Location', value: (x) => x.location ?? '' },
-                  { header: 'Checklist', value: (x) => x.checklist.map((c) => `${c.done ? '[x]' : '[ ]'} ${c.text}`).join('; ') },
-                  { header: 'Completed by', value: (x) => x.completedBy ?? '' },
-                ]}
-              />
-              {canApprove && (
-                <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1 px-3 h-8 text-xs font-bold rounded-[6px] bg-[#14706B] text-white">
-                  <Plus className="w-3.5 h-3.5" /> {t('Add Task')}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {adding && (
-            <div className="op-card bg-white p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold text-[#101828]">{t('Add Task')}</h3>
-                <button onClick={() => setAdding(false)} aria-label="Close"><X className="w-4 h-4 text-[#667085]" /></button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="Task title" className={`${inp} sm:col-span-2 lg:col-span-3`} />
-                <select value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value as TaskType })} className={inp}>
-                  {TASK_TYPES.map((x) => <option key={x.key} value={x.key}>{t(x.label)}</option>)}
-                </select>
-                <select value={draft.assignee || staff[0]?.name} onChange={(e) => setDraft({ ...draft, assignee: e.target.value })} className={inp}>
-                  {staff.map((e) => <option key={e.id} value={e.name}>{t('Assigned to')}: {e.name} ({e.shift})</option>)}
-                </select>
-                <input type="time" value={draft.due} onChange={(e) => setDraft({ ...draft, due: e.target.value })} className={inp} aria-label={t('Due')} />
-                <select value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: e.target.value as StoreTask['priority'] })} className={inp}>
-                  <option value="high">{t('Priority')}: high</option>
-                  <option value="medium">{t('Priority')}: medium</option>
-                  <option value="low">{t('Priority')}: low</option>
-                </select>
-                <select value={draft.recurrence} onChange={(e) => setDraft({ ...draft, recurrence: e.target.value as StoreTask['recurrence'] })} className={inp}>
-                  <option value="once">One-off</option>
-                  <option value="daily">Repeat daily</option>
-                  <option value="weekly">Repeat weekly</option>
-                </select>
-                <input value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} placeholder="Location / bin (optional)" className={inp} />
-                <textarea value={draft.checklist} onChange={(e) => setDraft({ ...draft, checklist: e.target.value })} placeholder="Checklist steps — one per line (optional)" rows={3} className={`${inp} sm:col-span-2 lg:col-span-3`} />
-              </div>
-              <div className="flex justify-end">
-                <button onClick={addTask} className="px-4 py-2 text-xs font-bold rounded-lg bg-[#14706B] text-white">Assign task</button>
-              </div>
-            </div>
-          )}
-
-          {/* Mobile column switcher */}
-          <div className="grid grid-cols-3 gap-1 p-1 bg-[#F2F4F7] rounded-lg text-xs font-semibold md:hidden">
-            {COLUMNS.map((c) => (
-              <button key={c.key} onClick={() => setMobileCol(c.key)} className={`py-1.5 rounded-md ${mobileCol === c.key ? 'bg-white shadow text-[#14706B]' : 'text-[#475467]'}`}>
-                {t(c.label)} ({storeTasks.filter((x) => x.status === c.key).length})
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {COLUMNS.map((c) => (
-              <div key={c.key} className={`rounded-xl bg-[#F2F4F7] p-2.5 space-y-2 ${mobileCol === c.key ? '' : 'hidden md:block'}`}>
-                <div className="text-[11px] font-bold text-[#475467] uppercase px-1 flex justify-between">
-                  <span>{t(c.label)}</span>
-                  <span className="font-mono">{storeTasks.filter((x) => x.status === c.key).length}</span>
-                </div>
-                {storeTasks.filter((x) => x.status === c.key).map(renderCard)}
-                {storeTasks.filter((x) => x.status === c.key).length === 0 && <div className="text-[11px] text-[#98A2B3] text-center py-4">—</div>}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Communication */}
-        <div className="op-card bg-white p-4 space-y-3 h-fit">
-          <h3 className="text-xs font-semibold text-[#101828] uppercase tracking-wider flex items-center gap-1.5"><MessageSquare className="w-3.5 h-3.5" /> {t('Communication')}</h3>
-          <div className="space-y-2">
-            <div className="grid grid-cols-3 gap-1 p-1 bg-[#F2F4F7] rounded-lg text-[11px] font-semibold">
-              {([['message', 'Message'], ['shift_note', 'Shift note'], ['announcement', 'Announce']] as [StoreMessage['kind'], string][]).map(([k, l]) => (
-                <button key={k} disabled={k === 'announcement' && !canApprove} onClick={() => setMsgDraft({ ...msgDraft, kind: k })} className={`py-1 rounded-md disabled:opacity-40 ${msgDraft.kind === k ? 'bg-white shadow text-[#14706B]' : 'text-[#475467]'}`}>{l}</button>
-              ))}
-            </div>
-            <textarea value={msgDraft.text} onChange={(e) => setMsgDraft({ ...msgDraft, text: e.target.value })} rows={2} placeholder="Write to the store team…" className={`${inp} w-full`} />
-            <button onClick={postMessage} disabled={!msgDraft.text.trim()} className="w-full py-2 text-xs font-bold rounded-lg bg-[#14706B] text-white disabled:opacity-40">{t('Post')}</button>
-          </div>
-          <ul className="space-y-2 max-h-[560px] overflow-y-auto">
-            {storeMsgs.map((m) => {
-              const Icon = m.kind === 'announcement' ? Megaphone : m.kind === 'shift_note' ? StickyNote : MessageSquare;
-              const acked = m.acknowledgedBy.includes(me);
-              return (
-                <li key={m.id} className={`p-3 rounded-lg border text-xs space-y-1.5 ${m.pinned ? 'border-[#FEDF89] bg-[#FFFCF5]' : 'border-[#EAECF0]'}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-[#101828] inline-flex items-center gap-1.5"><Icon className="w-3.5 h-3.5 text-[#14706B]" /> {m.author}</span>
-                    <span className="text-[10px] text-[#98A2B3] font-mono inline-flex items-center gap-1">{m.pinned && <Pin className="w-3 h-3" />}{formatTs(m.ts).slice(11, 16)}</span>
-                  </div>
-                  <p className="text-[#344054] leading-relaxed">{m.text}</p>
-                  <div className="flex items-center justify-between text-[10px] text-[#667085]">
-                    <span title={m.acknowledgedBy.join(', ')}><CheckCheck className="w-3 h-3 inline" /> Read by {m.acknowledgedBy.length}/{staff.length}</span>
-                    {m.author !== me && (
-                      <button onClick={() => acknowledge(m)} disabled={acked} className={`font-semibold ${acked ? 'text-[#027A48]' : 'text-[#14706B] hover:underline'}`}>{acked ? '✓ Read' : 'Mark as read'}</button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Tile({ label, value, tone, bar }: { label: string; value: string; tone?: 'crit'; bar?: number }) {
-  return (
-    <div className="op-card bg-white p-3">
-      <div className="text-[11px] font-semibold text-[#667085]">{label}</div>
-      <div className={`text-2xl font-bold ${tone === 'crit' ? 'text-[#B42318]' : 'text-[#101828]'}`}>{value}</div>
-      {bar != null && (
-        <div className="h-1.5 rounded-full bg-[#F2F4F7] mt-1 overflow-hidden"><div className="h-full bg-[#14706B] rounded-full" style={{ width: `${Math.round(bar * 100)}%` }} /></div>
+          </form>
+        </Card>
       )}
+
+      <div className="flex flex-wrap gap-2 items-center text-xs">
+        <select value={type} onChange={(e) => setType(e.target.value as 'all' | TaskType)} className="border border-[#D0D5DD] rounded-[6px] px-2 py-1.5" aria-label="Task type">
+          <option value="all">All types</option>
+          {TASK_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+        </select>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Only mine</label>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
+        <div className="xl:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-3">
+          {COLUMNS.map((col) => {
+            const list = visible.filter((t) => t.status === col.key);
+            return (
+              <div key={col.key} className="bg-[#F9FAFB] border border-[#EAECF0] rounded-[8px] p-2 space-y-2 min-h-[120px]">
+                <h3 className="text-[11px] font-semibold uppercase text-[#667085] px-1">{col.label} ({list.length})</h3>
+                {loading && !data.tasks.length ? <Loading /> : list.length === 0 ? (
+                  <p className="text-[11px] text-[#98A2B3] px-1">Nothing here.</p>
+                ) : list.map((t) => (
+                  <div key={t.id} className="bg-white border border-[#E4E7EC] rounded-[6px] p-2.5 space-y-1.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-[#101828]">{t.title}</p>
+                      <Badge status={PRIORITY_BADGE[t.priority] ?? 'neutral'} size="sm">{t.priority}</Badge>
+                    </div>
+                    <p className="text-[11px] text-[#667085]">
+                      {TASK_TYPE_LABEL[t.task_type] ?? humanize(t.task_type)}
+                      {t.due_time ? <span className={overdue(t) ? 'text-[#B42318] font-semibold' : ''}> · due {t.due_time.slice(0, 5)}</span> : ''}
+                      {t.location ? ` · ${t.location}` : ''}
+                      {t.recurrence !== 'once' ? ` · repeats ${t.recurrence}` : ''}
+                    </p>
+                    <p className="text-[11px] text-[#98A2B3]">From {SOURCE_LABEL[t.created_source] ?? humanize(t.created_source)}{t.created_by ? ` · ${name(t.created_by)}` : ''}</p>
+                    {t.store_task_checklist?.length > 0 && (
+                      <ul className="space-y-0.5">
+                        {t.store_task_checklist.map((c) => (
+                          <li key={c.position}>
+                            <label className="flex items-center gap-1.5">
+                              <input type="checkbox" checked={c.is_done} disabled={t.status === 'done' || Boolean(busy)}
+                                onChange={() => run(`chk-${t.id}-${c.position}`, () => toggleChecklist(t.id, c, userId))} />
+                              <span className={c.is_done ? 'line-through text-[#98A2B3]' : ''}>{c.text}</span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      {isManager && t.status !== 'done' ? (
+                        <select value={t.assignee_id ?? ''} onChange={(e) => run(`as-${t.id}`, () => assignTask(t.id, e.target.value || null))}
+                          className="text-[11px] border border-[#D0D5DD] rounded-[6px] px-1 py-0.5 max-w-[50%]" aria-label="Assignee">
+                          <option value="">Unassigned</option>
+                          {storePeople.map((p) => <option key={p.user_id} value={p.user_id}>{p.display_name}</option>)}
+                        </select>
+                      ) : (
+                        <span className="text-[11px] text-[#475467]">
+                          {t.status === 'done' ? `Done by ${name(t.completed_by) ?? '—'}${t.completed_at ? ` · ${formatAgo(t.completed_at)}` : ''}` : name(t.assignee_id) ?? 'Unassigned'}
+                        </span>
+                      )}
+                      <span className="flex gap-1">
+                        {t.status === 'open' && <Button size="sm" variant="secondary" disabled={Boolean(busy)} onClick={() => run(`st-${t.id}`, () => setTaskStatus(t, 'in_progress', userId))}>Start</Button>}
+                        {t.status !== 'done' && (
+                          <Button size="sm" disabled={Boolean(busy) || t.store_task_checklist?.some((c) => !c.is_done)} title={t.store_task_checklist?.some((c) => !c.is_done) ? 'Finish the checklist first' : undefined}
+                            onClick={() => run(`dn-${t.id}`, () => setTaskStatus(t, 'done', userId), 'Task done')}>
+                            Done
+                          </Button>
+                        )}
+                        {t.status === 'done' && <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => run(`re-${t.id}`, () => setTaskStatus(t, 'open', userId))}>Reopen</Button>}
+                        {isManager && t.status !== 'done' && (
+                          <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => run(`cx-${t.id}`, () => setTaskStatus(t, 'cancelled', userId), 'Task cancelled')}>Cancel</Button>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+
+        <Card title="Team messages">
+          {data.plant && (
+            <form className="space-y-1.5 mb-3" onSubmit={(e) => {
+              e.preventDefault();
+              if (!msg.body.trim()) return;
+              run('msg', () => postMessage(tenantId, data.plant!, msg.kind, msg.body.trim(), msg.pinned, userId).then(() => setMsg({ kind: 'message', body: '', pinned: false })));
+            }}>
+              <textarea rows={2} value={msg.body} onChange={(e) => setMsg({ ...msg, body: e.target.value })} placeholder="Message to the store team"
+                className="w-full text-xs border border-[#D0D5DD] rounded-[6px] p-2" />
+              <div className="flex items-center gap-2 text-xs">
+                <select value={msg.kind} onChange={(e) => setMsg({ ...msg, kind: e.target.value as StoreMessage['kind'] })} className="border border-[#D0D5DD] rounded-[6px] px-1 py-1" aria-label="Message kind">
+                  <option value="message">Message</option><option value="shift_note">Shift note</option>
+                  {isManager && <option value="announcement">Announcement</option>}
+                </select>
+                {isManager && <label className="flex items-center gap-1"><input type="checkbox" checked={msg.pinned} onChange={(e) => setMsg({ ...msg, pinned: e.target.checked })} /> Pin</label>}
+                <Button size="sm" type="submit" isLoading={busy === 'msg'} disabled={!msg.body.trim()} className="ml-auto">Post</Button>
+              </div>
+            </form>
+          )}
+          {data.messages.length === 0 ? <p className="text-xs text-[#667085]">No messages in the last 14 days.</p> : (
+            <ul className="space-y-2">
+              {data.messages.map((m) => {
+                const readByMe = m.store_message_receipts.some((r) => r.user_id === userId);
+                return (
+                  <li key={m.id} className={`text-xs rounded-[6px] p-2 border ${m.is_pinned ? 'border-[#FEC84B] bg-[#FFFAEB]' : 'border-[#EAECF0]'}`}>
+                    <p className="text-[11px] text-[#667085] flex items-center gap-1">
+                      {m.is_pinned && <Pin className="w-3 h-3" />}
+                      <span className="font-semibold text-[#344054]">{name(m.author_id) ?? 'System'}</span> · {humanize(m.kind)} · {formatAgo(m.created_at)}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
+                    <div className="flex items-center justify-between mt-1.5 text-[11px]">
+                      <span className="text-[#98A2B3]">Read by {m.store_message_receipts.length}</span>
+                      <span className="flex gap-2">
+                        {isManager && <button className="text-[#475467]" onClick={() => run(`pin-${m.id}`, () => setPinned(m.id, !m.is_pinned))}>{m.is_pinned ? 'Unpin' : 'Pin'}</button>}
+                        {userId && !readByMe && m.author_id !== userId && (
+                          <button className="font-semibold text-[#14706B] flex items-center gap-0.5" onClick={() => run(`ack-${m.id}`, () => acknowledgeMessage(m.id, userId))}><Check className="w-3 h-3" /> Got it</button>
+                        )}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

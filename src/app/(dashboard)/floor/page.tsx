@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useFloorTasks } from '@/hooks/useFloorTasks';
+import { FloorStoreTasks } from '@/components/domain/FloorStoreTasks';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { formatDueIn } from '@/lib/operations';
 import { ArrowRight, RefreshCw } from 'lucide-react';
@@ -41,7 +42,7 @@ export default function FloorTasksPage() {
         <div>
           <h1 className="text-lg font-bold text-[#101828]">{firstName ? `Hello, ${firstName}` : 'Your tasks'}</h1>
           <p className="text-xs text-[#667085]">
-            <strong className="text-[#101828] font-semibold">{tasks.length} open task{tasks.length === 1 ? '' : 's'}</strong>
+            <strong className="text-[#101828] font-semibold">{tasks.length} open stock check{tasks.length === 1 ? '' : 's'}</strong>
             {storeName ? ` at ${storeName}` : ''}
           </p>
         </div>
@@ -50,7 +51,10 @@ export default function FloorTasksPage() {
         </Button>
       </div>
 
+      {tenantId && <FloorStoreTasks />}
+
       <div className="space-y-3">
+        {tenantId && tasks.length > 0 && <h2 className="text-xs font-semibold uppercase text-[#667085]">Stock checks</h2>}
         {!tenantId ? (
           <EmptyState
             title="Your account is not assigned to a store yet"
@@ -61,7 +65,7 @@ export default function FloorTasksPage() {
         ) : error ? (
           <EmptyState title="Could not load tasks" description={error} actionLabel="Try again" onAction={refresh} />
         ) : tasks.length === 0 ? (
-          <EmptyState title="No open tasks" description="New count tasks appear here as soon as a manager creates them." isSuccess />
+          <EmptyState title="No open stock checks" description="Count and verification tasks appear here as soon as they are raised." isSuccess />
         ) : (
           tasks.map((task) => {
             const due = formatDueIn(task.due_at, now);
@@ -91,7 +95,7 @@ export default function FloorTasksPage() {
                     </Button>
                   </Link>
                 ) : (
-                  <p className="text-[11px] text-[#667085]">This task type is completed from the desktop app.</p>
+                  <p className="text-[11px] text-[#667085]">Completed from the Actions inbox on the desktop.</p>
                 )}
               </div>
             );

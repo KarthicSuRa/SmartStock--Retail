@@ -8,7 +8,6 @@ import { useRealtimeInventory } from '@/hooks/useRealtimeInventory';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { BottomNav } from '@/components/layout/BottomNav';
-import { SyncStatusBar } from '@/components/layout/SyncStatusBar';
 import { VoiceCountInput } from '@/components/count/VoiceCountInput';
 import { ArrowLeft, CheckCircle, ClipboardList } from 'lucide-react';
 
@@ -135,7 +134,6 @@ export default function FloorCountPage() {
 
   return (
     <div className="flex flex-col h-screen bg-slate-50">
-      <SyncStatusBar lastSync={lastUpdate} />
 
       <header className="px-4 pt-4 pb-3 bg-white border-b flex items-center gap-3">
         <button onClick={() => router.back()} className="p-2 -ml-2 text-slate-600">

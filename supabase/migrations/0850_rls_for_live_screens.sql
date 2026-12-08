@@ -334,3 +334,153 @@ CREATE INDEX IF NOT EXISTS idx_forecast_accuracy_eval_lookup
     ON public.forecast_accuracy(tenant_id, store_id, material_id, evaluation_date DESC);
 CREATE INDEX IF NOT EXISTS idx_forecast_accuracy_drift_status
     ON public.forecast_accuracy(tenant_id, status) WHERE status = 'DRIFT';
+
+-- ---------------------------------------------------------------------------
+-- 8. Team directory
+--
+--    Names of colleagues live only in auth.users, which clients cannot read.
+--    Tasks, messages and the user screen need them. This returns the users of
+--    the caller's own tenant (tenant from server-controlled app_metadata), and
+--    nothing for a caller without a tenant.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.tenant_directory()
+RETURNS TABLE (user_id uuid, display_name text, email text, role text, store_ids jsonb, created_at timestamptz)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+    SELECT u.id,
+           COALESCE(NULLIF(u.raw_user_meta_data ->> 'full_name', ''), NULLIF(u.raw_user_meta_data ->> 'name', ''), split_part(u.email, '@', 1)),
+           u.email::text,
+           COALESCE(u.raw_app_meta_data -> 'live_retail_claims' ->> 'role', u.raw_app_meta_data ->> 'role'),
+           COALESCE((SELECT jsonb_agg(s -> 'store_id') FROM jsonb_array_elements(u.raw_app_meta_data -> 'live_retail_claims' -> 'stores') s), '[]'::jsonb),
+           u.created_at
+      FROM auth.users u
+     WHERE public.current_tenant_id() IS NOT NULL
+       AND COALESCE(u.raw_app_meta_data -> 'live_retail_claims' ->> 'tenant_id', u.raw_app_meta_data ->> 'tenant_id') = public.current_tenant_id()
+     ORDER BY 2;
+$$;
+
+REVOKE ALL ON FUNCTION public.tenant_directory() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.tenant_directory() TO authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 9. Recurring store tasks
+--
+--    A task with recurrence 'daily' or 'weekly' is a template: it is its own
+--    first occurrence, and a copy (with a fresh checklist) is created for each
+--    later day it applies to (weekly: same weekday). Copies are 'once' and
+--    point at the template through template_id. Runs nightly for all tenants,
+--    and on demand for the caller's tenant when the task list opens.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public._spawn_recurring_store_tasks(p_tenant uuid, p_date date)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    t record;
+    v_new uuid;
+    v_count integer := 0;
+BEGIN
+    FOR t IN
+        SELECT * FROM store_tasks
+         WHERE template_id IS NULL
+           AND recurrence IN ('daily', 'weekly')
+           AND status <> 'cancelled'
+           AND task_date < p_date
+           AND (p_tenant IS NULL OR tenant_id = p_tenant)
+           AND (recurrence = 'daily' OR extract(dow FROM task_date) = extract(dow FROM p_date))
+           AND NOT EXISTS (SELECT 1 FROM store_tasks c WHERE c.template_id = store_tasks.id AND c.task_date = p_date)
+    LOOP
+        INSERT INTO store_tasks (tenant_id, plant_code, title, task_type, priority, status, recurrence, task_date,
+                                 due_time, location, sku, assignee_id, created_by, created_source, template_id)
+        VALUES (t.tenant_id, t.plant_code, t.title, t.task_type, t.priority, 'open', 'once', p_date,
+                t.due_time, t.location, t.sku, t.assignee_id, t.created_by, 'recurrence', t.id)
+        RETURNING id INTO v_new;
+        INSERT INTO store_task_checklist (task_id, position, text, is_done)
+        SELECT v_new, position, text, false FROM store_task_checklist WHERE task_id = t.id;
+        v_count := v_count + 1;
+    END LOOP;
+    RETURN v_count;
+END;
+$$;
+REVOKE ALL ON FUNCTION public._spawn_recurring_store_tasks(uuid, date) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.spawn_my_recurring_store_tasks()
+RETURNS integer
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT CASE WHEN public.current_tenant_id() IS NULL THEN 0
+                ELSE public._spawn_recurring_store_tasks(public.current_tenant_id()::uuid, current_date) END;
+$$;
+REVOKE ALL ON FUNCTION public.spawn_my_recurring_store_tasks() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.spawn_my_recurring_store_tasks() TO authenticated;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+        PERFORM cron.unschedule(jobid) FROM cron.job WHERE jobname = 'smartstock-recurring-store-tasks';
+        PERFORM cron.schedule('smartstock-recurring-store-tasks', '5 0 * * *',
+                              'select public._spawn_recurring_store_tasks(null, current_date)');
+    END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 10. Back-room moves are recorded atomically
+--
+--    Moving stock between shelf and bin changes sku_location_map and writes a
+--    bin_movements row in one transaction, so the two never disagree. Runs as
+--    the caller (row-level security applies). Shelf/bin quantities are the
+--    store's location split of the stock; they do not change the stock total.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.record_bin_movement(
+    p_plant text, p_sku text, p_type text, p_qty numeric, p_to_bin text DEFAULT NULL, p_task_id uuid DEFAULT NULL)
+RETURNS public.sku_location_map
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+DECLARE
+    m public.sku_location_map;
+    v_tenant uuid := public.current_tenant_id()::uuid;
+BEGIN
+    IF v_tenant IS NULL THEN RAISE EXCEPTION 'No tenant for this user'; END IF;
+    SELECT * INTO m FROM sku_location_map WHERE tenant_id = v_tenant AND plant_code = p_plant AND sku = p_sku FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'No shelf/bin mapping for % at plant %', p_sku, p_plant; END IF;
+
+    IF p_type = 'to_shelf' THEN
+        IF p_qty <= 0 OR p_qty > m.backstore_qty THEN RAISE EXCEPTION 'Bin % holds %; cannot move %', m.bin_code, m.backstore_qty, p_qty; END IF;
+        IF m.shelf_qty + p_qty > m.shelf_capacity THEN RAISE EXCEPTION 'Shelf holds at most %; it has %', m.shelf_capacity, m.shelf_qty; END IF;
+        UPDATE sku_location_map SET shelf_qty = shelf_qty + p_qty, backstore_qty = backstore_qty - p_qty, updated_at = now()
+         WHERE tenant_id = v_tenant AND plant_code = p_plant AND sku = p_sku RETURNING * INTO m;
+        INSERT INTO bin_movements (tenant_id, plant_code, sku, movement_type, from_location, to_location, quantity, uom, task_id, performed_by)
+        VALUES (v_tenant, p_plant, p_sku, 'to_shelf', m.bin_code, m.shelf_location, p_qty, m.uom, p_task_id, auth.uid());
+    ELSIF p_type = 'to_backstore' THEN
+        IF p_qty <= 0 OR p_qty > m.shelf_qty THEN RAISE EXCEPTION 'Shelf holds %; cannot move %', m.shelf_qty, p_qty; END IF;
+        UPDATE sku_location_map SET shelf_qty = shelf_qty - p_qty, backstore_qty = backstore_qty + p_qty, updated_at = now()
+         WHERE tenant_id = v_tenant AND plant_code = p_plant AND sku = p_sku RETURNING * INTO m;
+        INSERT INTO bin_movements (tenant_id, plant_code, sku, movement_type, from_location, to_location, quantity, uom, task_id, performed_by)
+        VALUES (v_tenant, p_plant, p_sku, 'to_backstore', m.shelf_location, m.bin_code, p_qty, m.uom, p_task_id, auth.uid());
+    ELSIF p_type = 'bin_to_bin' THEN
+        IF p_to_bin IS NULL OR p_to_bin = m.bin_code THEN RAISE EXCEPTION 'Choose a different bin'; END IF;
+        IF NOT EXISTS (SELECT 1 FROM storage_bins WHERE tenant_id = v_tenant AND plant_code = p_plant AND bin_code = p_to_bin AND NOT is_blocked) THEN
+            RAISE EXCEPTION 'Bin % does not exist or is blocked', p_to_bin;
+        END IF;
+        INSERT INTO bin_movements (tenant_id, plant_code, sku, movement_type, from_location, to_location, quantity, uom, task_id, performed_by)
+        SELECT v_tenant, p_plant, p_sku, 'bin_to_bin', m.bin_code, p_to_bin, m.backstore_qty, m.uom, p_task_id, auth.uid()
+         WHERE m.backstore_qty > 0;
+        UPDATE sku_location_map SET bin_code = p_to_bin, updated_at = now()
+         WHERE tenant_id = v_tenant AND plant_code = p_plant AND sku = p_sku RETURNING * INTO m;
+    ELSE
+        RAISE EXCEPTION 'Unknown movement type %', p_type;
+    END IF;
+    RETURN m;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.record_bin_movement(text, text, text, numeric, text, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_bin_movement(text, text, text, numeric, text, uuid) TO authenticated;

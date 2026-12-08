@@ -52,10 +52,10 @@ export function useFloorTasks() {
   useEffect(() => {
     fetchTasks();
 
-    if (isSupabaseConfigured) {
+    if (isSupabaseConfigured && activeStoreId) {
       const channel = supabase
-        .channel('floor-tasks-realtime')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'workflow_tasks' }, fetchTasks)
+        .channel(`floor-tasks-${activeStoreId}-${Math.random().toString(36).slice(2, 8)}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'workflow_tasks', filter: `location_id=eq.${activeStoreId}` }, fetchTasks)
         .subscribe();
 
       return () => {
