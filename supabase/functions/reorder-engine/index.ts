@@ -23,6 +23,7 @@ import {
   selectForecastVersion,
 } from "../_shared/reorder-engine/forecast-trust.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { loadControls } from "../_shared/automation.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -62,6 +63,9 @@ Deno.serve(async (req) => {
     const safetyStock = new SafetyStockFormula()
     const stoOptimizer = new STOOptimizer(supabase)
     const procurement = new ProcurementGenerator(supabase)
+    // Administrator pauses (0860): alerts are still raised, but nothing is
+    // staged or released automatically while paused.
+    const controls = await loadControls(supabase, tenantId)
 
     // One row per store × material from the event-sourced stock position.
     let planningQuery = supabase
@@ -298,6 +302,9 @@ Deno.serve(async (req) => {
         else if (confidenceScore < minConfidence) blockedReason = `Inventory confidence ${confidenceScore} below ${minConfidence}`
         else if (unreliableSignals.length) blockedReason = `Unreliable context signals: ${unreliableSignals.join(', ')}`
         else if (forecastDrifted) blockedReason = 'Forecast accuracy is in DRIFT; statistical fallback used and auto-staging blocked'
+        else if (config?.auto_reorder === true && controls.auto_reorder.paused) {
+          blockedReason = `Automatic ordering is paused by an administrator${controls.auto_reorder.reason ? `: ${controls.auto_reorder.reason}` : ''}`
+        }
         else if (config?.auto_reorder_max_qty !== null && config?.auto_reorder_max_qty !== undefined &&
                  recommendedQty > Number(config.auto_reorder_max_qty)) {
           blockedReason = `Recommended quantity exceeds auto_reorder_max_qty (${config.auto_reorder_max_qty})`
@@ -396,7 +403,7 @@ Deno.serve(async (req) => {
               alertId: alert?.id,
               // Critical alerts are NOT auto-released unless explicitly enabled.
               executionMode:
-                severity === 'critical' && config?.auto_release_critical === true ? 'IMMEDIATE' : 'BATCH',
+                severity === 'critical' && config?.auto_release_critical === true && !controls.auto_release_critical.paused ? 'IMMEDIATE' : 'BATCH',
               urgencyReason: `${alertType}: runout in ${runoutDays.toFixed(1)} days`,
             })
             if (alert?.id) {

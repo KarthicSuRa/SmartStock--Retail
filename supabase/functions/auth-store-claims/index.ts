@@ -4,6 +4,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { requireAuth, authFailureResponse } from "../_shared/security/require-auth.ts"
+import { issueClaims } from "../_shared/auth/claims.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -57,62 +58,13 @@ Deno.serve(async (req) => {
       })
     }
 
-    const { data: assignments, error: assignError } = await supabase
-      .from('user_store_assignments')
-      .select('store_id, access_level, can_approve_pr, can_execute_emergency_po, can_adjust_safety_stock')
-      .eq('user_id', user_id)
-      .eq('tenant_id', tenant_id)
-
-    if (assignError) throw assignError
-
-    const { data: membership } = await supabase
-      .from('user_tenant_memberships')
-      .select('primary_role_id, tenant_roles:primary_role_id (role_name, can_view_all_stores, can_access_audit_log, can_view_financial_yield)')
-      .eq('user_id', user_id)
-      .eq('tenant_id', tenant_id)
-      .maybeSingle()
-
-    if (!membership) {
-      return new Response(JSON.stringify({ error: 'Forbidden: user is not a member of this tenant' }), {
+    const issued = await issueClaims(supabase, user_id, tenant_id)
+    if (!issued.ok) {
+      return new Response(JSON.stringify({ error: issued.error }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        status: 403
+        status: issued.status
       })
     }
-
-    const storeClaims = assignments?.map(a => ({
-      store_id: a.store_id,
-      level: a.access_level,
-      perms: {
-        approve: a.can_approve_pr,
-        emergency: a.can_execute_emergency_po,
-        adjust_safety: a.can_adjust_safety_stock
-      }
-    })) || []
-
-    // supabase-js types an embedded relation as an array; at runtime a
-    // many-to-one join returns a single object. Accept both.
-    type RoleRow = { role_name?: string; can_view_all_stores?: boolean; can_access_audit_log?: boolean; can_view_financial_yield?: boolean }
-    const rawRole = membership?.tenant_roles as unknown as RoleRow | RoleRow[] | null | undefined
-    const roleRow: RoleRow | undefined = Array.isArray(rawRole) ? rawRole[0] : rawRole ?? undefined
-
-    const claims = {
-      tenant_id,
-      role: roleRow?.role_name || 'floor_staff',
-      stores: storeClaims,
-      global_perms: {
-        view_all: roleRow?.can_view_all_stores || false,
-        audit: roleRow?.can_access_audit_log || false,
-        financials: roleRow?.can_view_financial_yield || false
-      },
-      issued_at: Date.now()
-    }
-
-    const { error: updateError } = await supabase.auth.admin.updateUserById(
-      user_id,
-      { app_metadata: { tenant_id, role: claims.role, live_retail_claims: claims } }
-    )
-
-    if (updateError) throw updateError
 
     await supabase.from('audit_sessions').insert({
       tenant_id,
@@ -123,8 +75,8 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({
       status: 'claims_enriched',
-      stores_assigned: storeClaims.length,
-      role: claims.role
+      stores_assigned: issued.stores,
+      role: issued.role
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 })
 
   } catch (error) {

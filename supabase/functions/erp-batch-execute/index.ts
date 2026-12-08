@@ -19,6 +19,7 @@ import { DeadLetterQueue } from "../_shared/execution/dead-letter-queue.ts"
 import { BatchExecutor } from "../_shared/execution/batch-executor.ts"
 import { isOutcomeUnknown } from "../_shared/erp-adapter/errors.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES } from "../_shared/security/require-auth.ts"
+import { loadControls } from "../_shared/automation.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -57,6 +58,15 @@ Deno.serve(async (req) => {
     const payload = await req.json().catch(() => ({}))
     const erpConfigId = payload.erp_config_id
     const dryRun = payload.dry_run === true
+
+    // An administrator can pause sending requisitions to SAP (0860).
+    const controls = await loadControls(supabase, tenantId)
+    if (controls.sap_batch_execute.paused && !dryRun) {
+      return new Response(JSON.stringify({
+        status: 'paused',
+        error: `Sending requisitions to SAP is paused by an administrator${controls.sap_batch_execute.reason ? `: ${controls.sap_batch_execute.reason}` : ''}`,
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 423 })
+    }
 
     // Fetch active ERP config
     let configQuery = supabase.from('erp_configurations').select('*').eq('tenant_id', tenantId)
