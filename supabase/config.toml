@@ -60,6 +60,9 @@ verify_jwt = false
 [functions.erp-batch-stock-sync]
 verify_jwt = false
 
+[functions.erp-config]
+verify_jwt = false
+
 [functions.erp-emergency-po]
 verify_jwt = false
 

@@ -9,7 +9,7 @@
 // inventing a plausible-looking value. See docs/SAP_INTEGRATION_ARCHITECTURE.md §14 item 15.
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, AlertTriangle, Database, RefreshCw, Server, Zap } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Database, RefreshCw, Server, Settings2, ShieldCheck, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 
@@ -41,6 +41,44 @@ interface OutboxCounts {
   outcomeUnknown: number;
   deadLetter: number;
 }
+
+interface SapFormState {
+  erp_name: string;
+  erp_type: 'sap_s4hana' | 'sap_ecc';
+  base_url: string;
+  token_url: string;
+  cloud_connector_url: string;
+  client_id: string;
+  scope: string;
+  secret_mode: 'env' | 'inline';
+  client_secret_env: string;
+  client_secret: string;
+  has_inline_secret: boolean;
+  company_code: string;
+  purchasing_org: string;
+  purchasing_group: string;
+  system_time_zone: string;
+  connection_status: 'active' | 'inactive';
+}
+
+const INITIAL_SAP_FORM: SapFormState = {
+  erp_name: 'SAP S/4HANA Production',
+  erp_type: 'sap_s4hana',
+  base_url: '',
+  token_url: '',
+  cloud_connector_url: '',
+  client_id: '',
+  scope: '',
+  secret_mode: 'env',
+  client_secret_env: 'SAP_CLIENT_SECRET',
+  client_secret: '',
+  has_inline_secret: false,
+  company_code: '',
+  purchasing_org: '',
+  purchasing_group: '',
+  system_time_zone: 'Europe/Amsterdam',
+  connection_status: 'active',
+};
 
 const ERP_COLUMNS =
   'id, erp_name, erp_type, connection_status, last_health_check_at, last_sync_at, last_error_message';
@@ -149,6 +187,12 @@ export default function IntegrationControlTowerPage() {
   const [erpConfig, setErpConfig] = useState<ErpConfiguration | null>(null);
   const [posFeeds, setPosFeeds] = useState<PosFeedHealth[]>([]);
   const [outbox, setOutbox] = useState<OutboxCounts | null>(null);
+  const [showSapForm, setShowSapForm] = useState(false);
+  const [sapForm, setSapForm] = useState<SapFormState>(INITIAL_SAP_FORM);
+  const [sapLoading, setSapLoading] = useState(false);
+  const [sapSaving, setSapSaving] = useState(false);
+  const [sapTesting, setSapTesting] = useState(false);
+  const [sapMessage, setSapMessage] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
 
   const loadTelemetry = useCallback(async () => {
     setLoading(true);
@@ -242,6 +286,152 @@ export default function IntegrationControlTowerPage() {
     void loadTelemetry();
   }, [loadTelemetry]);
 
+  const openSapForm = async () => {
+    const next = !showSapForm;
+    setShowSapForm(next);
+    setSapMessage(null);
+    if (!next) return;
+
+    setSapLoading(true);
+    try {
+      const { data, error: fnError } = await supabase.functions.invoke('erp-config', {
+        body: { action: 'get' },
+      });
+      if (fnError) throw new Error(fnError.message);
+      if (data?.error) throw new Error(data.error);
+      const cfg = data?.config;
+      if (cfg) {
+        const hasInline = Boolean(cfg.auth_config?.has_inline_secret);
+        setSapForm({
+          erp_name: cfg.erp_name ?? 'SAP S/4HANA Production',
+          erp_type: cfg.erp_type === 'sap_ecc' ? 'sap_ecc' : 'sap_s4hana',
+          base_url: cfg.base_url ?? '',
+          token_url: cfg.auth_config?.token_url ?? '',
+          cloud_connector_url: cfg.auth_config?.cloud_connector_url ?? '',
+          client_id: cfg.auth_config?.client_id ?? '',
+          scope: cfg.auth_config?.scope ?? '',
+          secret_mode: hasInline && !cfg.auth_config?.client_secret_env ? 'inline' : 'env',
+          client_secret_env: cfg.auth_config?.client_secret_env || 'SAP_CLIENT_SECRET',
+          client_secret: '',
+          has_inline_secret: hasInline,
+          company_code: cfg.company_code ?? '',
+          purchasing_org: cfg.purchasing_org ?? '',
+          purchasing_group: cfg.purchasing_group ?? '',
+          system_time_zone: cfg.system_time_zone ?? 'Europe/Amsterdam',
+          connection_status: cfg.connection_status === 'inactive' ? 'inactive' : 'active',
+        });
+      }
+    } catch (e) {
+      setSapMessage({
+        tone: 'bad',
+        text: e instanceof Error ? e.message : 'Unable to load SAP configuration (admin role required).',
+      });
+    } finally {
+      setSapLoading(false);
+    }
+  };
+
+  const saveSapConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSapSaving(true);
+    setSapMessage(null);
+    try {
+      const { data, error: fnError } = await supabase.functions.invoke('erp-config', {
+        body: {
+          action: 'save',
+          erp_name: sapForm.erp_name,
+          erp_type: sapForm.erp_type,
+          base_url: sapForm.base_url,
+          token_url: sapForm.token_url,
+          cloud_connector_url: sapForm.cloud_connector_url,
+          client_id: sapForm.client_id,
+          scope: sapForm.scope,
+          secret_mode: sapForm.secret_mode,
+          client_secret_env: sapForm.client_secret_env,
+          client_secret: sapForm.client_secret,
+          company_code: sapForm.company_code,
+          purchasing_org: sapForm.purchasing_org,
+          purchasing_group: sapForm.purchasing_group,
+          system_time_zone: sapForm.system_time_zone,
+          connection_status: sapForm.connection_status,
+        },
+      });
+      if (fnError) throw new Error(fnError.message);
+      if (data?.error) throw new Error(data.error);
+      setSapForm((prev) => ({
+        ...prev,
+        client_secret: '',
+        has_inline_secret: Boolean(data?.config?.auth_config?.has_inline_secret),
+      }));
+      setSapMessage({ tone: 'good', text: 'SAP connection saved. Run "Test Connection" to verify OData reachability.' });
+      await loadTelemetry();
+    } catch (err) {
+      setSapMessage({
+        tone: 'bad',
+        text: err instanceof Error ? err.message : 'Failed to save SAP configuration.',
+      });
+    } finally {
+      setSapSaving(false);
+    }
+  };
+
+  const testSapConnection = async () => {
+    setSapTesting(true);
+    setSapMessage(null);
+    try {
+      const body =
+        sapForm.secret_mode === 'env' && sapForm.base_url.trim()
+          ? {
+              mode: 'discover',
+              draft: {
+                erp_type: sapForm.erp_type,
+                erp_name: sapForm.erp_name,
+                base_url: sapForm.base_url.trim(),
+                auth_method: 'oauth2',
+                auth_config: {
+                  client_id: sapForm.client_id.trim(),
+                  client_secret_env: sapForm.client_secret_env.trim(),
+                  token_url: sapForm.token_url.trim() || undefined,
+                  cloud_connector_url: sapForm.cloud_connector_url.trim() || undefined,
+                },
+                company_code: sapForm.company_code.trim() || undefined,
+                purchasing_org: sapForm.purchasing_org.trim() || undefined,
+                purchasing_group: sapForm.purchasing_group.trim() || undefined,
+              },
+              options: { check_timeout_ms: 10000, max_sample: 3 },
+            }
+          : { mode: 'verify', options: { check_timeout_ms: 10000, max_sample: 3 } };
+
+      const { data, error: fnError } = await supabase.functions.invoke('erp-preflight', { body });
+      if (fnError) throw new Error(fnError.message);
+      if (data?.error) throw new Error(data.error);
+
+      const verdict = data?.verdict ?? 'UNKNOWN';
+      const score = data?.readiness_score ?? 0;
+      const blockers = Array.isArray(data?.blocking_findings)
+        ? data.blocking_findings.map((b: { message?: string }) => b.message).filter(Boolean).join('; ')
+        : '';
+      if (verdict === 'READY' || verdict === 'CONDITIONAL') {
+        setSapMessage({
+          tone: 'good',
+          text: `Preflight ${verdict} (readiness score ${score}/100).${blockers ? ` Notes: ${blockers}` : ''}`,
+        });
+      } else {
+        setSapMessage({
+          tone: 'bad',
+          text: `Preflight ${verdict} (score ${score}/100)${blockers ? `: ${blockers}` : '. Check URL, OAuth credentials, and SAP Gateway services.'}`,
+        });
+      }
+    } catch (err) {
+      setSapMessage({
+        tone: 'bad',
+        text: err instanceof Error ? err.message : 'Preflight test failed.',
+      });
+    } finally {
+      setSapTesting(false);
+    }
+  };
+
   const sap = sapStatus(erpConfig?.connection_status);
   const pos = posStatus(posFeeds[0]?.health_status);
   const hasPosTelemetry = posFeeds.length > 0;
@@ -311,6 +501,14 @@ export default function IntegrationControlTowerPage() {
           >
             Onboard SAP (Preflight)
           </Link>
+          <button
+            type="button"
+            onClick={() => void openSapForm()}
+            className="px-4 py-2 rounded-xl bg-blue-500/25 hover:bg-blue-500/35 text-blue-100 text-xs font-bold transition flex items-center gap-2 border border-blue-400/30"
+          >
+            <Settings2 className="w-4 h-4" />
+            <span>{showSapForm ? 'Close SAP Config' : 'Configure SAP'}</span>
+          </button>
           <button
             onClick={() => void loadTelemetry()}
             disabled={probing}
@@ -478,6 +676,274 @@ export default function IntegrationControlTowerPage() {
           </div>
         </div>
       </div>
+
+      {showSapForm && (
+        <form
+          onSubmit={(e) => void saveSapConfig(e)}
+          className="bg-white rounded-2xl border border-blue-200 p-6 space-y-5 shadow-sm"
+        >
+          <div className="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-sm font-black uppercase tracking-wider text-slate-900">
+                SAP S/4HANA / ECC Connection Settings
+              </h2>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Saves to <span className="font-mono">erp_configurations</span> via the admin-only{' '}
+                <span className="font-mono">erp-config</span> Edge Function. Secrets are write-only and never returned to
+                the browser.
+              </p>
+            </div>
+            {sapLoading && <span className="text-xs text-slate-400 font-mono">Loading…</span>}
+          </div>
+
+          {sapMessage && (
+            <div
+              className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-xs ${
+                sapMessage.tone === 'good'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-rose-200 bg-rose-50 text-rose-800'
+              }`}
+            >
+              {sapMessage.tone === 'good' ? (
+                <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              )}
+              <span>{sapMessage.text}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">Connection Name</span>
+              <input
+                type="text"
+                required
+                value={sapForm.erp_name}
+                onChange={(e) => setSapForm((p) => ({ ...p, erp_name: e.target.value }))}
+                placeholder="SAP S/4HANA Production"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-slate-900"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">SAP System Type</span>
+              <select
+                value={sapForm.erp_type}
+                onChange={(e) =>
+                  setSapForm((p) => ({ ...p, erp_type: e.target.value === 'sap_ecc' ? 'sap_ecc' : 'sap_s4hana' }))
+                }
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-slate-900 bg-white"
+              >
+                <option value="sap_s4hana">SAP S/4HANA (OData V2)</option>
+                <option value="sap_ecc">SAP ECC (OData V2)</option>
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">Status</span>
+              <select
+                value={sapForm.connection_status}
+                onChange={(e) =>
+                  setSapForm((p) => ({
+                    ...p,
+                    connection_status: e.target.value === 'inactive' ? 'inactive' : 'active',
+                  }))
+                }
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-slate-900 bg-white"
+              >
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </label>
+
+            <label className="space-y-1 md:col-span-2">
+              <span className="font-semibold text-slate-700">SAP Gateway Base URL *</span>
+              <input
+                type="url"
+                required
+                value={sapForm.base_url}
+                onChange={(e) => setSapForm((p) => ({ ...p, base_url: e.target.value }))}
+                placeholder="https://my-sap-gateway.example.com:44300"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">SAP System Time Zone (IANA)</span>
+              <input
+                type="text"
+                value={sapForm.system_time_zone}
+                onChange={(e) => setSapForm((p) => ({ ...p, system_time_zone: e.target.value }))}
+                placeholder="Europe/Amsterdam"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+              />
+            </label>
+
+            <label className="space-y-1 md:col-span-2">
+              <span className="font-semibold text-slate-700">OAuth 2.0 Token URL *</span>
+              <input
+                type="url"
+                value={sapForm.token_url}
+                onChange={(e) => setSapForm((p) => ({ ...p, token_url: e.target.value }))}
+                placeholder="https://my-sap-auth.example.com/oauth/token"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">Cloud Connector URL (optional)</span>
+              <input
+                type="url"
+                value={sapForm.cloud_connector_url}
+                onChange={(e) => setSapForm((p) => ({ ...p, cloud_connector_url: e.target.value }))}
+                placeholder="https://connector.example.com"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">OAuth Client ID *</span>
+              <input
+                type="text"
+                required
+                value={sapForm.client_id}
+                onChange={(e) => setSapForm((p) => ({ ...p, client_id: e.target.value }))}
+                placeholder="sb-smartstock-sap-client"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">OAuth Scope (optional)</span>
+              <input
+                type="text"
+                value={sapForm.scope}
+                onChange={(e) => setSapForm((p) => ({ ...p, scope: e.target.value }))}
+                placeholder="API_MATERIAL_STOCK_SRV"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+              />
+            </label>
+
+            <div className="space-y-1">
+              <span className="font-semibold text-slate-700 block">Client Secret Storage</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSapForm((p) => ({ ...p, secret_mode: 'env' }))}
+                  className={`flex-1 rounded-lg border px-2.5 py-2 font-semibold ${
+                    sapForm.secret_mode === 'env'
+                      ? 'border-blue-500 bg-blue-50 text-blue-700'
+                      : 'border-slate-200 text-slate-600'
+                  }`}
+                >
+                  Edge Secret (Recommended)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSapForm((p) => ({ ...p, secret_mode: 'inline' }))}
+                  className={`flex-1 rounded-lg border px-2.5 py-2 font-semibold ${
+                    sapForm.secret_mode === 'inline'
+                      ? 'border-blue-500 bg-blue-50 text-blue-700'
+                      : 'border-slate-200 text-slate-600'
+                  }`}
+                >
+                  Enter in UI
+                </button>
+              </div>
+            </div>
+
+            {sapForm.secret_mode === 'env' ? (
+              <label className="space-y-1 md:col-span-3">
+                <span className="font-semibold text-slate-700">
+                  Supabase Edge Secret Name *{' '}
+                  <span className="font-normal text-slate-400">
+                    (run{' '}
+                    <code className="font-mono bg-slate-100 px-1 rounded">
+                      npx supabase secrets set {sapForm.client_secret_env || 'SAP_CLIENT_SECRET'}=&quot;...&quot;
+                    </code>
+                    )
+                  </span>
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={sapForm.client_secret_env}
+                  onChange={(e) => setSapForm((p) => ({ ...p, client_secret_env: e.target.value.toUpperCase() }))}
+                  placeholder="SAP_CLIENT_SECRET"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+                />
+              </label>
+            ) : (
+              <label className="space-y-1 md:col-span-3">
+                <span className="font-semibold text-slate-700">
+                  OAuth Client Secret {sapForm.has_inline_secret ? '(leave blank to keep existing)' : '*'}
+                </span>
+                <input
+                  type="password"
+                  required={!sapForm.has_inline_secret}
+                  value={sapForm.client_secret}
+                  onChange={(e) => setSapForm((p) => ({ ...p, client_secret: e.target.value }))}
+                  placeholder={sapForm.has_inline_secret ? '•••••••••••• (saved write-only)' : 'Enter OAuth client secret'}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+                />
+              </label>
+            )}
+
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">Company Code (BUKRS)</span>
+              <input
+                type="text"
+                value={sapForm.company_code}
+                onChange={(e) => setSapForm((p) => ({ ...p, company_code: e.target.value }))}
+                placeholder="1000"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">Purchasing Org (EKORG)</span>
+              <input
+                type="text"
+                value={sapForm.purchasing_org}
+                onChange={(e) => setSapForm((p) => ({ ...p, purchasing_org: e.target.value }))}
+                placeholder="1000"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+              />
+            </label>
+
+            <label className="space-y-1">
+              <span className="font-semibold text-slate-700">Purchasing Group (EKGRP)</span>
+              <input
+                type="text"
+                value={sapForm.purchasing_group}
+                onChange={(e) => setSapForm((p) => ({ ...p, purchasing_group: e.target.value }))}
+                placeholder="001"
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 font-mono text-slate-900"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              disabled={sapTesting || sapSaving}
+              onClick={() => void testSapConnection()}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-60 text-slate-700 text-xs font-bold flex items-center gap-2"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>{sapTesting ? 'Running Preflight…' : 'Test Connection (Preflight)'}</span>
+            </button>
+            <button
+              type="submit"
+              disabled={sapSaving || sapTesting}
+              className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold"
+            >
+              {sapSaving ? 'Saving…' : 'Save SAP Configuration'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Outbox Pipeline Status */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-xs">

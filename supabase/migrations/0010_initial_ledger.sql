@@ -46,7 +46,7 @@ COMMENT ON COLUMN live_inventory_ledger.current_calculated_stock IS 'Autocompute
 -- Buffers floor scrap markings (spoiled, broken, expired products) locally.
 -- Aligns with SAP S/4HANA OData service API_MATERIAL_DOCUMENT_SRV.
 CREATE TABLE buffered_scraps (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     sap_plant_code VARCHAR(4) NOT NULL,
     sap_storage_loc VARCHAR(4) NOT NULL,
     sku VARCHAR(40) NOT NULL,
@@ -73,7 +73,7 @@ COMMENT ON TABLE buffered_scraps IS 'Buffered floor scrap events (SAP Movement 5
 -- Logs incoming payloads from registers via Webhooks.
 -- The payload is parsed asynchronously/via trigger to update the live ledger.
 CREATE TABLE pos_sales_events (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     raw_payload JSONB NOT NULL,                  -- Contains transaction metadata and line items
     processed BOOLEAN DEFAULT FALSE NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc', NOW()) NOT NULL
