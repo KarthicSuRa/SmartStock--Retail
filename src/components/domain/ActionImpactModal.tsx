@@ -16,9 +16,16 @@ export interface ActionImpactData {
   currentSystemQty: number;
   newTargetQty: number;
   deltaQty: number;
-  unitValue: number;
-  totalFinancialImpact: number;
+  /** Null when SAP supplied no price. */
+  unitValue: number | null;
+  /** Null when the value is unknown; never estimated. */
+  totalFinancialImpact: number | null;
   reason: string;
+  /** Label of the target quantity row. */
+  targetLabel?: string;
+  /** What this action does and does not change; shown as the warning. */
+  notice?: string;
+  confirmLabel?: string;
   erpActionType: 'INVENTORY_ADJUSTMENT' | 'EMERGENCY_PO' | 'STOCK_TRANSFER_ORDER';
 }
 
@@ -86,7 +93,7 @@ export const ActionImpactModal: React.FC<ActionImpactModalProps> = ({
           </div>
 
           <div className="flex justify-between items-center text-[#475467]">
-            <span className="font-sans">Target Quantity (Physical Count):</span>
+            <span className="font-sans">{impactData.targetLabel ?? 'Target Quantity (Physical Count)'}:</span>
             <strong className="text-[#101828] text-sm">{impactData.newTargetQty} Units</strong>
           </div>
 
@@ -103,9 +110,13 @@ export const ActionImpactModal: React.FC<ActionImpactModalProps> = ({
 
           <div className="flex justify-between items-center pt-1 text-[#101828]">
             <span className="font-sans font-semibold">Financial Value Impact:</span>
-            <span className="text-sm font-bold text-[#D92D20]">
-              €{impactData.totalFinancialImpact.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </span>
+            {impactData.totalFinancialImpact != null ? (
+              <span className="text-sm font-bold text-[#D92D20]">
+                €{impactData.totalFinancialImpact.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </span>
+            ) : (
+              <span className="text-xs font-sans text-[#667085]">Unknown (no unit price from SAP)</span>
+            )}
           </div>
         </div>
 
@@ -121,7 +132,8 @@ export const ActionImpactModal: React.FC<ActionImpactModalProps> = ({
         <div className="p-3 rounded-[6px] bg-[#FEF6EE] border border-[#FEDF89] flex items-start gap-2.5 text-xs text-[#B54708]">
           <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5 text-[#DC6803]" />
           <p className="leading-relaxed">
-            This action creates an immediate material document entry and queues an ERP adjustment for SAP synchronization.
+            {impactData.notice ??
+              'This adjusts the stock record in SmartStock only. It does not post a document to SAP.'}
           </p>
         </div>
 
@@ -136,7 +148,7 @@ export const ActionImpactModal: React.FC<ActionImpactModalProps> = ({
             isLoading={isSubmitting}
             onClick={handleConfirm}
           >
-            Approve Adjustment
+            {impactData.confirmLabel ?? 'Approve Adjustment'}
           </Button>
         </div>
       </div>

@@ -154,6 +154,13 @@ export class POSTransactionReducer {
       }
     }
 
+    // A SKU with no net sellable effect (e.g. a DAMAGED/QUARANTINE return) is
+    // omitted rather than stored as 0. Delta computation treats a missing key
+    // as 0, so this does not change any emitted delta.
+    for (const sku of Object.keys(effect)) {
+      if (effect[sku] === 0) delete effect[sku];
+    }
+
     return effect;
   }
 

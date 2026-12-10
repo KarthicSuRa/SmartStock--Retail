@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { get, set, del, keys } from 'idb-keyval';
+import { supabase } from '@/lib/supabase';
 
 export interface QueuedAction {
   id: string;
@@ -12,8 +13,12 @@ export interface QueuedAction {
   lastError?: string;
 }
 
+/** An offline item the server refused (e.g. unknown SKU); kept so the user sees it. */
+export interface RejectedAction { id: string; type: QueuedAction['type']; payload: any; reason: string; rejectedAt: string }
+
 export function useOfflineQueue() {
   const [pendingCount, setPendingCount] = useState(0);
+  const [rejected, setRejected] = useState<RejectedAction[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
 
   const refreshCount = useCallback(async () => {
@@ -21,10 +26,18 @@ export function useOfflineQueue() {
       const allKeys = await keys();
       const queueKeys = allKeys.filter((k) => String(k).startsWith('queue_'));
       setPendingCount(queueKeys.length);
+      const rejectedKeys = allKeys.filter((k) => String(k).startsWith('rejected_'));
+      const items = await Promise.all(rejectedKeys.map((k) => get(k)));
+      setRejected((items.filter(Boolean) as RejectedAction[]).sort((a, b) => b.rejectedAt.localeCompare(a.rejectedAt)));
     } catch {
       setPendingCount(0);
     }
   }, []);
+
+  const dismissRejected = useCallback(async (id: string) => {
+    await del(`rejected_${id}`);
+    await refreshCount();
+  }, [refreshCount]);
 
   useEffect(() => {
     refreshCount();
@@ -71,18 +84,23 @@ export function useOfflineQueue() {
         if (!item) continue;
         
         try {
-          const endpoint = '/supabase/functions/pwa-offline-sync';
-                         
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          // Supabase Edge Function; invoke() attaches the signed-in user's
+          // session, which the function uses for tenant and poster identity.
+          const { data, error } = await supabase.functions.invoke('pwa-offline-sync', {
+            body: {
               action_type: item.type.toLowerCase(),
-              items: [item.payload]
-            }),
+              // client_id makes a replay of the same item idempotent server-side.
+              items: [{ ...item.payload, client_id: item.id }]
+            },
           });
-          
-          if (res.ok) {
+
+          if (!error) {
+            // A refused item will never succeed on retry: keep it visible
+            // instead of dropping it silently.
+            const refusal = data?.rejected?.[0]?.reason as string | undefined;
+            if (refusal) {
+              await set(`rejected_${item.id}`, { id: item.id, type: item.type, payload: item.payload, reason: refusal, rejectedAt: new Date().toISOString() } satisfies RejectedAction);
+            }
             await del(key);
           }
         } catch (err) {
@@ -95,5 +113,5 @@ export function useOfflineQueue() {
     }
   }, [refreshCount]);
 
-  return { pendingCount, isSyncing, enqueue, flush, refreshCount };
+  return { pendingCount, rejected, dismissRejected, isSyncing, enqueue, flush, refreshCount };
 }

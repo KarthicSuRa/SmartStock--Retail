@@ -19,7 +19,7 @@ The integration is built around one abstract contract, `IERPAdapter`, implemente
 | `SAPAdapter` | `supabase/functions/_shared/erp-adapter/sap-adapter.ts` | Real S/4HANA / ECC OData V2 integration |
 | `MockAdapter` | `supabase/functions/_shared/erp-adapter/mock-adapter.ts` | Local development / UAT rehearsal; never writes real document numbers |
 
-The adapter is selected per tenant from `erp_configurations` by `AdapterFactory` (`_shared/erp-adapter/factory.ts`). If no active configuration exists, the factory falls back to `MockAdapter`; the procurement executor refuses to run a real (non-dry-run) batch against a mock adapter.
+The adapter is selected per tenant from `erp_configurations` by `AdapterFactory` (`_shared/erp-adapter/factory.ts`). If no active configuration exists, the factory raises `SapConfigurationError`. It falls back to `MockAdapter` only when the Edge secret `ALLOW_MOCK_ERP=true` is set (development projects only), so invented data can never reach tables that mirror SAP. The procurement executor also refuses to run a real (non-dry-run) batch against a mock adapter.
 
 ### Design principles enforced in code
 
@@ -95,7 +95,7 @@ The adapter header (`sap-adapter.ts:1-49`) documents exactly which released ODat
 | Service | Entity | Operation in SmartStock |
 |---|---|---|
 | `API_MATERIAL_DOCUMENT_SRV` | `A_MaterialDocumentHeader` | `POST` with deep insert navigation `to_MaterialDocumentItem`; `$batch`; `GET` with `$expand=to_MaterialDocumentItem` for goods receipts |
-| `API_MATERIAL_STOCK_SRV` | `A_MaterialStock` | `GET` filtered by `Plant` (and `Material` for ATP), `$expand=to_MatlStkInAcctMod` |
+| `API_MATERIAL_STOCK_SRV` | `A_MatlStkInAcctMod` | `GET` filtered by `Plant` (and `Material` + `InventoryStockType eq '01'` for ATP). `Plant` is not a property of `A_MaterialStock` |
 | `API_PURCHASEORDER_PROCESS_SRV` | `A_PurchaseOrder` | `POST` with `to_PurchaseOrderItem` |
 | `API_PURCHASEREQ_PROCESS_SRV` | `A_PurchaseRequisitionHeader` | `POST`; `$batch` with `to_PurchaseReqnItem` |
 | `API_PRODUCT_SRV` | `A_Product` | `GET`, `$expand=to_Description`, optional `LastChangeDateTime` delta filter |
@@ -112,7 +112,7 @@ The code deliberately does **not** use service names that do not exist in SAP's 
 `AdapterFactory.getAdapterForTenant(tenantId, client)`:
 
 1. Selects the active row from `erp_configurations` for the tenant.
-2. Falls back to `MockAdapter` if none exists (development behaviour).
+2. If none exists, raises `SapConfigurationError`. The `MockAdapter` fallback is used only when `ALLOW_MOCK_ERP=true` (development projects).
 3. Constructs `SAPAdapter` for `erp_type` `sap_s4hana` or `sap_ecc`.
 
 ### 4.2 OAuth 2.0 client credentials
@@ -484,7 +484,7 @@ The adapter is deliberately stateless. Reconciliation is a join performed by the
 
 ### 7.7 Batch posting ledger reconciliation
 
-`sap-batch-sync` calls the SQL function `reconcile_sap_batch_sync(p_synced jsonb)`. The current definition (migration `73_sap_reconciliation_integrity.sql`) only reconciles rows explicitly supplied by the caller and refuses to invent confirmations. This replaced the earlier version that reconciled rows without SAP-confirmed document numbers.
+`sap-batch-sync` calls the SQL function `reconcile_sap_batch_sync(p_synced jsonb)`. The current definition (migration `0735_sap_reconciliation_integrity.sql`) only reconciles rows explicitly supplied by the caller and refuses to invent confirmations. This replaced the earlier version that reconciled rows without SAP-confirmed document numbers.
 
 ---
 
@@ -492,15 +492,15 @@ The adapter is deliberately stateless. Reconciliation is a join performed by the
 
 | Business task | SmartStock entry point | Mechanism | SAP artefact |
 |---|---|---|---|
-| Keep material, vendor, stock data current | `erp-master-sync` | Delta/full pull + conflict resolution + audit | `A_Product`, `A_Supplier`, `A_MaterialStock` |
+| Keep material, vendor, stock data current | `erp-master-sync` | Delta/full pull + conflict resolution + audit | `A_Product`, `A_Supplier`, `A_MatlStkInAcctMod` |
 | Write off damaged/expired stock | `sap-batch-sync` (batch) | 551 goods issue per item inside `$batch` | Material document |
 | Record a receipt without a PO | `sap-batch-sync` (GOODS_RECEIPT movement) | 501 goods receipt | Material document |
 | Move stock between plants | `sap-batch-sync` (`TRANSFER_OUT` with target plant) | 301 one-step transfer | Material document |
 | Replenish through procurement (planned) | `erp-batch-execute` | Approved PRs → SAP PR `$batch` | Purchase requisition |
 | Replenish urgently | `erp-emergency-po` / `sap-batch-sync` IMMEDIATE | Direct PO creation | Purchase order |
 | Match deliveries to POs | `erp-goods-receipt` | Read material documents + matcher | Material document |
-| Detect SAP-vs-local stock divergence | `erp-reconciliation` | ERP total + local `inventory_position` join | `A_MaterialStock` + local read-model |
-| Check availability before promising stock | adapter `checkATP` | Unrestricted stock sum for material/plant | `A_MaterialStock` |
+| Detect SAP-vs-local stock divergence | `erp-reconciliation` | Per-material SAP unrestricted stock vs `inventory_position.estimated_on_hand`; persists `inventory_reconciliations` and `SAP_VARIANCE` cases | `A_MatlStkInAcctMod` + local read-model |
+| Check availability before promising stock | adapter `checkATP` | Unrestricted stock sum for material/plant | `A_MatlStkInAcctMod` |
 | Trace every change | `sync_audit_log`, `execution_batches`, `execution_batch_items` | Audit writes on every sync/execution | — |
 
 ---
@@ -517,7 +517,7 @@ The adapter is deliberately stateless. Reconciliation is a join performed by the
 | `base_uom` / `sales_uom` | `BaseUnit`, `SalesUnit` | Sales UoM is only read when declared via `metadata.sap_field_map`; otherwise falls back to base UoM |
 | `erp_plant` | `Plant` (`WERKS`) | |
 | `erp_storage_location` | `StorageLocation` (`LGORT`) | Falls back to configured default then `0001` |
-| `quantity_unrestricted` | `to_MatlStkInAcctMod.MatlWrhsStkQtyInMatlBaseUnit` where stock type `01` | |
+| `quantity_unrestricted` | `A_MatlStkInAcctMod.MatlWrhsStkQtyInMatlBaseUnit` where `InventoryStockType` is `01` | |
 | `quantity_in_quality_inspection` | same quantity where stock type `02` | |
 | `quantity_blocked` | same quantity where stock type `07` or `10` | |
 | `quantity_in_transit` | same quantity where stock type `06` | |
@@ -668,7 +668,7 @@ Track monthly counts of material documents, PRs, and POs created in SAP against 
 ### 13.3 Deployment shape
 
 - Deploy the relevant Edge Functions: `erp-master-sync`, `sap-batch-sync`, `erp-batch-execute`, `erp-emergency-po`, `erp-goods-receipt`, `erp-reconciliation`, `sap-extractor`, plus shared modules (bundled automatically).
-- Apply migrations in order, including `15_erp_config.sql`, `33_inventory_position.sql`, and `73_sap_reconciliation_integrity.sql`.
+- Apply migrations in order, including `0150_erp_config.sql`, `0330_inventory_position.sql`, and `0735_sap_reconciliation_integrity.sql`.
 - Seed one `erp_configurations` row, `stores.sap_plant_code`, and `metadata.plant_map` per tenant before the first write.
 - Start with `dry_run: true` for procurement and a single pilot store/plant.
 
@@ -680,8 +680,8 @@ All twenty items in the earlier audit have been addressed in code. This section 
 
 ### 14.1 Security — resolved
 
-1. **Auth guards** — `erp-master-sync`, `erp-goods-receipt`, `erp-emergency-po`, and `erp-reconciliation` now call `requireAuth`. `erp-batch-execute`, `sap-batch-sync`, `sap-extractor`, and `posting-worker` were already guarded. Every ERP-facing function rejects anonymous callers.
-2. **Tenant assertion** — user tenants are derived from verified JWT claims (`user_metadata`, then `app_metadata`). `requireAuth` returns 403 when `x-tenant-id` disagrees with the claim, and `resolveTenantScope` prevents a JSON-body `tenant_id` from overriding it. Service callers may assert a tenant via the header.
+1. **Auth guards** — `erp-master-sync`, `erp-goods-receipt`, `erp-emergency-po`, and `erp-reconciliation` now call `requireAuth`. `erp-batch-execute`, `sap-batch-sync`, `sap-extractor`, and `posting-worker` were already guarded. `erp-seed-trigger` was not, and was fixed in the demo-readiness pass (admin only). Every ERP-facing function now rejects anonymous callers; see `docs/DEMO_READINESS.md`.
+2. **Tenant assertion** — user tenants are derived from server-controlled JWT claims only (`app_metadata.live_retail_claims`, then `app_metadata`). `user_metadata` is user-editable and is never trusted; an account without an admin-assigned tenant is refused. `requireAuth` returns 403 when `x-tenant-id` disagrees with the claim, and `resolveTenantScope` prevents a JSON-body `tenant_id` from overriding it. Service callers may assert a tenant via the header.
 3. **Secret storage** — `auth_config.client_secret_env` names a Supabase Edge secret; `AdapterFactory` resolves it at construction and never writes the plaintext back to `erp_configurations`. Legacy inline `client_secret` still works but is discouraged. Rotation is now an Edge-secret operation, not a database update.
 
 ### 14.2 Functional — resolved
@@ -691,7 +691,7 @@ All twenty items in the earlier audit have been addressed in code. This section 
 6. **Material master fields** — sales UoM, EAN/GTIN, shelf life, rounding value, MOQ, standard price, and vendor accounts are read when present. Release-specific navigation and field names are declared in `metadata.sap_expands` / `metadata.sap_field_map`; nothing is guessed.
 7. **Vendor master fields** — currency, MOQ, rounding, and contract net price are read through the same opt-in field map. Info-record-only values stay 0/undefined unless the customer maps them.
 8. **Pagination** — all list reads use a shared `fetchAll()` that follows `d.__next` / `@odata.nextLink`, caps at 100 pages, and refuses to follow a nextLink pointing at a different host.
-9. **Stock read limit** — `A_MaterialStock` reads now page through all results; the previous 5,000-row ceiling is gone. ATP and reconciliation inherit this.
+9. **Stock read limit** — stock reads (`A_MatlStkInAcctMod`) now page through all results; the previous 5,000-row ceiling is gone. ATP and reconciliation inherit this.
 10. **`sap-client`** — the configured value is appended to every Gateway request, including CSRF fetches and `$batch`.
 11. **Write failures** — transport failures in `postPurchaseRequisition` and `postPurchaseOrder` now raise `OutcomeUnknownError` instead of `{ success: false }`; definite SAP rejections and configuration errors remain non-retryable failures.
 12. **`executeBatchPR`** — checks the circuit breaker before sending, records outcome/failure counters, and converts transport failures to `OutcomeUnknownError`. It still never retries a write.
@@ -831,9 +831,9 @@ These need SAP-side configuration or a different SAP API; they are not defects i
 | Inbound sync orchestration | `supabase/functions/_shared/sync-engine/sync-orchestrator.ts` |
 | Idempotency / DLQ / GR matching | `supabase/functions/_shared/execution/` |
 | Caller authentication | `supabase/functions/_shared/security/require-auth.ts` |
-| ERP configuration schema | `supabase/migrations/15_erp_config.sql` |
-| Inventory position read-model | `supabase/migrations/33_inventory_position.sql` |
-| Batch ledger reconciliation | `supabase/migrations/73_sap_reconciliation_integrity.sql` |
+| ERP configuration schema | `supabase/migrations/0150_erp_config.sql` |
+| Inventory position read-model | `supabase/migrations/0330_inventory_position.sql` |
+| Batch ledger reconciliation | `supabase/migrations/0735_sap_reconciliation_integrity.sql` |
 
 ---
 

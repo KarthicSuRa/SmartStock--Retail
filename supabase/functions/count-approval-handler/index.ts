@@ -6,9 +6,14 @@
 // 2. Marks the `operational_cases` and `workflow_tasks` as APPROVED.
 // 3. Emits a canonical `COUNT_ADJUSTMENT` event to `ingestion-gateway` with the approved signed variance.
 // 4. The projection worker applies the delta to `inventory_position`.
+// 5. Nothing is posted to SAP (docs/DECISIONS.md decision 0: SmartStock writes only
+//    purchase requisitions). The response says so in `sap_posting`. The earlier
+//    `enqueue_count_difference` call was removed; the SQL function and the
+//    connector's physical inventory method remain but are dormant.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,6 +25,18 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  const auth = await requireAuth(req, { allowService: true });
+  if (!auth.ok) return authFailureResponse(auth, corsHeaders);
+  const scope = resolveTenantScope(auth.ctx, req.headers.get("x-tenant-id"));
+  if (!scope.ok) return authFailureResponse(scope, corsHeaders);
+  const APPROVER_ROLES = new Set(["store_manager", "district_manager", "regional_manager"]);
+  if (!isAdmin(auth.ctx) && !(auth.ctx.role && APPROVER_ROLES.has(auth.ctx.role))) {
+    return new Response(
+      JSON.stringify({ error: "Forbidden: a manager role is required to approve count adjustments" }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 403 }
+    );
+  }
+
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
@@ -27,7 +44,9 @@ Deno.serve(async (req: Request) => {
 
   try {
     const payload = await req.json().catch(() => ({}));
-    const { case_id, task_id, approved, approver_id, rejection_reason } = payload;
+    const { case_id, task_id, approved, rejection_reason } = payload;
+    // The approver is whoever is signed in, never a value from the request body.
+    const approver_id = auth.ctx.userId ?? payload.approver_id ?? "service";
 
     if (!case_id) {
       return new Response(
@@ -41,6 +60,7 @@ Deno.serve(async (req: Request) => {
       .from("operational_cases")
       .select("*")
       .eq("id", case_id)
+      .eq("tenant_id", scope.tenantId)
       .single();
 
     if (caseErr || !opCase) {
@@ -66,13 +86,15 @@ Deno.serve(async (req: Request) => {
           resolution: { rejected_by: approver_id, reason: rejection_reason, rejected_at: new Date().toISOString() },
           updated_at: new Date().toISOString(),
         })
-        .eq("id", case_id);
+        .eq("id", case_id)
+        .eq("tenant_id", scope.tenantId);
 
       if (task_id) {
         await supabase
           .from("workflow_tasks")
           .update({ status: "REJECTED", rejection_reason, updated_at: new Date().toISOString() })
-          .eq("id", task_id);
+          .eq("id", task_id)
+          .eq("tenant_id", scope.tenantId);
       }
 
       return new Response(
@@ -82,7 +104,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // 3. Handle Approval: Extract variance delta
-    const varianceDelta = opCase.recommended_action?.variance_delta || opCase.recommended_action?.unexplained_units || 0;
+    const varianceDelta = Number(opCase.recommended_action?.variance_delta ?? opCase.recommended_action?.unexplained_units ?? 0);
 
     // 4. Emit canonical COUNT_ADJUSTMENT event via ingestion-gateway
     const gatewayUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/ingestion-gateway`;
@@ -118,6 +140,19 @@ Deno.serve(async (req: Request) => {
     });
 
     const gatewayData = await gatewayRes.json().catch(() => ({}));
+    if (!gatewayRes.ok) {
+      // The adjustment was not recorded, so the case must stay open: marking it
+      // resolved would tell the manager the stock was corrected when it was not.
+      console.error("[count-approval-handler] ingestion-gateway rejected adjustment:", gatewayRes.status, gatewayData);
+      return new Response(
+        JSON.stringify({
+          error: "The inventory adjustment could not be recorded; the case is unchanged.",
+          gateway_status: gatewayRes.status,
+          gateway_error: gatewayData?.error ?? gatewayData?.message ?? null,
+        }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 502 }
+      );
+    }
 
     // 5. Mark case & task as resolved
     await supabase
@@ -144,7 +179,8 @@ Deno.serve(async (req: Request) => {
           resolved_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
-        .eq("id", task_id);
+        .eq("id", task_id)
+        .eq("tenant_id", scope.tenantId);
     }
 
     return new Response(
@@ -153,6 +189,8 @@ Deno.serve(async (req: Request) => {
         case_id,
         variance_applied: varianceDelta,
         adjustment_event_id: gatewayData?.event_id,
+        // docs/DECISIONS.md decision 0: SmartStock does not post stock corrections to SAP.
+        sap_posting: { status: "not_posted", note: "SmartStock does not post stock corrections to SAP" },
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 }
     );

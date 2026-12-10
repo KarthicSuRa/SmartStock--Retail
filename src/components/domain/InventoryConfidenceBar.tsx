@@ -21,15 +21,13 @@ export interface InventoryConfidenceBarProps {
 export const InventoryConfidenceBar: React.FC<InventoryConfidenceBarProps> = ({
   score,
   showBreakdown = false,
-  dimensions = [
-    { label: 'POS feed integrity', status: 'healthy', detail: 'Real-time webhooks active' },
-    { label: 'SAP ERP reconciliation', status: 'healthy', detail: 'Matched at 08:00 checkpoint' },
-    { label: 'Physical count verification', status: 'warning', detail: 'Counted 3 days ago' },
-    { label: 'Sequence continuity', status: 'healthy', detail: 'Zero dropped events' },
-  ],
+  // Only reasons supplied by the confidence engine are shown; none are assumed.
+  dimensions = [],
+
   className = '',
 }) => {
-  const level = score >= 85 ? 'HIGH' : score >= 65 ? 'MEDIUM' : 'LOW';
+  // Same bands as confidence-engine: HIGH >= 90, MEDIUM >= 70.
+  const level = score >= 90 ? 'HIGH' : score >= 70 ? 'MEDIUM' : 'LOW';
   const color =
     level === 'HIGH' ? 'bg-[#039855]' : level === 'MEDIUM' ? 'bg-[#DC6803]' : 'bg-[#D92D20]';
   const textColor =
@@ -54,7 +52,7 @@ export const InventoryConfidenceBar: React.FC<InventoryConfidenceBarProps> = ({
       </div>
 
       {/* Dimensional Breakdown (Why?) */}
-      {showBreakdown && (
+      {showBreakdown && dimensions.length > 0 && (
         <div className="pt-2 space-y-1.5 text-[11px] border-t border-[#F2F4F7]">
           {dimensions.map((d, i) => (
             <div key={i} className="flex items-center justify-between text-[#475467]">

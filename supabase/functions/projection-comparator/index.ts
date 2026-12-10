@@ -6,6 +6,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { requireServiceCaller, authFailureResponse } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +18,9 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  const auth = await requireServiceCaller(req)
+  if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
@@ -24,32 +28,47 @@ Deno.serve(async (req: Request) => {
 
   try {
     const payload = await req.json().catch(() => ({}));
-    const tenantId = payload.tenant_id || "default-tenant";
-    const locationId = payload.location_id || "1001";
+    const tenantId = payload.tenant_id;
+    const locationId = payload.location_id ?? null;
+    if (!tenantId) {
+      return new Response(
+        JSON.stringify({ error: "tenant_id is required" }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 400 }
+      );
+    }
 
     // 1. Fetch V1 records
     const { data: v1Items } = await supabase
       .from("live_inventory_ledger")
-      .select("sku, sap_plant_code, current_calculated_stock");
+      .select("store_id, sku, current_calculated_stock")
+      .eq("tenant_id", tenantId);
 
     // 2. Fetch V2 records
     const { data: v2Items } = await supabase
       .from("inventory_position")
-      .select("sku, location_id, estimated_on_hand")
+      .select("sku, location_id, sellable_qty")
       .eq("tenant_id", tenantId);
 
-    const v1Map = new Map((v1Items || []).map((i) => [i.sku, Number(i.current_calculated_stock || 0)]));
-    const v2Map = new Map((v2Items || []).map((i) => [i.sku, Number(i.estimated_on_hand || 0)]));
+    // Compare per store × SKU; a SKU-only key would mix stores together.
+    // V1's current_calculated_stock was sellable stock, so V2's sellable_qty is compared.
+    const inScope = (loc: string) => !locationId || loc === locationId;
+    const v1Map = new Map(
+      (v1Items || []).filter((i) => inScope(i.store_id)).map((i) => [`${i.store_id}|${i.sku}`, Number(i.current_calculated_stock || 0)])
+    );
+    const v2Map = new Map(
+      (v2Items || []).filter((i) => inScope(i.location_id)).map((i) => [`${i.location_id}|${i.sku}`, Number(i.sellable_qty || 0)])
+    );
 
-    const allSkus = new Set([...v1Map.keys(), ...v2Map.keys()]);
+    const allKeys = new Set([...v1Map.keys(), ...v2Map.keys()]);
     let matchedCount = 0;
     let unexplainedCount = 0;
 
     const recordsToInsert = [];
 
-    for (const sku of allSkus) {
-      const v1Qty = v1Map.has(sku) ? v1Map.get(sku)! : null;
-      const v2Qty = v2Map.has(sku) ? v2Map.get(sku)! : null;
+    for (const key of allKeys) {
+      const [storeId, sku] = key.split("|");
+      const v1Qty = v1Map.has(key) ? v1Map.get(key)! : null;
+      const v2Qty = v2Map.has(key) ? v2Map.get(key)! : null;
 
       let status = "MATCHED";
       let explanation: any = {};
@@ -73,7 +92,7 @@ Deno.serve(async (req: Request) => {
 
       recordsToInsert.push({
         tenant_id: tenantId,
-        location_id: locationId,
+        location_id: storeId,
         sku,
         v1_legacy_qty: v1Qty,
         v2_estimated_qty: v2Qty,
@@ -87,12 +106,12 @@ Deno.serve(async (req: Request) => {
       await supabase.from("projection_comparison").insert(recordsToInsert);
     }
 
-    const parityPct = allSkus.size > 0 ? ((matchedCount / allSkus.size) * 100).toFixed(2) : "100.00";
+    const parityPct = allKeys.size > 0 ? ((matchedCount / allKeys.size) * 100).toFixed(2) : "100.00";
 
     return new Response(
       JSON.stringify({
         status: "success",
-        total_skus_compared: allSkus.size,
+        total_skus_compared: allKeys.size,
         matched: matchedCount,
         unexplained: unexplainedCount,
         parity_percentage: `${parityPct}%`,

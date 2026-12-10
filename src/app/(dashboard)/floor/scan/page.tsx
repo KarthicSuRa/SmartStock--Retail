@@ -5,10 +5,8 @@
 import React, { useState, lazy, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { useRealtimeInventory } from '@/hooks/useRealtimeInventory';
-import { useStoreContext } from '@/hooks/useStoreContext';
 import { useOfflineQueue } from '@/hooks/useOfflineQueue';
 import type { ScanResult } from '@/components/scanner/ProductionBarcodeScanner';
-import { SyncStatusBar } from '@/components/layout/SyncStatusBar';
 import { BottomNav } from '@/components/layout/BottomNav';
 import { ArrowLeft, ClipboardCheck, Layers, Loader2 } from 'lucide-react';
 
@@ -28,57 +26,24 @@ function ScannerSkeleton() {
 
 export default function ScanPage() {
   const router = useRouter();
-  const { activeStoreId, tenantId } = useStoreContext();
   const { items, lastUpdate } = useRealtimeInventory();
-  const { enqueue, pendingCount } = useOfflineQueue();
+  const { pendingCount } = useOfflineQueue();
 
   const [mode, setMode] = useState<'single' | 'batch'>('single');
   const [lastResult, setLastResult] = useState<ScanResult | null>(null);
   const [batchItems, setBatchItems] = useState<ScanResult[]>([]);
-  const [adjustmentDone, setAdjustmentDone] = useState(false);
 
-  const handleScan = (result: ScanResult) => {
-    setLastResult(result);
-    // Enqueue stock adjustment for offline sync
-    if (!result.isUnknown) {
-      enqueue({
-        type: 'DAMAGE_LOG',
-        payload: {
-          tenant_id: tenantId,
-          store_id: activeStoreId,
-          sku: result.sku,
-          material_id: result.materialId,
-          quantity: result.quantityMultiplier,
-          weight_kg: result.extractedWeight,
-          scanned_at: new Date().toISOString(),
-        }
-      });
-    }
-  };
+  // Scanning is a lookup only. It used to queue every scanned item as a
+  // DAMAGE_LOG, which wrote stock off without anyone asking for it; damage is
+  // now recorded only from the damage screen.
+  const handleScan = (result: ScanResult) => setLastResult(result);
+  const handleBatchComplete = (results: ScanResult[]) => setBatchItems(results);
 
-  const handleBatchComplete = (results: ScanResult[]) => {
-    setBatchItems(results);
-    results.forEach(r => {
-      if (!r.isUnknown) {
-        enqueue({
-          type: 'DAMAGE_LOG',
-          payload: {
-            tenant_id: tenantId,
-            store_id: activeStoreId,
-            sku: r.sku,
-            material_id: r.materialId,
-            quantity: r.quantityMultiplier,
-            scanned_at: new Date().toISOString(),
-          }
-        });
-      }
-    });
-    setAdjustmentDone(true);
-  };
+  const stockFor = (sku?: string) => (sku ? items.find((i) => i.sku === sku) : undefined);
+  const lookups = mode === 'single' ? (lastResult ? [lastResult] : []) : batchItems;
 
   return (
     <div className="flex flex-col h-screen bg-slate-50">
-      <SyncStatusBar lastSync={lastUpdate} />
 
       {/* Mode selector header */}
       <header className="px-4 py-3 bg-white border-b flex items-center gap-3">
@@ -107,6 +72,32 @@ export default function ScanPage() {
           </span>
         )}
       </header>
+
+      {lookups.length > 0 && (
+        <div className="px-4 py-2 bg-white border-b space-y-1 max-h-40 overflow-y-auto">
+          {lookups.map((r, idx) => {
+            const live = stockFor(r.sku);
+            return (
+              <div key={`${r.rawBarcode}-${idx}`} className="flex items-center justify-between text-xs">
+                <span className="font-mono text-slate-700">{r.isUnknown ? `Unknown barcode ${r.rawBarcode}` : r.sku}</span>
+                <span className="text-slate-500">
+                  {r.isUnknown
+                    ? 'Not in the material master'
+                    : live
+                      ? `${live.current_calculated_stock} ${live.uom} available`
+                      : 'No live stock for this store'}
+                </span>
+              </div>
+            );
+          })}
+          <button
+            onClick={() => router.push('/floor/damage')}
+            className="text-[11px] font-semibold text-teal-700 underline"
+          >
+            Log damage for a scanned item
+          </button>
+        </div>
+      )}
 
       <div className="flex-1 overflow-hidden">
         <Suspense fallback={<ScannerSkeleton />}>

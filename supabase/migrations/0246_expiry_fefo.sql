@@ -1,0 +1,12 @@
+-- /supabase/migrations/023_expiry_fefo.sql
+--
+-- Superseded by 0840_planning_on_live_position.sql.
+--
+-- This migration originally created inventory_batches with a STORED generated
+-- column days_until_expiry = expiry_date - CURRENT_DATE. Postgres rejects that
+-- ("generation expression is not immutable"), so the migration failed on every
+-- database and nothing after it could run in order. 0840 creates
+-- inventory_batches and fefo_transfer_recommendations correctly (days to
+-- expiry computed at query time). No migration between 0246 and 0840 uses
+-- either object, so this file is intentionally empty.
+SELECT 1;

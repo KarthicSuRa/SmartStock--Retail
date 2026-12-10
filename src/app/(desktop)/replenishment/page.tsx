@@ -1,302 +1,281 @@
 'use client';
 
 // /src/app/(desktop)/replenishment/page.tsx
-// SmartStock Experience RC1 — Replenishment Decision Console with OUTCOME_UNKNOWN Recovery
+// Fulfillment options for one reorder alert, all from live data:
+//   1. transfer from a store that can spare the stock (its stock above its own
+//      reorder point / safety stock),
+//   2. a vendor requisition (level 2: in the daily SAP batch; level 1: raised in SAP by a buyer), priced and rounded by the
+//      primary purchasing-info record,
+//   3. an urgent requisition, outside the daily batch (managers).
+// The comparison shows whether each option arrives before the item runs out.
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { useToast } from '@/hooks/useToast';
-import { RecommendationCard, ReplenishmentOption } from '@/components/domain/RecommendationCard';
-import { ActionImpactModal, ActionImpactData } from '@/components/domain/ActionImpactModal';
-import { NetworkPositionMatrix } from '@/components/domain/NetworkPositionMatrix';
-import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { InventoryPosition } from '@/components/domain/InventoryPosition';
-import { DecisionReasoningCard } from '@/components/domain/DecisionReasoningCard';
-import { DecisionFeedbackModal } from '@/components/domain/DecisionFeedbackModal';
-import { DecisionEngine } from '@/lib/decision/decision-engine';
-import { DecisionRecommendation } from '@/lib/decision/types';
-import { UXTelemetry } from '@/lib/telemetry';
-import { Truck, Check, ArrowRight, RefreshCw, AlertTriangle, ShieldCheck, Clock, Sparkles } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { PageHeader, ErrorBanner, Card, NoStore, Loading, ReasonDialog } from '@/components/ui/Live';
+import { useLive, must, num, qty, eur, humanize } from '@/lib/live';
+import { spareQty } from '@/components/domain/NetworkPositionMatrix';
+import {
+  fetchAlerts, sortAlerts, fetchVendorTerms, roundOrderQty, procurementAction, emergencyPo, urgentRequisitionMessage, AlertRow, VendorTerms,
+  ALERT_TYPE_LABEL, PROCUREMENT_MANAGER_ROLES, PROCUREMENT_PLANNER_ROLES,
+} from '@/lib/procurement';
+import { ArrowLeft, RefreshCw, Truck, ShoppingCart, Zap } from 'lucide-react';
 
-export default function ReplenishmentPage() {
-  const { activeStoreId } = useStoreContext();
+interface Donor { store_id: string; store_name: string | null; available_qty: number | null; reorder_point: number | null; safety_stock: number | null; stock_status: string; uom: string | null; spare: number }
+interface Options { donors: Donor[]; vendor: VendorTerms | null; vendorError: string | null }
+
+const SEV_BADGE: Record<string, 'critical' | 'warning' | 'info' | 'neutral'> = { critical: 'critical', high: 'warning', medium: 'info', low: 'neutral' };
+
+function arrivesInTime(leadDays: number | null, runout: number | null) {
+  if (leadDays == null) return null;
+  if (runout == null) return true;
+  return leadDays <= runout;
+}
+
+export default function ReplenishmentOptionsPage() {
+  const { tenantId, activeStoreId, activeStoreName, verifiedRole } = useStoreContext();
   const { toast } = useToast();
-  const [selectedOptionId, setSelectedOptionId] = useState('opt-01');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [impactModalData, setImpactModalData] = useState<ActionImpactData | null>(null);
-  const [outcomeUnknownState, setOutcomeUnknownState] = useState<boolean>(false);
-  const [confirmedStoDoc, setConfirmedStoDoc] = useState<string | null>(null);
+  const canPlan = PROCUREMENT_PLANNER_ROLES.has(verifiedRole ?? '');
+  const canApprove = PROCUREMENT_MANAGER_ROLES.has(verifiedRole ?? '');
+  const enabled = Boolean(tenantId && activeStoreId);
 
-  // Decision Intelligence RC1
-  const [feedbackModalMode, setFeedbackModalMode] = useState<'MODIFY' | 'REJECT' | null>(null);
-  const [recommendation, setRecommendation] = useState<DecisionRecommendation>(
-    DecisionEngine.evaluateReplenishmentDecision(activeStoreId || '1001', 'AP-PRO-USB-C')
-  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('alert');
+    if (id) setSelectedId(id);
+  }, []);
 
-  const options: ReplenishmentOption[] = [
-    {
-      id: 'opt-01',
-      sourceType: 'INTERNAL_TRANSFER',
-      sourceName: 'Store 1002 — Amsterdam Zuid',
-      quantity: 12,
-      estimatedArrival: '1h 20m (Today 13:40)',
-      transferCost: 14,
-      sourceRemainingDOS: 3.4,
-      isRecommended: true,
-      whyThisOption: [
-        'Amsterdam Central expected to stock out in 2h 18m',
-        'Amsterdam Zuid has 3.8 days of surplus inventory (36 units)',
-        'Fastest delivery time — arrives before peak evening rush',
-        'Avoids estimated €1,120 in lost sales',
-      ],
-    },
-    {
-      id: 'opt-02',
-      sourceType: 'DC_REPLENISHMENT',
-      sourceName: 'Moerdijk Central Distribution Center',
-      quantity: 24,
-      estimatedArrival: 'Tomorrow 09:00',
-      transferCost: 22,
-      sourceRemainingDOS: 18.0,
-      isRecommended: false,
-      whyThisOption: [
-        'Overnight logistics window scheduled for 22:00',
-        'Full case-pack fulfillment (24 units)',
-        'Arrives after tonight’s projected 18:00 stockout',
-      ],
-    },
-    {
-      id: 'opt-03',
-      sourceType: 'VENDOR_PO',
-      sourceName: 'Apple Inc. Direct EDI B2B',
-      quantity: 96,
-      estimatedArrival: '3 Business Days',
-      transferCost: 0,
-      moq: 96,
-      isRecommended: false,
-      whyThisOption: [
-        'Standard procurement lead time 72 hours',
-        'Supplier Minimum Order Quantity (MOQ) is 96 units',
-        'Creates temporary working capital overstock at store level',
-      ],
-    },
-  ];
+  const alertsLive = useLive(async () => sortAlerts(await fetchAlerts(activeStoreId, ['open', 'acknowledged'])), [activeStoreId], [] as AlertRow[], enabled);
+  const alert = alertsLive.data.find((a) => a.id === selectedId) ?? null;
 
-  const selected = options.find((o) => o.id === selectedOptionId) || options[0];
+  const opts = useLive<Options>(async () => {
+    const a = alert!;
+    const [network, vendor] = await Promise.all([
+      supabase.from('v_inventory_planning')
+        .select('store_id, store_name, available_qty, reorder_point, safety_stock, stock_status, uom')
+        .eq('material_id', a.material_id).neq('store_id', a.store_id),
+      fetchVendorTerms(a.material_id).then((v) => ({ v, e: null as string | null }), (e) => ({ v: null, e: String(e?.message ?? e) })),
+    ]);
+    const donors = (must(network) as Omit<Donor, 'spare'>[])
+      .map((n) => ({ ...n, available_qty: num(n.available_qty), spare: spareQty(n) ?? 0 }))
+      .filter((n) => n.spare > 0)
+      .sort((x, y) => y.spare - x.spare);
+    return { donors, vendor: vendor.v, vendorError: vendor.e };
+  }, [alert?.id], { donors: [], vendor: null, vendorError: null }, Boolean(alert));
 
-  const handleApprove = () => {
-    // If Vendor PO (Tier 3), show ActionImpactModal
-    if (selected.sourceType === 'VENDOR_PO') {
-      setImpactModalData({
-        title: 'Submit Vendor Purchase Order to SAP',
-        sku: 'AP-PRO-USB-C',
-        productName: 'AirPods Pro (USB-C MagSafe)',
-        storeName: 'Amsterdam Central',
-        currentSystemQty: 4,
-        newTargetQty: 100,
-        deltaQty: 96,
-        unitValue: 180.0,
-        totalFinancialImpact: 96 * 180.0,
-        reason: 'Vendor Minimum Order Quantity (MOQ 96 units)',
-        erpActionType: 'EMERGENCY_PO',
-      });
-      return;
-    }
+  const [transferQty, setTransferQty] = useState('');
+  const [donorId, setDonorId] = useState('');
+  const [orderQty, setOrderQty] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [emergencyOpen, setEmergencyOpen] = useState(false);
 
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      UXTelemetry.track('recommendation_approved', {
-        sku: 'AP-PRO-USB-C',
-        metadata: { option: selected.id, type: selected.sourceType },
-      });
-      toast({
-        type: 'success',
-        title: 'Transfer Order Dispatched',
-        description: `Transfer for 12 units of AirPods Pro from ${selected.sourceName} queued for SAP transmission.`,
-      });
-    }, 700);
+  // Defaults follow the selected alert.
+  useEffect(() => {
+    if (!alert) return;
+    setOrderQty(alert.recommended_qty != null ? String(alert.recommended_qty) : '');
+  }, [alert?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const d = opts.data.donors[0];
+    setDonorId(d?.store_id ?? '');
+    if (d && alert) setTransferQty(String(Math.min(d.spare, Math.ceil(alert.recommended_qty ?? d.spare))));
+  }, [opts.data.donors]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const donor = opts.data.donors.find((d) => d.store_id === donorId) ?? null;
+  const v = opts.data.vendor;
+  const requested = Number(orderQty);
+  const rounded = v && requested > 0 ? roundOrderQty(requested, v.rounding_value, v.min_order_qty) : null;
+  const vendorInTime = arrivesInTime(v?.planned_delivery_days ?? null, alert?.runout_days ?? null);
+
+  const done = (msg: string, note?: string) => {
+    toast({ type: 'success', title: msg, description: note });
+    setSelectedId(null);
+    window.history.replaceState(null, '', '/replenishment');
+    alertsLive.refresh();
   };
+  const fail = (err: string) => { toast({ type: 'error', title: 'Not done', description: err }); return err; };
 
-  const handleSimulateOutcomeUnknown = () => {
-    setOutcomeUnknownState(true);
-    setConfirmedStoDoc(null);
+  const list = useMemo(() => alertsLive.data, [alertsLive.data]);
 
-    // Auto-resolve after 2.5s
-    setTimeout(() => {
-      setOutcomeUnknownState(false);
-      setConfirmedStoDoc('STO-4500019218');
-      toast({
-        type: 'success',
-        title: 'SAP Transfer Confirmed',
-        description: 'Document STO 4500019218 confirmed in S/4HANA document ledger.',
-      });
-    }, 2500);
-  };
+  if (!tenantId) return <NoStore />;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      {/* ── OUTCOME_UNKNOWN RECOVERY BANNER ── */}
-      {outcomeUnknownState && (
-        <div className="p-4 rounded-[8px] bg-[#FEF6EE] border border-[#FEDF89] space-y-2 text-xs text-[#B54708] animate-in fade-in-0">
-          <div className="flex items-center gap-2 font-semibold text-sm">
-            <RefreshCw className="w-4 h-4 text-[#DC6803] animate-spin" />
-            <span>SAP confirmation pending</span>
-          </div>
-          <p>
-            SAP S/4HANA may have received this transfer order, but the network response was interrupted. SmartStock is actively verifying the document ledger before attempting another submission. <strong>Do not resubmit manually.</strong>
-          </p>
-        </div>
-      )}
-
-      {/* Confirmed Notice */}
-      {confirmedStoDoc && (
-        <div className="p-4 rounded-[8px] bg-[#EDFDF5] border border-[#A6F4C5] flex items-center justify-between text-xs text-[#027A48]">
-          <div className="flex items-center gap-2 font-semibold">
-            <ShieldCheck className="w-5 h-5 text-[#039855]" />
-            <span>SAP Transfer Document Confirmed: <strong className="font-mono">{confirmedStoDoc}</strong></span>
-          </div>
-          <Badge status="completed" size="sm">Confirmed in SAP</Badge>
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="op-card p-6 bg-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Badge status="critical" size="sm">
-              Stockout Risk in 2h 18m
-            </Badge>
-            <span className="text-xs text-[#667085]">Store {activeStoreId || '1001'}</span>
-          </div>
-          <h1 className="text-xl font-semibold text-[#101828] tracking-tight">
-            AirPods Pro (USB-C MagSafe)
-          </h1>
-          <div className="flex items-center gap-3 text-xs text-[#475467]">
-            <span>SKU: <strong className="font-mono text-[#101828]">AP-PRO-USB-C</strong></span>
-            <span>Needed: <strong className="text-[#D92D20] font-mono">12 Units</strong></span>
-            <span className="text-[#667085] flex items-center gap-1 font-mono text-[11px]">
-              <Clock className="w-3 h-3" /> Valid as of 10:42 · Recalculates in 4 min
-            </span>
-          </div>
-        </div>
-
-        <InventoryPosition sellable={4} onHand={5} reserved={1} inTransit={0} sapRecorded={5} />
-      </div>
-
-      {/* Decision Intelligence Recommendation & Candidate Trade-off Matrix */}
-      <DecisionReasoningCard
-        recommendation={recommendation}
-        onAccept={handleApprove}
-        onModify={() => setFeedbackModalMode('MODIFY')}
-        onReject={() => setFeedbackModalMode('REJECT')}
+    <div className="space-y-5">
+      <PageHeader
+        title="Fulfillment options"
+        subtitle={`${activeStoreName ?? ''} · compare a store transfer, a vendor requisition and an emergency order for each reorder alert`}
+        actions={<Button variant="ghost" size="sm" onClick={alertsLive.refresh} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>Refresh</Button>}
       />
+      <ErrorBanner error={alertsLive.error} onRetry={alertsLive.refresh} />
 
-      {/* Cross-Store Network Availability Matrix */}
-      <NetworkPositionMatrix sku="AP-PRO-USB-C" productName="AirPods Pro (USB-C MagSafe)" />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <Card title={`Open alerts (${list.length})`} className="lg:col-span-1">
+          {alertsLive.loading && !list.length ? <Loading /> : list.length === 0 ? (
+            <p className="text-xs text-[#667085]">No open reorder alerts for this store.</p>
+          ) : (
+            <ul className="divide-y divide-[#F2F4F7] -my-2">
+              {list.map((a) => (
+                <li key={a.id}>
+                  <button
+                    onClick={() => { setSelectedId(a.id); window.history.replaceState(null, '', `/replenishment?alert=${a.id}`); }}
+                    className={`w-full text-left py-2 px-2 rounded-[6px] ${a.id === selectedId ? 'bg-[#E8F4F3]' : 'hover:bg-[#F9FAFB]'}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-[#101828] truncate">{a.material_master?.description ?? a.material_master?.sku}</span>
+                      <Badge status={SEV_BADGE[a.severity] ?? 'neutral'} size="sm">{a.severity}</Badge>
+                    </div>
+                    <p className="text-[11px] text-[#667085]">
+                      <span className="font-mono">{a.material_master?.sku}</span> · {qty(a.current_stock, a.uom)} left · {a.runout_days != null ? `${a.runout_days.toFixed(1)} days` : 'no sales rate'}
+                    </p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
 
-      {/* Comparison Grid */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-[#101828]">Fulfillment Strategy Comparison</h2>
-            <p className="text-xs text-[#667085]">
-              SmartStock evaluates internal store balancing vs DC replenishment vs vendor PO.
-            </p>
-          </div>
-        </div>
+        <div className="lg:col-span-2 space-y-4">
+          {!alert ? (
+            <Card>
+              <p className="text-xs text-[#667085] py-6 text-center">
+                {selectedId && !alertsLive.loading ? 'That alert is no longer open. ' : ''}Choose an alert to compare how to fulfil it.
+              </p>
+            </Card>
+          ) : (
+            <>
+              <Card
+                title={alert.material_master?.description ?? alert.material_master?.sku ?? 'Item'}
+                actions={<Link href="/dashboard" className="text-xs font-semibold text-[#14706B] flex items-center gap-1"><ArrowLeft className="w-3 h-3" /> Replenishment</Link>}
+              >
+                <dl className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+                  <div><dt className="text-[#667085]">Why</dt><dd>{ALERT_TYPE_LABEL[alert.alert_type] ?? humanize(alert.alert_type)}</dd></div>
+                  <div><dt className="text-[#667085]">In stock</dt><dd className="font-mono">{qty(alert.current_stock, alert.uom)}</dd></div>
+                  <div><dt className="text-[#667085]">Reorder point</dt><dd className="font-mono">{qty(alert.reorder_point)}</dd></div>
+                  <div><dt className="text-[#667085]">Runs out in</dt><dd className="font-mono">{alert.runout_days != null ? `${alert.runout_days.toFixed(1)} d` : '—'}</dd></div>
+                  <div><dt className="text-[#667085]">Engine suggests</dt><dd className="font-mono">{qty(alert.recommended_qty, alert.uom)}</dd></div>
+                </dl>
+                {alert.blocked_reason && <p className="text-[11px] text-[#B54708] mt-2">{alert.blocked_reason}</p>}
+              </Card>
+              <ErrorBanner error={opts.error} onRetry={opts.refresh} />
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {options.map((opt) => (
-            <RecommendationCard
-              key={opt.id}
-              option={opt}
-              isSelected={opt.id === selectedOptionId}
-              onSelect={(o) => setSelectedOptionId(o.id)}
-            />
-          ))}
+              {opts.loading ? <Loading label="Comparing options…" /> : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {/* 1. Store transfer */}
+                  <div className="op-card p-4 bg-white border border-[#E4E7EC] rounded-[8px] space-y-2 flex flex-col">
+                    <h3 className="text-sm font-semibold flex items-center gap-1.5"><Truck className="w-4 h-4 text-[#14706B]" /> Transfer from a store</h3>
+                    {opts.data.donors.length === 0 ? (
+                      <p className="text-xs text-[#667085] flex-1">No other store has stock above its own reorder point for this item.</p>
+                    ) : (
+                      <>
+                        <select value={donorId} onChange={(e) => setDonorId(e.target.value)} className="text-xs border border-[#D0D5DD] rounded-[6px] px-2 py-1.5">
+                          {opts.data.donors.map((d) => <option key={d.store_id} value={d.store_id}>{d.store_name} · can spare {d.spare}</option>)}
+                        </select>
+                        <label className="text-[11px] text-[#667085]">Quantity
+                          <input type="number" min={1} max={donor?.spare} value={transferQty} onChange={(e) => setTransferQty(e.target.value)}
+                            className="mt-0.5 w-full text-xs font-mono border border-[#D0D5DD] rounded-[6px] px-2 py-1" />
+                        </label>
+                        <p className="text-[11px] text-[#667085] flex-1">
+                          No purchase cost. {donor?.store_name} keeps {qty((donor?.available_qty ?? 0) - Number(transferQty || 0))} after sending.
+                          A manager approves; pick and receive tasks go to both stores. The stock transport is booked in SAP by your SAP team (not posted automatically).
+                        </p>
+                        <Button
+                          size="sm" disabled={!canPlan || Boolean(busy) || !donor || !(Number(transferQty) > 0) || Number(transferQty) > (donor?.spare ?? 0)}
+                          isLoading={busy === 'transfer'}
+                          onClick={async () => {
+                            setBusy('transfer');
+                            const { error } = await procurementAction({ action: 'request_transfer', alert_id: alert.id, source_store_id: donorId, qty: Number(transferQty) });
+                            setBusy(null);
+                            if (error) fail(error); else done('Transfer requested', 'A manager approves it on the Replenishment page.');
+                          }}
+                        >
+                          Request transfer
+                        </Button>
+                      </>
+                    )}
+                  </div>
+
+                  {/* 2. Vendor requisition */}
+                  <div className="op-card p-4 bg-white border border-[#E4E7EC] rounded-[8px] space-y-2 flex flex-col">
+                    <h3 className="text-sm font-semibold flex items-center gap-1.5"><ShoppingCart className="w-4 h-4 text-[#14706B]" /> Vendor requisition</h3>
+                    {!v ? (
+                      <p className="text-xs text-[#B54708] flex-1">
+                        {opts.data.vendorError ?? 'No active primary vendor for this item. Maintain the purchasing info record in SAP and run the master-data sync.'}
+                      </p>
+                    ) : (
+                      <>
+                        <p className="text-xs">{v.vendor_name} <span className="font-mono text-[#667085]">({v.vendor_code})</span></p>
+                        <label className="text-[11px] text-[#667085]">Quantity
+                          <input type="number" min={1} value={orderQty} onChange={(e) => setOrderQty(e.target.value)}
+                            className="mt-0.5 w-full text-xs font-mono border border-[#D0D5DD] rounded-[6px] px-2 py-1" />
+                        </label>
+                        <dl className="text-[11px] grid grid-cols-2 gap-1 flex-1">
+                          <dt className="text-[#667085]">Ordered (MOQ {v.min_order_qty ?? '—'}, pack {v.rounding_value ?? '—'})</dt><dd className="font-mono text-right">{rounded ?? '—'}</dd>
+                          <dt className="text-[#667085]">Cost</dt><dd className="font-mono text-right">{rounded != null && v.contract_net_price != null ? eur(rounded * v.contract_net_price) : 'no contract price'}</dd>
+                          <dt className="text-[#667085]">Delivery</dt><dd className="font-mono text-right">{v.planned_delivery_days != null ? `${v.planned_delivery_days} d` : '—'}</dd>
+                        </dl>
+                        {vendorInTime === false && <p className="text-[11px] text-[#B42318]">Arrives after the item runs out.</p>}
+                        <Button
+                          size="sm" variant="secondary" disabled={!canPlan || Boolean(busy) || !(requested > 0)} isLoading={busy === 'stage'}
+                          onClick={async () => {
+                            setBusy('stage');
+                            const { error } = await procurementAction({ action: 'stage_from_alert', alert_id: alert.id, qty: requested });
+                            setBusy(null);
+                            if (error) fail(error); else done('Requisition staged', 'Sent to SAP in the daily batch once a manager approves it.');
+                          }}
+                        >
+                          Stage for daily SAP batch
+                        </Button>
+                      </>
+                    )}
+                  </div>
+
+                  {/* 3. Urgent requisition */}
+                  <div className="op-card p-4 bg-white border border-[#E4E7EC] rounded-[8px] space-y-2 flex flex-col">
+                    <h3 className="text-sm font-semibold flex items-center gap-1.5"><Zap className="w-4 h-4 text-[#B54708]" /> Urgent requisition now</h3>
+                    <p className="text-[11px] text-[#667085] flex-1">
+                      Approves the requisition as urgent, outside the daily batch, with the same vendor, quantity and price. In level 2 it is sent to SAP
+                      now as a purchase requisition; in level 1 you raise it in SAP. Needs a manager and a written justification.
+                    </p>
+                    <Button size="sm" variant="danger" disabled={!canApprove || !v || Boolean(busy) || !(requested > 0)} onClick={() => setEmergencyOpen(true)}>
+                      Create urgent requisition
+                    </Button>
+                    {!canApprove && <p className="text-[11px] text-[#667085]">Managers only.</p>}
+                  </div>
+                </div>
+              )}
+              {!canPlan && <p className="text-xs text-[#667085]">You can compare options. Acting on them needs a planner, buyer or manager role.</p>}
+            </>
+          )}
         </div>
       </div>
 
-      {/* Recommendation Provenance */}
-      <div className="p-4 rounded-[6px] bg-[#F9FAFB] border border-[#EAECF0] space-y-2 text-xs">
-        <h4 className="font-semibold text-[#101828]">Recommendation Provenance & Inputs</h4>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[#475467] font-mono text-[11px]">
-          <div>• 7-Day Demand Forecast: <strong>6.2 units/day</strong></div>
-          <div>• Store Transfer Lead: <strong>1h 20m</strong></div>
-          <div>• Source Safety Buffer: <strong>3.8 DOS remaining</strong></div>
-          <div>• Revenue Protected: <strong>€1,120</strong></div>
-        </div>
-      </div>
-
-      {/* Bottom Approval Action Bar */}
-      <div className="op-card p-5 bg-white flex flex-col sm:flex-row items-center justify-between gap-4 border-t-2 border-[#14706B]">
-        <div className="space-y-0.5 text-center sm:text-left">
-          <p className="text-xs font-semibold text-[#101828]">
-            Selected Strategy: <span className="text-[#14706B]">{selected.sourceName}</span>
-          </p>
-          <p className="text-[11px] text-[#667085]">
-            Estimated arrival: <strong>{selected.estimatedArrival}</strong> · Qty: <strong>{selected.quantity} Units</strong>
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <button
-            onClick={handleSimulateOutcomeUnknown}
-            className="text-[10px] text-[#98A2B3] hover:text-[#475467] underline pr-2"
-          >
-            [Test OUTCOME_UNKNOWN Recovery]
-          </button>
-          <Button
-            variant="primary"
-            size="lg"
-            isLoading={isSubmitting}
-            onClick={handleApprove}
-            leftIcon={<Truck className="w-4 h-4" />}
-            className="w-full sm:w-auto"
-          >
-            Approve {selected.isRecommended ? 'Recommended Option' : 'Selected Strategy'}
-          </Button>
-        </div>
-      </div>
-
-      {/* Tier 3 Impact Modal if Vendor PO */}
-      {impactModalData && (
-        <ActionImpactModal
-          isOpen={Boolean(impactModalData)}
-          onClose={() => setImpactModalData(null)}
-          impactData={impactModalData}
-          onConfirm={async () => {
-            UXTelemetry.track('impact_modal_confirmed', { sku: impactModalData.sku });
-            toast({
-              type: 'success',
-              title: 'Purchase Order Submitted to Apple Inc.',
-              description: `EDI 850 PO created for 96 units of ${impactModalData.sku}.`,
-            });
-          }}
-        />
-      )}
-      {/* Decision Feedback Modal (Quantity Modification & Rejection Reasons) */}
-      <DecisionFeedbackModal
-        isOpen={Boolean(feedbackModalMode)}
-        onClose={() => setFeedbackModalMode(null)}
-        mode={feedbackModalMode || 'MODIFY'}
-        recommendedQty={recommendation.selectedCandidate.quantity}
-        onSubmit={({ modifiedQty, reasonCode, notes }) => {
-          if (feedbackModalMode === 'MODIFY') {
-            toast({
-              type: 'success',
-              title: 'Modified Transfer Approved',
-              description: `Approved ${modifiedQty} units (adjusted from recommended ${recommendation.selectedCandidate.quantity}). Feedback recorded.`,
-            });
-          } else {
-            toast({
-              type: 'info',
-              title: 'Recommendation Rejected',
-              description: `Rejection reason (${reasonCode}) recorded in Decision Intelligence training outbox.`,
-            });
+      <ReasonDialog
+        open={emergencyOpen && Boolean(alert)}
+        title="Create urgent requisition"
+        description={alert ? `${rounded ?? orderQty} × ${alert.material_master?.description ?? alert.material_master?.sku} from ${v?.vendor_name ?? 'the primary vendor'}. Recorded against your name.` : undefined}
+        label="Business justification"
+        confirmLabel="Create urgent requisition"
+        minLength={5}
+        onCancel={() => setEmergencyOpen(false)}
+        onSubmit={async (reason) => {
+          if (!alert) return null;
+          setBusy('emergency');
+          const staged = await procurementAction({ action: 'stage_from_alert', alert_id: alert.id, qty: requested });
+          if (staged.error || !staged.data?.staged_pr_id) { setBusy(null); return fail(staged.error ?? 'Could not stage the requisition'); }
+          const po = await emergencyPo(staged.data.staged_pr_id, reason);
+          setBusy(null);
+          if (po.error || po.data?.error) {
+            // The requisition stays staged so the need is not lost.
+            alertsLive.refresh();
+            return fail(`${po.error ?? po.data?.error} The requisition was staged and is waiting for approval instead.`);
           }
+          setEmergencyOpen(false);
+          const m = urgentRequisitionMessage(po.data);
+          done(m.title, m.description);
+          return null;
         }}
       />
     </div>

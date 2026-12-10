@@ -1,0 +1,139 @@
+# Supabase CLI project configuration for SmartStock LiveRetail.
+# Link to the hosted project with:  supabase link --project-ref <project-ref>
+
+project_id = "smartstock-liveretail"
+
+# Every Edge Function authenticates its caller itself
+# (supabase/functions/_shared/security/require-auth.ts): a user token is
+# validated with auth.getUser, a service caller must present the service-role
+# key or INTERNAL_SERVICE_TOKEN, and anything else is refused. The POS webhook
+# receivers verify the provider's HMAC signature instead.
+#
+# The platform JWT check is therefore OFF for all functions. With it on, the
+# gateway rejects callers that do not send a JWT before the function runs:
+# POS providers, and scheduled jobs (0830) when the stored service key is one
+# of Supabase's new non-JWT secret keys (sb_secret_...). This matches how the
+# hosted project is deployed; keep the two in step.
+
+[functions.admin-users]
+verify_jwt = false
+
+[functions.analytics-export-worker]
+verify_jwt = false
+
+[functions.analytics-refresh]
+verify_jwt = false
+
+[functions.auth-store-claims]
+verify_jwt = false
+
+[functions.calculate-contextual-velocity]
+verify_jwt = false
+
+[functions.calculate-velocity]
+verify_jwt = false
+
+[functions.case-engine]
+verify_jwt = false
+
+[functions.confidence-engine]
+verify_jwt = false
+
+[functions.context-ingest]
+verify_jwt = false
+
+[functions.contextual-sync]
+verify_jwt = false
+
+[functions.count-approval-handler]
+verify_jwt = false
+
+[functions.daily-count-list]
+verify_jwt = false
+
+[functions.demand-forecast]
+verify_jwt = false
+
+[functions.erp-batch-execute]
+verify_jwt = false
+
+[functions.erp-batch-stock-sync]
+verify_jwt = false
+
+[functions.erp-emergency-po]
+verify_jwt = false
+
+[functions.erp-goods-receipt]
+verify_jwt = false
+
+[functions.erp-master-sync]
+verify_jwt = false
+
+[functions.erp-opening-stock]
+verify_jwt = false
+
+[functions.erp-preflight]
+verify_jwt = false
+
+[functions.erp-reconciliation]
+verify_jwt = false
+
+[functions.erp-seed-trigger]
+verify_jwt = false
+
+[functions.fefo-recommendations]
+verify_jwt = false
+
+[functions.forecast-evaluation]
+verify_jwt = false
+
+[functions.gdpr-delete]
+verify_jwt = false
+
+[functions.gdpr-export]
+verify_jwt = false
+
+[functions.ingestion-gateway]
+verify_jwt = false
+
+[functions.morning-brief]
+verify_jwt = false
+
+[functions.pos-ingestion-gateway]
+verify_jwt = false
+
+[functions.pos-reconciliation-worker]
+verify_jwt = false
+
+[functions.pos-replay-quarantine]
+verify_jwt = false
+
+[functions.pos-webhook]
+verify_jwt = false
+
+[functions.posting-worker]
+verify_jwt = false
+
+[functions.procurement-actions]
+verify_jwt = false
+
+[functions.projection-comparator]
+verify_jwt = false
+
+[functions.projection-worker]
+verify_jwt = false
+
+[functions.pwa-offline-sync]
+verify_jwt = false
+
+[functions.reconciliation-engine]
+verify_jwt = false
+
+[functions.reorder-engine]
+verify_jwt = false
+
+[functions.sap-batch-sync]
+verify_jwt = false
+
+[functions.sap-extractor]
+verify_jwt = false

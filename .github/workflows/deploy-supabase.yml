@@ -1,0 +1,42 @@
+name: Deploy to Supabase
+
+# Manual only. Requires repository secrets SUPABASE_ACCESS_TOKEN and
+# SUPABASE_DB_PASSWORD (Settings → Secrets and variables → Actions).
+on:
+  workflow_dispatch:
+    inputs:
+      project_ref:
+        description: Supabase project ref
+        required: true
+        default: fqnrixjostcsosolsxhe
+      confirm:
+        description: Type the project ref again to confirm a production deploy
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check confirmation
+        if: ${{ inputs.confirm != inputs.project_ref }}
+        run: |
+          echo "Confirmation does not match the project ref; nothing deployed."
+          exit 1
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy migrations and Edge Functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_CLI: supabase
+          ASSUME_YES: "1"
+        run: ./scripts/deploy-supabase.sh "${{ inputs.project_ref }}"

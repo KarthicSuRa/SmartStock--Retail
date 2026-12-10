@@ -1,305 +1,155 @@
 'use client';
 
 // /src/app/(desktop)/inventory/page.tsx
-// SmartStock Experience RC1 — Product Record & Inventory Digital Twin Table
+// Live inventory for the active store: every tracked item from
+// v_inventory_planning, searchable and filterable, with a detail drawer.
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { DataTable, Column } from '@/components/ui/DataTable';
-import { Badge, StatusVariant } from '@/components/ui/Badge';
-import { Drawer } from '@/components/ui/Drawer';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { InventoryConfidenceBar } from '@/components/domain/InventoryConfidenceBar';
-import { InventoryPosition } from '@/components/domain/InventoryPosition';
-import { NetworkPositionMatrix } from '@/components/domain/NetworkPositionMatrix';
-import { CaseTimeline } from '@/components/domain/CaseTimeline';
-import { Timeline, TimelineEvent } from '@/components/ui/Timeline';
-import { UXTelemetry } from '@/lib/telemetry';
-import { Search, Filter, CheckCircle2, Clock } from 'lucide-react';
+import { ProductDrawer } from '@/components/domain/ProductDrawer';
+import { PageHeader, ErrorBanner, Stat, NoStore } from '@/components/ui/Live';
+import {
+  useLive, fetchPlanning, PlanningRow, qty, eur, downloadCsv, STOCK_STATUS_BADGE, STOCK_STATUS_LABEL,
+} from '@/lib/live';
+import { formatAgo } from '@/lib/operations';
+import { Search, Download, RefreshCw } from 'lucide-react';
 
-interface ProductInventoryRow {
-  sku: string;
-  name: string;
-  category: string;
-  barcode: string;
-  sellable: number;
-  onHand: number;
-  reserved: number;
-  inTransit: number;
-  sapRecorded: number;
-  confidence: number;
-  lastUpdated: string;
-  status: 'HEALTHY' | 'STOCKOUT_RISK' | 'UNCERTAINTY' | 'EXPIRY_RISK';
-}
+type Filter = 'ALL' | 'EXCEPTIONS' | 'CRITICAL_RISK' | 'STOCKOUT_IMMINENT' | 'REPLENISHMENT_NEEDED' | 'LOW_CONFIDENCE' | 'SAP_DIFFERENCE';
 
 export default function InventoryPage() {
-  const { activeStoreId, density } = useStoreContext();
+  const { tenantId, activeStoreId, activeStoreName, density } = useStoreContext();
   const [search, setSearch] = useState('');
-  const [exceptionsOnly, setExceptionsOnly] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<ProductInventoryRow | null>(null);
+  const [filter, setFilter] = useState<Filter>('ALL');
+  const [selected, setSelected] = useState<PlanningRow | null>(null);
 
-  const sampleProducts: ProductInventoryRow[] = [
-    {
-      sku: 'AP-PRO-USB-C',
-      name: 'AirPods Pro (USB-C MagSafe)',
-      category: 'HIGH_VALUE',
-      barcode: '8712345678901',
-      sellable: 4,
-      onHand: 5,
-      reserved: 1,
-      inTransit: 12,
-      sapRecorded: 5,
-      confidence: 92,
-      lastUpdated: '4s ago',
-      status: 'STOCKOUT_RISK',
-    },
-    {
-      sku: 'MAT-00918',
-      name: 'Extra Virgin Olive Oil 1L',
-      category: 'FMCG',
-      barcode: '8719912001824',
-      sellable: 18,
-      onHand: 19,
-      reserved: 0,
-      inTransit: 0,
-      sapRecorded: 19,
-      confidence: 43,
-      lastUpdated: '12s ago',
-      status: 'UNCERTAINTY',
-    },
-    {
-      sku: 'SKU-DRINK-001',
-      name: 'Coca Cola Zero 330ml Can (24 Pack)',
-      category: 'FMCG',
-      barcode: '5449000000996',
-      sellable: 12,
-      onHand: 14,
-      reserved: 2,
-      inTransit: 48,
-      sapRecorded: 120,
-      confidence: 95,
-      lastUpdated: '2s ago',
-      status: 'STOCKOUT_RISK',
-    },
-    {
-      sku: 'SKU-DAIRY-009',
-      name: 'Organic Fresh Whole Milk 2L',
-      category: 'FMCG',
-      barcode: '8710400018291',
-      sellable: 31,
-      onHand: 31,
-      reserved: 0,
-      inTransit: 30,
-      sapRecorded: 31,
-      confidence: 99,
-      lastUpdated: '1m ago',
-      status: 'HEALTHY',
-    },
-    {
-      sku: 'MAT-33104',
-      name: 'Organic Greek Yogurt 500g',
-      category: 'PERISHABLES',
-      barcode: '8718820019283',
-      sellable: 24,
-      onHand: 24,
-      reserved: 0,
-      inTransit: 0,
-      sapRecorded: 24,
-      confidence: 98,
-      lastUpdated: '5m ago',
-      status: 'EXPIRY_RISK',
-    },
-  ];
+  const { data: rows, loading, error, refresh } = useLive(() => fetchPlanning(activeStoreId), [activeStoreId], [] as PlanningRow[], Boolean(tenantId && activeStoreId));
 
-  const filtered = sampleProducts.filter((p) => {
-    const q = search.toLowerCase();
-    const matchesSearch =
-      search === '' ||
-      p.name.toLowerCase().includes(q) ||
-      p.sku.toLowerCase().includes(q) ||
-      p.barcode.includes(q);
-    const matchesExceptions = !exceptionsOnly || p.status !== 'HEALTHY';
-    return matchesSearch && matchesExceptions;
-  });
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (term && !`${r.sku} ${r.description ?? ''} ${r.material_group ?? ''}`.toLowerCase().includes(term)) return false;
+      switch (filter) {
+        case 'EXCEPTIONS': return r.stock_status !== 'HEALTHY' || (r.confidence_score != null && r.confidence_score < 70) || r.reconciliation_status === 'UNEXPLAINED_VARIANCE';
+        case 'LOW_CONFIDENCE': return r.confidence_score != null && r.confidence_score < 70;
+        case 'SAP_DIFFERENCE': return r.reconciliation_status === 'UNEXPLAINED_VARIANCE';
+        case 'ALL': return true;
+        default: return r.stock_status === filter;
+      }
+    });
+  }, [rows, search, filter]);
 
-  const columns: Column<ProductInventoryRow>[] = [
+  if (!tenantId) return <NoStore />;
+
+  const count = (f: (r: PlanningRow) => boolean) => rows.filter(f).length;
+  const stockValue = rows.reduce((s, r) => s + (r.unit_cost != null && r.on_hand_qty != null ? r.unit_cost * Math.max(0, r.on_hand_qty) : 0), 0);
+  const unpriced = count((r) => r.unit_cost == null);
+
+  const columns: Column<PlanningRow>[] = [
     {
-      key: 'name',
-      header: 'Product',
-      render: (row) => (
+      key: 'sku', header: 'Item', sortable: true,
+      render: (r) => (
         <div>
-          <p className="font-semibold text-[#101828] text-xs">{row.name}</p>
-          <div className="flex items-center gap-2 text-[11px] font-mono text-[#667085]">
-            <span>{row.sku}</span>
-            <span>·</span>
-            <span>EAN: {row.barcode}</span>
-          </div>
+          <p className="text-xs font-semibold text-[#101828]">{r.description ?? r.sku}</p>
+          <p className="text-[11px] font-mono text-[#667085]">{r.sku}{r.material_group ? ` · ${r.material_group}` : ''}</p>
         </div>
       ),
-      sortable: true,
+    },
+    { key: 'available_qty', header: 'Sellable', sortable: true, align: 'right', render: (r) => <span className="font-mono text-xs">{qty(r.available_qty, r.uom)}</span> },
+    { key: 'on_hand_qty', header: 'On hand', sortable: true, align: 'right', render: (r) => <span className="font-mono text-xs">{qty(r.on_hand_qty)}</span> },
+    {
+      key: 'sap_baseline_qty', header: 'SAP', sortable: true, align: 'right',
+      render: (r) => <span className={`font-mono text-xs ${r.reconciliation_status === 'UNEXPLAINED_VARIANCE' ? 'text-[#B42318] font-semibold' : ''}`}>{qty(r.sap_baseline_qty)}</span>,
+    },
+    { key: 'runout_days', header: 'Days left', sortable: true, align: 'right', render: (r) => <span className="font-mono text-xs">{r.runout_days != null ? r.runout_days.toFixed(1) : '—'}</span> },
+    {
+      key: 'confidence_score', header: 'Confidence', sortable: true,
+      render: (r) => r.confidence_score != null ? <div className="w-24"><InventoryConfidenceBar score={Math.round(r.confidence_score)} /></div> : <span className="text-xs text-[#98A2B3]">not scored</span>,
     },
     {
-      key: 'sellable',
-      header: 'Sellable',
-      align: 'right',
-      render: (row) => (
-        <span className="font-mono font-semibold text-xs text-[#101828]">{row.sellable} CS</span>
-      ),
-      sortable: true,
+      key: 'stock_status', header: 'Status', sortable: true,
+      render: (r) => <Badge status={STOCK_STATUS_BADGE[r.stock_status] ?? 'neutral'} size="sm">{STOCK_STATUS_LABEL[r.stock_status] ?? r.stock_status}</Badge>,
     },
-    {
-      key: 'sapRecorded',
-      header: 'SAP Recorded',
-      align: 'right',
-      render: (row) => (
-        <span
-          className={`font-mono text-xs ${
-            row.sellable !== row.sapRecorded ? 'text-[#DC6803] font-semibold' : 'text-[#475467]'
-          }`}
-        >
-          {row.sapRecorded} CS
-        </span>
-      ),
-      sortable: true,
-    },
-    {
-      key: 'confidence',
-      header: 'Confidence',
-      render: (row) => (
-        <div className="w-32">
-          <InventoryConfidenceBar score={row.confidence} showBreakdown={false} />
-        </div>
-      ),
-      sortable: true,
-    },
-    {
-      key: 'lastUpdated',
-      header: 'Freshness',
-      align: 'right',
-      render: (row) => <span className="font-mono text-[11px] text-[#667085]">{row.lastUpdated}</span>,
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      align: 'right',
-      render: (row) => {
-        const badgeStatus: Record<string, StatusVariant> = {
-          HEALTHY: 'healthy',
-          STOCKOUT_RISK: 'critical',
-          UNCERTAINTY: 'degraded',
-          EXPIRY_RISK: 'degraded',
-        };
-        return (
-          <Badge status={badgeStatus[row.status] || 'neutral'} size="sm">
-            {row.status.replace(/_/g, ' ')}
-          </Badge>
-        );
-      },
-    },
+    { key: 'last_movement_at', header: 'Last movement', sortable: true, render: (r) => <span className="text-[11px] text-[#667085]">{r.last_movement_at ? formatAgo(r.last_movement_at) : 'none'}</span> },
   ];
 
-  const todayTimeline: TimelineEvent[] = [
-    { id: '1', time: '08:00', title: 'SAP Nightly Checkpoint', description: 'Baseline recorded at 12 CS', actor: 'SAP S/4HANA' },
-    { id: '2', time: '08:17', title: 'POS Register Sale', description: 'Transaction #8812 (-1 CS)', actor: 'POS Reg 01' },
-    { id: '3', time: '08:39', title: 'POS Register Sale', description: 'Transaction #8824 (-2 CS)', actor: 'POS Reg 02' },
-    { id: '4', time: '09:12', title: 'POS Register Sale', description: 'Transaction #8840 (-1 CS)', actor: 'POS Reg 01' },
-    { id: '5', time: '09:58', title: 'Omnichannel Click & Collect Reservation', description: 'Order #CC-901 (-1 CS)', actor: 'E-Com Bridge' },
-    { id: '6', time: '10:21', title: 'POS Register Sale', description: 'Transaction #8899 (-3 CS)', actor: 'POS Reg 03' },
-    { id: '7', time: '10:30', title: 'Operational Twin Projected', description: 'Net sellable on-hand computed at 4 CS', status: 'healthy' },
+  const FILTERS: { key: Filter; label: string; n: number }[] = [
+    { key: 'ALL', label: 'All', n: rows.length },
+    { key: 'EXCEPTIONS', label: 'Exceptions', n: count((r) => r.stock_status !== 'HEALTHY' || (r.confidence_score != null && r.confidence_score < 70) || r.reconciliation_status === 'UNEXPLAINED_VARIANCE') },
+    { key: 'CRITICAL_RISK', label: 'Critical', n: count((r) => r.stock_status === 'CRITICAL_RISK') },
+    { key: 'STOCKOUT_IMMINENT', label: 'Runs out within lead time', n: count((r) => r.stock_status === 'STOCKOUT_IMMINENT') },
+    { key: 'REPLENISHMENT_NEEDED', label: 'Below reorder point', n: count((r) => r.stock_status === 'REPLENISHMENT_NEEDED') },
+    { key: 'LOW_CONFIDENCE', label: 'Low confidence', n: count((r) => r.confidence_score != null && r.confidence_score < 70) },
+    { key: 'SAP_DIFFERENCE', label: 'Unexplained SAP difference', n: count((r) => r.reconciliation_status === 'UNEXPLAINED_VARIANCE') },
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E4E7EC] pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold text-[#101828] tracking-tight">Inventory Digital Twin</h1>
-            <span className="text-[11px] font-mono text-[#667085]">Continuous Ledger</span>
-          </div>
-          <p className="text-xs text-[#475467] mt-0.5">
-            Store {activeStoreId || '1001'} · Continuously reconciled with SAP ERP & POS streams
-          </p>
-        </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Inventory"
+        subtitle={`${activeStoreName ?? ''} · live stock from POS, SAP and floor events`}
+        actions={
+          <>
+            <Button variant="ghost" size="sm" onClick={refresh} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>Refresh</Button>
+            <Button
+              variant="secondary" size="sm" leftIcon={<Download className="w-3.5 h-3.5" />} disabled={!visible.length}
+              onClick={() => downloadCsv(`inventory-${activeStoreName ?? 'store'}.csv`, visible.map((r) => ({
+                sku: r.sku, description: r.description, sellable: r.available_qty, on_hand: r.on_hand_qty, reserved: r.reserved_qty,
+                in_transit: r.in_transit_qty, sap: r.sap_baseline_qty, sales_per_day: r.forecast_velocity_daily, days_left: r.runout_days,
+                safety_stock: r.safety_stock, reorder_point: r.reorder_point, confidence: r.confidence_score, status: r.stock_status,
+              })))}
+            >
+              Export CSV
+            </Button>
+          </>
+        }
+      />
+      <ErrorBanner error={error} onRetry={refresh} />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stat label="Items tracked" value={rows.length} />
+        <Stat label="Needs attention" value={FILTERS[1].n} tone={FILTERS[1].n ? 'warning' : 'good'} />
+        <Stat label="Stock value (on hand)" value={eur(stockValue)} hint={unpriced ? `${unpriced} item${unpriced === 1 ? '' : 's'} without a price` : 'At SAP standard price'} />
+        <Stat label="Unexplained SAP differences" value={FILTERS[6].n} tone={FILTERS[6].n ? 'critical' : 'good'} />
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#98A2B3]" />
+      <div className="flex flex-col md:flex-row gap-3 md:items-center">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-3.5 h-3.5 text-[#98A2B3] absolute left-2.5 top-2.5" />
           <input
-            type="text"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              UXTelemetry.track('search_used', { metadata: { query: e.target.value } });
-            }}
-            placeholder="Search SKU code, barcode, or title..."
-            className="w-full pl-9 pr-4 py-2 bg-white border border-[#D0D5DD] rounded-[6px] text-xs text-[#101828] placeholder-[#98A2B3] focus:outline-none focus:border-[#14706B]"
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search SKU, name or category"
+            className="w-full pl-8 pr-3 py-2 text-xs border border-[#D0D5DD] rounded-[6px] focus:outline-none focus:border-[#14706B]"
           />
         </div>
-
-        <label className="flex items-center gap-2 text-xs text-[#344054] cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={exceptionsOnly}
-            onChange={(e) => setExceptionsOnly(e.target.checked)}
-            className="rounded border-[#D0D5DD] text-[#14706B] focus:ring-0"
-          />
-          <span>Exceptions only ({sampleProducts.filter((p) => p.status !== 'HEALTHY').length})</span>
-        </label>
+        <div className="flex flex-wrap gap-1.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => setFilter(f.key)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${filter === f.key ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}
+            >
+              {f.label} ({f.n})
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Product Table */}
       <DataTable
         columns={columns}
-        data={filtered}
-        keyExtractor={(r) => r.sku}
+        data={visible}
+        keyExtractor={(r: PlanningRow) => `${r.store_id}|${r.material_id}`}
+        onRowClick={(r: PlanningRow) => setSelected(r)}
         density={density}
-        onRowClick={(row) => setSelectedProduct(row)}
+        isLoading={loading}
+        emptyMessage={rows.length ? 'No items match this filter.' : 'No stock positions yet. They appear after the first SAP stock sync or POS sale.'}
       />
 
-      {/* Product Detail Drawer */}
-      {selectedProduct && (
-        <Drawer
-          isOpen={Boolean(selectedProduct)}
-          onClose={() => setSelectedProduct(null)}
-          title={selectedProduct.name}
-          subtitle={`SKU: ${selectedProduct.sku} · Store ${activeStoreId || '1001'}`}
-          badge={
-            <Badge status={selectedProduct.status === 'HEALTHY' ? 'healthy' : 'degraded'} size="sm">
-              {selectedProduct.status.replace(/_/g, ' ')}
-            </Badge>
-          }
-        >
-          <div className="space-y-6">
-            {/* Operational Matrix */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase text-[#667085]">Operational Inventory</h4>
-              <InventoryPosition
-                sellable={selectedProduct.sellable}
-                onHand={selectedProduct.onHand}
-                reserved={selectedProduct.reserved}
-                inTransit={selectedProduct.inTransit}
-                sapRecorded={selectedProduct.sapRecorded}
-              />
-            </div>
-
-            {/* Network Position Matrix */}
-            <NetworkPositionMatrix sku={selectedProduct.sku} productName={selectedProduct.name} />
-
-            {/* Explainable Confidence */}
-            <div className="p-4 rounded-[6px] border border-[#EAECF0] bg-white">
-              <InventoryConfidenceBar score={selectedProduct.confidence} showBreakdown={true} />
-            </div>
-
-            {/* Today's Chronological Timeline */}
-            <div className="space-y-3 p-4 rounded-[6px] bg-[#F9FAFB] border border-[#EAECF0]">
-              <h4 className="text-xs font-semibold text-[#101828]">Today's Operational Ledger Timeline</h4>
-              <Timeline events={todayTimeline} />
-            </div>
-          </div>
-        </Drawer>
-      )}
+      <ProductDrawer row={selected} onClose={() => setSelected(null)} />
     </div>
   );
 }

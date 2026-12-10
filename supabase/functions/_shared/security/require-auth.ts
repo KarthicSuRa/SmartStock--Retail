@@ -15,8 +15,10 @@
 // documents, which is both a fraud vector and an uncontrolled Digital Access
 // consumption vector.
 //
-// Tenant selection rule: a user's tenant comes from the *verified* JWT claims
-// (user_metadata, then app_metadata). The `x-tenant-id` header is never a
+// Tenant selection rule: a user's tenant comes from server-controlled claims
+// only (app_metadata.live_retail_claims, then app_metadata). `user_metadata` is
+// never trusted: any signed-in user can rewrite it for themselves with
+// supabase.auth.updateUser(). The `x-tenant-id` header is never a
 // source of truth for a user; it is only accepted when it matches the verified
 // claim. Service callers may assert any tenant via that header.
 
@@ -37,7 +39,7 @@ export type AuthOutcome =
 export interface RequireAuthOptions {
   /** Permit the service-role key (or INTERNAL_SERVICE_TOKEN) as a caller. */
   allowService?: boolean;
-  /** Default tenant when the caller does not assert one. */
+  /** Tenant for a service caller that asserts none. Empty = none. */
   defaultTenantId?: string;
 }
 
@@ -51,7 +53,7 @@ export async function requireAuth(
   req: Request,
   options: RequireAuthOptions = {},
 ): Promise<AuthOutcome> {
-  const { allowService = false, defaultTenantId = "default-tenant" } = options;
+  const { allowService = false, defaultTenantId = "" } = options;
 
   const header = req.headers.get("Authorization") ?? req.headers.get("authorization");
   if (!header) return unauthorized("Unauthorized: missing Authorization header");
@@ -100,20 +102,25 @@ export async function requireAuth(
       return unauthorized("Unauthorized: invalid or expired token");
     }
 
-    // The verified claim is the only source of truth for a user's tenant.
-    // `default-tenant` is used solely when the JWT carries no tenant claim.
-    const verifiedTenant =
-      (data.user.user_metadata?.tenant_id as string | undefined) ??
-      (data.user.app_metadata?.tenant_id as string | undefined) ??
-      defaultTenantId;
+    // Server-controlled claims are the only source of truth for a user's
+    // tenant. A user without one has not been provisioned and is refused.
+    const appMeta = (data.user.app_metadata ?? {}) as Record<string, unknown>;
+    const claims = appMeta.live_retail_claims as { tenant_id?: string; role?: string } | undefined;
+    const verifiedTenant = claims?.tenant_id ?? (appMeta.tenant_id as string | undefined);
+    if (!verifiedTenant) {
+      return {
+        ok: false,
+        status: 403,
+        error: "Forbidden: this account has not been assigned to a tenant by an administrator",
+      };
+    }
 
     // Defense in depth: a JWT for tenant A cannot assert tenant B via header.
     if (assertedTenant && assertedTenant !== verifiedTenant) {
       return { ok: false, status: 403, error: TENANT_MISMATCH_ERROR };
     }
 
-    const claims = data.user.app_metadata?.live_retail_claims as { role?: string } | undefined;
-    const role = claims?.role ?? (data.user.user_metadata?.role as string | undefined);
+    const role = claims?.role ?? (appMeta.role as string | undefined);
 
     return { ok: true, ctx: { kind: "user", userId: data.user.id, tenantId: verifiedTenant, role } };
   } catch {
@@ -136,7 +143,12 @@ export function resolveTenantScope(
   const asserted = assertedTenant?.trim() || undefined;
 
   if (auth.kind === "service") {
-    return { ok: true, tenantId: asserted ?? auth.tenantId };
+    const tenantId = asserted ?? auth.tenantId;
+    // A service call must name its tenant: there is no default tenant.
+    if (!tenantId || !UUID_RE.test(tenantId)) {
+      return { ok: false, status: 403, error: "Forbidden: service calls must assert a valid x-tenant-id" };
+    }
+    return { ok: true, tenantId };
   }
 
   if (asserted && asserted !== auth.tenantId) {
@@ -146,7 +158,19 @@ export function resolveTenantScope(
   return { ok: true, tenantId: auth.tenantId };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const ADMIN_ROLES = new Set(["integration_admin", "system_admin", "tenant_admin", "admin"]);
+
+/** Roles that may approve operational decisions for a store. */
+export const MANAGER_ROLES = new Set(["store_manager", "district_manager", "regional_manager", "system_admin", "tenant_admin", "admin"]);
+/** Roles that plan replenishment (stage requisitions) without approving them. */
+export const PLANNER_ROLES = new Set([...MANAGER_ROLES, "buyer", "supply_chain"]);
+
+/** True for service callers and users holding one of `roles`. */
+export function hasRole(ctx: AuthContext, roles: Set<string>): boolean {
+  return ctx.kind === "service" || (!!ctx.role && roles.has(ctx.role));
+}
 
 /**
  * Guard for operations that can change SAP connection configuration.
@@ -174,4 +198,23 @@ export function authFailureResponse(
     JSON.stringify({ error: outcome.error }),
     { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: outcome.status },
   );
+}
+
+/**
+ * Guard for internal endpoints (cron jobs, workers, function-to-function
+ * calls). Only the service-role key or INTERNAL_SERVICE_TOKEN is accepted;
+ * signed-in end users are refused.
+ */
+export async function requireServiceCaller(req: Request): Promise<AuthOutcome> {
+  const outcome = await requireAuth(req, { allowService: true });
+  if (!outcome.ok) return outcome;
+  if (outcome.ctx.kind !== "service") {
+    return { ok: false, status: 403, error: "Forbidden: internal endpoint, service credentials required" };
+  }
+  return outcome;
+}
+
+/** True when the caller may perform tenant administration (users, GDPR, seeding). */
+export function isAdmin(ctx: AuthContext): boolean {
+  return ctx.kind === "service" || (!!ctx.role && ADMIN_ROLES.has(ctx.role));
 }

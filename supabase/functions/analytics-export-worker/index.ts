@@ -5,11 +5,14 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { PostgresAnalyticsSink } from '../_shared/analytics/analytics-sink.ts';
 import { FactInventoryMovement, FactOperationalCase } from '../_shared/analytics/types.ts';
+import { requireServiceCaller, authFailureResponse } from '../_shared/security/require-auth.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 
 serve(async (req) => {
+  const auth = await requireServiceCaller(req);
+  if (!auth.ok) return authFailureResponse(auth, {});
   const startTime = Date.now();
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
   const sink = new PostgresAnalyticsSink(supabase);

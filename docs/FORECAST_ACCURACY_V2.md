@@ -32,7 +32,7 @@ New code:
 - `supabase/functions/_shared/context/` — provider-neutral context modules.
 - `supabase/functions/context-ingest/` — weather + calendar ingestion endpoint.
 - `supabase/functions/_shared/forecast/baseline-forecaster.ts` — v2 baseline.
-- `supabase/migrations/80_context_lake_v2.sql`, `81_quantile_forecasts.sql`.
+- `supabase/migrations/0800_context_lake_v2.sql`, `0810_quantile_forecasts.sql`.
 
 ---
 
@@ -64,7 +64,7 @@ Not ingested in this phase, and deliberately not faked:
 
 ## 3. Context lake schema
 
-Migration `80_context_lake_v2.sql` creates four tenant-scoped tables:
+Migration `0800_context_lake_v2.sql` creates four tenant-scoped tables:
 
 - `context_weather_daily` — one row per `(tenant, store, forecast_date, vintage_at, provider)`.
   Vintages are append-only so a later model can replay what was knowable at the
@@ -78,7 +78,7 @@ The legacy `weather_cache`, `holiday_calendar` and `promotional_calendar` tables
 are still written for compatibility and read as a fallback. A healthy lake means
 zero legacy reads in the hot path.
 
-Migration `81_quantile_forecasts.sql` adds `p10_qty`, `p95_qty`,
+Migration `0810_quantile_forecasts.sql` adds `p10_qty`, `p95_qty`,
 `interval_calibration`, `is_cold_start` and the accuracy columns (`p10_coverage`,
 `pinball_loss`, `mase`, `interval_width`, `backtest_pinball_loss`,
 `backtest_mase`).
@@ -201,7 +201,7 @@ writes `forecast_accuracy` with `PENDING` → `MEASURED` / `DRIFT`.
 ### 8.1 Migrations
 
 ```bash
-supabase db push          # applies 80_context_lake_v2.sql and 81_quantile_forecasts.sql
+supabase db push          # applies 0800_context_lake_v2.sql and 0810_quantile_forecasts.sql
 ```
 
 Migration 80 also adds the missing `stores.country_code`, `region_code`, `lat`

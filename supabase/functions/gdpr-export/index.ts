@@ -3,6 +3,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +15,11 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  const auth = await requireAuth(req, { allowService: true })
+  if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const scope = resolveTenantScope(auth.ctx, req.headers.get('x-tenant-id'))
+  if (!scope.ok) return authFailureResponse(scope, corsHeaders)
+
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -22,7 +28,14 @@ Deno.serve(async (req) => {
 
     const payload = await req.json()
     const { user_id } = payload
-    const tenantId = req.headers.get('x-tenant-id') || payload.tenant_id || 'default-tenant'
+    const tenantId = scope.tenantId
+
+    if (user_id && user_id !== auth.ctx.userId && !isAdmin(auth.ctx)) {
+      return new Response(JSON.stringify({ error: 'Forbidden: you may only export your own data' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 403
+      })
+    }
 
     if (!user_id) {
       return new Response(JSON.stringify({ error: 'user_id is required' }), {

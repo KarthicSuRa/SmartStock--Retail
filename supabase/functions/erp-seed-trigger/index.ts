@@ -5,6 +5,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { AdapterFactory } from "../_shared/erp-adapter/factory.ts"
 import { SyncOrchestrator, SyncJob } from "../_shared/sync-engine/sync-orchestrator.ts"
+import { requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,6 +17,17 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  const auth = await requireAuth(req, { allowService: true })
+  if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const scope = resolveTenantScope(auth.ctx, req.headers.get('x-tenant-id'))
+  if (!scope.ok) return authFailureResponse(scope, corsHeaders)
+  if (!isAdmin(auth.ctx)) {
+    return new Response(JSON.stringify({ error: 'Forbidden: an integration/system admin role is required to seed from SAP' }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      status: 403
+    })
+  }
+
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -23,12 +35,26 @@ Deno.serve(async (req) => {
     )
 
     const payload = await req.json()
-    const { tenant_id, erp_config_id, store_mappings } = payload
+    const { erp_config_id, store_mappings } = payload
+    const tenant_id = scope.tenantId
 
     if (!tenant_id || !erp_config_id) {
       return new Response(JSON.stringify({ error: 'tenant_id and erp_config_id are required' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 400
+      })
+    }
+
+    const { data: ownedConfig } = await supabase
+      .from('erp_configurations')
+      .select('id')
+      .eq('id', erp_config_id)
+      .eq('tenant_id', tenant_id)
+      .maybeSingle()
+    if (!ownedConfig) {
+      return new Response(JSON.stringify({ error: 'erp_config_id not found for this tenant' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 404
       })
     }
 

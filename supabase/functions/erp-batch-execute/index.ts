@@ -1,6 +1,14 @@
 // Supabase Edge Function: erp-batch-execute
 // Daily OData $batch Procurement Execution Endpoint
 //
+// Purchasing levels (0910, docs/DECISIONS.md decision 0):
+//   * RECOMMEND (default): live runs are refused with 409. A buyer raises the
+//     approved requisitions in SAP and marks them "Raised in SAP". Dry runs
+//     still work.
+//   * SAP_REQUISITIONS: only requisitions approved since the level was
+//     switched on are sent. Older approvals may already have been raised by
+//     hand, so they are left for a person to mark or re-approve.
+//
 // Integrity rules enforced here:
 //   * Requires an authenticated caller (user JWT, or service role for cron).
 //   * Plant / storage location come from configured master data. There is no
@@ -18,7 +26,9 @@ import { IdempotencyStore } from "../_shared/execution/idempotency-store.ts"
 import { DeadLetterQueue } from "../_shared/execution/dead-letter-queue.ts"
 import { BatchExecutor } from "../_shared/execution/batch-executor.ts"
 import { isOutcomeUnknown } from "../_shared/erp-adapter/errors.ts"
-import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES } from "../_shared/security/require-auth.ts"
+import { loadControls } from "../_shared/automation.ts"
+import { loadPurchasingSettings } from "../_shared/purchasing-mode.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,6 +44,13 @@ Deno.serve(async (req) => {
   // anonymously.
   const auth = await requireAuth(req, { allowService: true })
   if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  // A user may release the batch early only with a manager role; the
+  // scheduled run uses the service role.
+  if (auth.ctx.kind === 'user' && !hasRole(auth.ctx, MANAGER_ROLES)) {
+    return new Response(JSON.stringify({ status: 'failed', error: 'Forbidden: only a manager can send requisitions to SAP' }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403,
+    })
+  }
 
   try {
     const supabase = createClient(
@@ -50,6 +67,23 @@ Deno.serve(async (req) => {
     const payload = await req.json().catch(() => ({}))
     const erpConfigId = payload.erp_config_id
     const dryRun = payload.dry_run === true
+
+    // An administrator can pause sending requisitions to SAP (0860).
+    const controls = await loadControls(supabase, tenantId)
+    if (controls.sap_batch_execute.paused && !dryRun) {
+      return new Response(JSON.stringify({
+        status: 'paused',
+        error: `Sending requisitions to SAP is paused by an administrator${controls.sap_batch_execute.reason ? `: ${controls.sap_batch_execute.reason}` : ''}`,
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 423 })
+    }
+
+    const purchasing = await loadPurchasingSettings(supabase, tenantId)
+    if (purchasing.mode === 'RECOMMEND' && !dryRun) {
+      return new Response(JSON.stringify({
+        status: 'recommend_mode',
+        error: 'Purchasing is in Recommend mode: raise approved requisitions in SAP and mark them Raised in SAP',
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 409 })
+    }
 
     // Fetch active ERP config
     let configQuery = supabase.from('erp_configurations').select('*').eq('tenant_id', tenantId)
@@ -82,21 +116,48 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 503 })
     }
 
-    // Fetch approved staged PRs
-    const { data: stagedItems, error: fetchError } = await supabase
+    // Fetch approved staged PRs. In SAP_REQUISITIONS mode only those approved
+    // since the level was switched on; earlier approvals may already have been
+    // raised by hand.
+    const approvedBase = () => supabase
       .from('staged_prs')
       .select('*')
       .eq('tenant_id', tenantId)
       .eq('status', 'approved')
       .eq('execution_mode', 'BATCH')
+      // Store-to-store transfers are not purchase requisitions; the SAP
+      // adapter refuses stock transport orders, so they never go in the batch.
+      .or('fulfillment_method.is.null,fulfillment_method.neq.STO')
       .is('erp_pr_number', null)
-      .order('created_at')
-
+    const cutoff = purchasing.mode === 'SAP_REQUISITIONS' ? purchasing.changedAt : null
+    let itemsQuery = approvedBase()
+    if (cutoff) itemsQuery = itemsQuery.gte('approved_at', cutoff)
+    const { data: stagedItems, error: fetchError } = await itemsQuery.order('created_at')
     if (fetchError) throw fetchError
+
+    let leftForReview = 0
+    if (cutoff) {
+      const { count, error: leftError } = await supabase
+        .from('staged_prs')
+        .select('id', { count: 'exact', head: true })
+        .eq('tenant_id', tenantId)
+        .eq('status', 'approved')
+        .eq('execution_mode', 'BATCH')
+        .or('fulfillment_method.is.null,fulfillment_method.neq.STO')
+        .is('erp_pr_number', null)
+        .or(`approved_at.is.null,approved_at.lt.${cutoff}`)
+      if (leftError) throw leftError
+      leftForReview = count ?? 0
+    }
+    const leftNote = leftForReview
+      ? `${leftForReview} requisition(s) approved before purchasing was switched to SAP requisitions were not sent: mark them Raised in SAP if a buyer already raised them, or reject them so the need is planned again.`
+      : undefined
+
     if (!stagedItems || stagedItems.length === 0) {
       return new Response(JSON.stringify({
         status: 'no_items',
-        message: 'No approved batch items pending execution'
+        message: leftNote ?? 'No approved batch items pending execution',
+        left_for_review: leftForReview,
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 })
     }
 
@@ -130,15 +191,20 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 422 })
     }
 
-    // Storage location is optional for a PR, but if the ledger knows it we pass
-    // it through rather than defaulting.
-    const { data: ledgerRows } = await supabase
-      .from('live_inventory_ledger')
-      .select('sku, sap_storage_loc')
-      .in('sku', [...new Set(stagedItems.map((i: any) => i.sku).filter(Boolean))])
+    // Storage location is optional for a PR. Goods are received into the
+    // plant's sales location (storage_locations.is_sales_location, set on the
+    // Stores admin screen); when none is marked, SAP's default applies.
+    const { data: salesLocRows, error: salesLocError } = await supabase
+      .from('storage_locations')
+      .select('plant_code, code')
+      .eq('tenant_id', tenantId)
+      .eq('is_sales_location', true)
+      .in('plant_code', [...new Set(plantByStore.values())])
 
-    const storageBySku = new Map<string, string>(
-      (ledgerRows ?? []).map((r: any) => [r.sku as string, r.sap_storage_loc as string])
+    if (salesLocError) throw salesLocError
+
+    const storageByPlant = new Map<string, string>(
+      (salesLocRows ?? []).map((r: any) => [r.plant_code as string, r.code as string])
     )
 
     // Idempotency check
@@ -159,7 +225,7 @@ Deno.serve(async (req) => {
       .from('execution_batches')
       .insert({
         tenant_id: tenantId,
-        erp_config_id: config?.id || 'default-mock',
+        erp_config_id: config?.id ?? AdapterFactory.configIdOf(adapter),
         batch_type: 'DAILY_PR_BATCH',
         status: 'running',
         idempotency_key: idempotencyKey,
@@ -177,7 +243,7 @@ Deno.serve(async (req) => {
       stagedPrId: item.id,
       material: item.sku,
       plant: plantByStore.get(item.store_id)!,
-      storageLocation: storageBySku.get(item.sku) ?? '',
+      storageLocation: storageByPlant.get(plantByStore.get(item.store_id)!) ?? '',
       quantity: Number(item.qty_rounded),
       uom: item.uom,
       // No vendor and no price are invented. Both are optional in the
@@ -206,7 +272,8 @@ Deno.serve(async (req) => {
         batch_id: batchRecord.id,
         dry_run: true,
         simulated: adapter.simulated,
-        message: 'Dry run only. No purchase requisitions were created and no document numbers were issued.',
+        message: 'Dry run only. No purchase requisitions were created and no document numbers were issued.' + (leftNote ? ` ${leftNote}` : ''),
+        left_for_review: leftForReview,
         summary: { total: itemsForERP.length, would_submit: itemsForERP.length },
         planned_items: itemsForERP
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 })
@@ -324,6 +391,7 @@ Deno.serve(async (req) => {
         const cat = executorHelper.categorizeError(message)
         if (cat === 'SAP_BUSINESS_ERROR' || cat === 'VALIDATION') {
           await dlq.enqueue(
+            tenantId,
             batchRecord.id,
             stagedItem.id,
             'PurchaseRequisition',
@@ -351,7 +419,9 @@ Deno.serve(async (req) => {
       batch_id: batchRecord.id,
       dry_run: false,
       simulated: adapter.simulated,
-      summary: { total: stagedItems.length, succeeded, failed }
+      summary: { total: stagedItems.length, succeeded, failed },
+      left_for_review: leftForReview,
+      message: leftNote
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 })
 
   } catch (error) {

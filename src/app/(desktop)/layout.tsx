@@ -9,12 +9,16 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { useNavItems } from '@/hooks/useNavItems';
 import { ToastProvider } from '@/hooks/useToast';
+import { AuthGate } from '@/components/domain/AuthGate';
+import { SimulatedDataBanner } from '@/components/domain/SimulatedDataBanner';
 import { StoreSelector } from '@/components/domain/StoreSelector';
 import { SearchModal } from '@/components/ui/SearchModal';
 import { supabase } from '@/lib/supabase';
 import { useI18n, LANGUAGES, LangCode } from '@/lib/i18n';
 import { ROLES } from '@/lib/roles';
 import { setActivityActor, logActivity } from '@/lib/activity-log';
+import { fetchOpenCases, sortCases, CASE_TYPE_LABEL, humanize } from '@/lib/live';
+import { formatAgo } from '@/lib/operations';
 import {
   Search,
   Bell,
@@ -30,21 +34,33 @@ import {
 export default function DesktopLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { role, setRole, density, setDensity, tenantId, activeStoreId } = useStoreContext();
+  const { role, setRole, density, setDensity, tenantId, activeStoreId, verifiedRole, availableStores } = useStoreContext();
+  // Previewing another role's screens is an admin tool. Everyone else sees
+  // their own role only; the server enforces permissions either way.
+  const canPreviewRoles = verifiedRole === 'system_admin' || verifiedRole === 'tenant_admin' || verifiedRole === 'admin';
   const navItems = useNavItems(role);
   const { t, lang, setLang } = useI18n();
 
   // Every audit / transaction log entry carries the signed-in user and active role
   useEffect(() => {
-    setActivityActor('Karthic B', role);
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (cancelled) return;
+      const u = data?.user;
+      const name = (u?.user_metadata?.full_name as string | undefined) || u?.email || 'Unknown user';
+      setCurrentUser({ name, email: u?.email ?? '' });
+      setActivityActor(name, role);
+    });
+    return () => { cancelled = true; };
   }, [role]);
 
   const changeRole = (next: string) => {
-    if (next === role) return;
+    if (next === role || !canPreviewRoles) return;
     logActivity({ module: 'auth', action: 'Role view switched', entity: `${role} → ${next}`, status: 'success', role: next });
     setRole(next);
   };
 
+  const [currentUser, setCurrentUser] = useState<{ name: string; email: string }>({ name: '', email: '' });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -84,32 +100,33 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const [notifications, setNotifications] = useState([
-    {
-      id: 'n-01',
-      title: 'Critical Stockout Imminent',
-      description: 'AirPods Pro (USB-C) at Store 1001 expected runout in 2h 18m.',
-      time: '3 min ago',
-      type: 'critical',
-      href: '/actions',
-    },
-    {
-      id: 'n-02',
-      title: 'FEFO Expiry Action Required',
-      description: 'Organic Fresh Whole Milk 2L (14 units) expires in 24 hours.',
-      time: '18 min ago',
-      type: 'warning',
-      href: '/fefo',
-    },
-    {
-      id: 'n-03',
-      title: 'SAP S/4HANA Batch Synced',
-      description: 'Idempotent Outbox Batch #892 (24 items) posted cleanly.',
-      time: '42 min ago',
-      type: 'healthy',
-      href: '/admin/pos-control-tower',
-    },
-  ]);
+  // Live alerts: the most urgent open cases for the active store.
+  const [notifications, setNotifications] = useState<
+    { id: string; title: string; description: string; time: string; type: 'critical' | 'warning' | 'healthy'; href: string }[]
+  >([]);
+  useEffect(() => {
+    if (!tenantId || !activeStoreId) { setNotifications([]); return; }
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const cases = sortCases(await fetchOpenCases(activeStoreId)).slice(0, 8);
+        if (cancelled) return;
+        setNotifications(cases.map((c) => ({
+          id: c.id,
+          title: `${CASE_TYPE_LABEL[c.case_type] ?? humanize(c.case_type)}${c.sku ? ` · ${c.sku}` : ''}`,
+          description: String(c.recommended_action?.reason ?? c.recommended_action?.action ?? humanize(c.status)).replace(/_/g, ' '),
+          time: formatAgo(c.detected_at),
+          type: c.severity === 'CRITICAL' ? 'critical' : c.severity === 'HIGH' ? 'warning' : 'healthy',
+          href: '/actions',
+        })));
+      } catch {
+        if (!cancelled) setNotifications([]);
+      }
+    };
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [tenantId, activeStoreId]);
 
   const handleSignOut = async () => {
     try {
@@ -161,6 +178,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
   );
 
   return (
+    <AuthGate>
     <ToastProvider>
       <div className="flex h-screen w-screen overflow-hidden bg-[#F7F8FA] text-[#101828] font-sans antialiased">
         
@@ -196,14 +214,14 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                 onChange={(e) => changeRole(e.target.value)}
                 className="bg-white border border-[#D0D5DD] text-[10px] font-bold rounded px-1.5 py-0.5 text-[#101828] cursor-pointer"
               >
-                {ROLES.map((r) => (
+                {ROLES.filter((r) => canPreviewRoles || r.key === role).map((r) => (
                   <option key={r.key} value={r.key}>{r.label}</option>
                 ))}
               </select>
             </div>
             <div className="flex items-center justify-between text-[#98A2B3] text-[10px] font-mono">
               <span>Tenant</span>
-              <span>{tenantId || '(tenant not set)'}</span>
+              <span>{tenantId ? `${availableStores.length} store${availableStores.length === 1 ? '' : 's'}` : '(tenant not set)'}</span>
             </div>
           </div>
         </aside>
@@ -249,7 +267,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                     onChange={(e) => changeRole(e.target.value)}
                     className="bg-white border border-[#D0D5DD] text-xs font-bold rounded px-2 py-1 text-[#101828]"
                   >
-                {ROLES.map((r) => (
+                {ROLES.filter((r) => canPreviewRoles || r.key === role).map((r) => (
                   <option key={r.key} value={r.key}>{r.label}</option>
                 ))}
                   </select>
@@ -409,7 +427,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                   className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-[#14706B]/30 transition-all cursor-pointer"
                 >
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-[#14706B] to-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                    KB
+                    {(currentUser.name || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?'}
                   </div>
                 </button>
 
@@ -417,8 +435,8 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                 {profileOpen && (
                   <div className="absolute right-0 mt-2 w-60 sm:w-64 bg-white rounded-2xl shadow-2xl border border-[#E4E7EC] p-3 space-y-3 z-50 animate-in fade-in zoom-in-95 duration-100">
                     <div className="p-2 border-b border-[#EAECF0] space-y-1">
-                      <p className="font-bold text-xs text-[#101828]">Karthic B</p>
-                      <p className="text-[11px] font-mono text-[#667085] truncate">bkarthic98@gmail.com</p>
+                      <p className="font-bold text-xs text-[#101828]">{currentUser.name}</p>
+                      <p className="text-[11px] font-mono text-[#667085] truncate">{currentUser.email}</p>
                       <div className="pt-1">
                         <span className="text-[9px] font-bold font-mono px-2 py-0.5 rounded bg-[#E8F4F3] text-[#14706B] uppercase">
                           {role.replace(/_/g, ' ')}
@@ -463,7 +481,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
 
           {/* Dynamic Page Workspace with Responsive Padding */}
           <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 bg-[#F7F8FA]">
-            <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6">{children}</div>
+            <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6"><SimulatedDataBanner />{children}</div>
           </main>
         </div>
 
@@ -471,5 +489,6 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
         <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
       </div>
     </ToastProvider>
+    </AuthGate>
   );
 }

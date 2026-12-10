@@ -1,169 +1,106 @@
 // /supabase/functions/_shared/reorder-engine/velocity-calculator.ts
+//
+// Daily sales velocity for one store × material from the canonical event
+// ledger. The maths lives in ../demand/sales-history.ts (pure, unit-tested).
+
+import {
+  buildDailyHistory,
+  computeVelocity,
+  fetchDailySales,
+  fetchStockoutDays,
+} from "../demand/sales-history.ts";
 
 export interface VelocityInput {
   tenantId: string;
   storeId: string;
   materialId: string;
   lookbackDays: number;
-  smoothingFactor: number; // α for exponential smoothing
+  /** Kept for interface compatibility; the mean over in-stock days is used. */
+  smoothingFactor?: number;
 }
 
 export interface VelocityResult {
+  /** Units sold ÷ all calendar days in the window (not corrected for stockouts). */
   baseVelocityDaily: number;
+  /** Units sold on in-stock days ÷ in-stock days (stockout-corrected). */
   adjustedVelocityDaily: number;
+  /** Days with at least one sale. */
   dataPoints: number;
   stockoutDays: number;
+  /** In-stock days the average is based on. */
+  inStockDays: number;
   coefficientOfVariation: number;
   trendPct: number | null;
+  /** True when the sales read hit the page limit (velocity understated). */
+  truncated: boolean;
+  /** First and last calendar day (UTC, YYYY-MM-DD) of the window used. */
+  periodStart: string;
+  periodEnd: string;
 }
 
+const DAY_MS = 86_400_000;
+
 export class VelocityCalculator {
+  // deno-lint-ignore no-explicit-any
   constructor(private supabase: any) {}
 
   async calculate(input: VelocityInput): Promise<VelocityResult> {
-    const { tenantId, storeId, materialId, lookbackDays } = input;
-    
-    const periodStart = new Date(Date.now() - lookbackDays * 86400000).toISOString();
-    
-    // 1. Fetch material SKU for inventory_movements lookup
-    const { data: mat } = await this.supabase
-      .from('material_master')
-      .select('sku')
-      .eq('id', materialId)
-      .single();
+    const { tenantId, storeId, materialId } = input;
+    const lookbackDays = Math.max(1, Math.floor(input.lookbackDays));
 
-    const sku = mat?.sku;
-    if (!sku) {
-      return {
-        baseVelocityDaily: 0,
-        adjustedVelocityDaily: 0,
-        dataPoints: 0,
-        stockoutDays: 0,
-        coefficientOfVariation: 0,
-        trendPct: null
-      };
-    }
+    // Complete days only: today is partial and would bias velocity down.
+    const now = new Date();
+    const until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 1);
+    const since = new Date(until.getTime() + 1 - lookbackDays * DAY_MS);
 
-    // 2. Fetch daily sales aggregates from inventory_movements
-    const { data: dailySales, error } = await this.supabase
-      .from('inventory_movements')
-      .select('created_at, quantity')
-      .eq('tenant_id', tenantId)
-      .eq('store_id', storeId)
-      .eq('sku', sku)
-      .eq('movement_type', 'SALE')
-      .gte('created_at', periodStart)
-      .order('created_at', { ascending: true });
+    const q = { tenantId, locationId: storeId, materialId, since };
+    const [{ byDate, truncated }, stockouts] = await Promise.all([
+      fetchDailySales(this.supabase, { ...q, until }),
+      fetchStockoutDays(this.supabase, q),
+    ]);
+    const history = buildDailyHistory(byDate, stockouts, since, until);
+    const stats = computeVelocity(history);
 
-    if (error) console.warn('[VelocityCalculator] Daily sales query warning:', error.message);
-
-    // 3. Fetch stock baselines for the same period to detect stockouts
-    const { data: baselineHistory } = await this.supabase
-      .from('stock_baselines')
-      .select('last_synced_at, qty_unrestricted')
-      .eq('tenant_id', tenantId)
-      .eq('store_id', storeId)
-      .eq('material_id', materialId)
-      .gte('last_synced_at', periodStart);
-
-    // 4. Aggregate by day
-    const salesByDay = this.aggregateByDay(dailySales || []);
-    const baselineByDay = this.aggregateBaselineByDay(baselineHistory || []);
-
-    const days = lookbackDays;
-    let totalUnits = 0;
-    let activeDays = 0;
-    let stockoutDays = 0;
-    const dailyRates: number[] = [];
-
-    for (let i = 0; i < days; i++) {
-      const date = new Date(Date.now() - i * 86400000).toISOString().split('T')[0];
-      const daySales = salesByDay[date] || 0;
-      const dayBaseline = baselineByDay[date];
-
-      // Stockout detection: if baseline was 0 or very low, don't count as zero demand
-      const wasStockout = dayBaseline !== undefined && dayBaseline <= 1;
-      
-      if (wasStockout) {
-        stockoutDays++;
-        continue;
-      }
-
-      if (daySales > 0) {
-        totalUnits += Math.abs(daySales);
-        activeDays++;
-      }
-      
-      dailyRates.push(Math.abs(daySales));
-    }
-
-    // 5. Calculate base velocity
-    const effectiveDays = activeDays;
-    const baseVelocity = effectiveDays > 0 ? totalUnits / effectiveDays : (totalUnits / (days || 1));
-
-    // 6. Adjust for stockout bias
-    const stockoutCorrectionFactor = (effectiveDays > 0 && days > 0) ? (days / Math.max(1, effectiveDays)) : 1;
-    const adjustedVelocity = baseVelocity * Math.min(stockoutCorrectionFactor, 2.0); // Cap at 2x
-
-    // 7. Statistical measures
-    const mean = dailyRates.length > 0 ? dailyRates.reduce((a, b) => a + b, 0) / dailyRates.length : 0;
-    const variance = dailyRates.length > 0 ? dailyRates.reduce((sum, val) => sum + Math.pow(val - mean, 2), 0) / dailyRates.length : 0;
-    const stdDev = Math.sqrt(variance);
-    const cv = mean > 0 ? stdDev / mean : 0;
-
-    // 8. Trend vs previous period
-    const prevPeriodVelocity = await this.getPreviousPeriodVelocity(tenantId, storeId, materialId, lookbackDays);
-    const trendPct = prevPeriodVelocity ? ((adjustedVelocity - prevPeriodVelocity) / prevPeriodVelocity) * 100 : null;
+    const prev = await this.getPreviousPeriodVelocity(tenantId, storeId, materialId, since, lookbackDays);
+    const trendPct = prev != null && prev > 0
+      ? Math.round(((stats.velocityDaily - prev) / prev) * 10000) / 100
+      : null;
 
     return {
-      baseVelocityDaily: parseFloat(baseVelocity.toFixed(4)),
-      adjustedVelocityDaily: parseFloat(adjustedVelocity.toFixed(4)),
-      dataPoints: activeDays,
-      stockoutDays,
-      coefficientOfVariation: parseFloat(cv.toFixed(4)),
-      trendPct: trendPct ? parseFloat(trendPct.toFixed(2)) : null
+      baseVelocityDaily: history.length ? Math.round((stats.totalUnits / history.length) * 10000) / 10000 : 0,
+      adjustedVelocityDaily: stats.velocityDaily,
+      dataPoints: stats.sellingDays,
+      stockoutDays: stats.stockoutDays,
+      inStockDays: stats.inStockDays,
+      coefficientOfVariation: stats.coefficientOfVariation,
+      trendPct,
+      truncated,
+      periodStart: since.toISOString().slice(0, 10),
+      periodEnd: until.toISOString().slice(0, 10),
     };
   }
 
-  private aggregateByDay(records: any[]): Record<string, number> {
-    const map: Record<string, number> = {};
-    for (const r of records) {
-      const date = r.created_at.split('T')[0];
-      map[date] = (map[date] || 0) + Math.abs(r.quantity);
-    }
-    return map;
-  }
-
-  private aggregateBaselineByDay(records: any[]): Record<string, number> {
-    const map: Record<string, number> = {};
-    for (const r of records) {
-      const date = r.last_synced_at.split('T')[0];
-      map[date] = r.qty_unrestricted;
-    }
-    return map;
-  }
-
+  /** Velocity recorded for the window immediately before this one, if any. */
   private async getPreviousPeriodVelocity(
-    tenantId: string, 
-    storeId: string, 
+    tenantId: string,
+    storeId: string,
     materialId: string,
-    lookbackDays: number
+    windowStart: Date,
+    lookbackDays: number,
   ): Promise<number | null> {
-    const prevPeriodEnd = new Date(Date.now() - lookbackDays * 86400000).toISOString();
-    const prevPeriodStart = new Date(Date.now() - 2 * lookbackDays * 86400000).toISOString();
-
+    const prevEnd = new Date(windowStart.getTime() - 1).toISOString().slice(0, 10);
+    const prevStart = new Date(windowStart.getTime() - lookbackDays * DAY_MS).toISOString().slice(0, 10);
     const { data } = await this.supabase
       .from('sales_velocity')
       .select('adjusted_velocity_daily')
       .eq('tenant_id', tenantId)
       .eq('store_id', storeId)
       .eq('material_id', materialId)
-      .gte('calculated_at', prevPeriodStart)
-      .lte('calculated_at', prevPeriodEnd)
+      .gte('period_end', prevStart)
+      .lte('period_end', prevEnd)
       .order('calculated_at', { ascending: false })
       .limit(1)
       .maybeSingle();
-
-    return data?.adjusted_velocity_daily || null;
+    return data?.adjusted_velocity_daily != null ? Number(data.adjusted_velocity_daily) : null;
   }
 }

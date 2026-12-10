@@ -7,6 +7,8 @@
 // reorder points. This version uses both sources of variation explicitly and
 // fails loudly on invalid inputs instead of returning a plausible NaN.
 
+import { serviceLevelZ } from '../utils/stats.ts';
+
 export interface SafetyStockInput {
   forecastVelocityDaily: number;
   leadTimeDays: number;
@@ -81,13 +83,6 @@ export class SafetyStockFormula {
   }
 
   private getZScore(serviceLevelPct: number): number {
-    if (serviceLevelPct >= 99.9) return 3.09;
-    if (serviceLevelPct >= 99.5) return 2.58;
-    if (serviceLevelPct >= 99.0) return 2.33;
-    if (serviceLevelPct >= 98.0) return 2.05;
-    if (serviceLevelPct >= 97.0) return 1.88;
-    if (serviceLevelPct >= 95.0) return 1.65;
-    if (serviceLevelPct >= 90.0) return 1.28;
-    return 1.0;
+    return serviceLevelZ(serviceLevelPct);
   }
 }

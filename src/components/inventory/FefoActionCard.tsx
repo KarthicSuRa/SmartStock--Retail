@@ -12,7 +12,7 @@ interface Props {
     remaining_qty: number;
     days_until_expiry: number;
     excess_at_risk: number;
-    value_at_risk: number;
+    value_at_risk: number | null;
     priority: string;
     targets: Array<{ store_id: string; store_name: string; transfer_qty: number }>;
   };
@@ -52,7 +52,7 @@ export function FefoActionCard({ item, onTransfer }: Props) {
             </div>
             <div>
               <p className="text-slate-500">Write-off Value</p>
-              <p className="font-bold text-red-600">€{(item.value_at_risk || 0).toFixed(0)}</p>
+              <p className="font-bold text-red-600">{item.value_at_risk != null ? `€${item.value_at_risk.toFixed(0)}` : "No price"}</p>
             </div>
           </div>
         </div>

@@ -1,26 +1,60 @@
 'use client';
 
 // /src/components/domain/ActivityLogView.tsx
-// Shared view for the Audit Log (who / what / when) and Transaction Success & Error Logs (per module).
+// Shared view for the Audit Log (who / what / when, from audit_log) and the
+// Transaction Success & Error Log (per module, from transaction_log). Live,
+// last 30 days, limited to the user's tenant by row-level security.
 
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Search, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { ExportMenu } from '@/components/ui/ExportMenu';
 import { BarChart, STATUS_COLORS } from '@/components/ui/Charts';
-import { activityStore, ActivityEntry, LOG_MODULES, moduleLabel } from '@/lib/activity-log';
+import { ActivityEntry, LOG_MODULES, moduleLabel } from '@/lib/activity-log';
+import { supabase } from '@/lib/supabase';
+import { fetchAllRows, useLive } from '@/lib/live';
+import { useStoreContext } from '@/hooks/useStoreContext';
+import { ErrorBanner, Loading } from '@/components/ui/Live';
 import { formatTs } from '@/lib/local-store';
 import { roleLabel } from '@/lib/roles';
 import { useI18n } from '@/lib/i18n';
 
 const STATUS_BADGE: Record<ActivityEntry['status'], 'healthy' | 'critical' | 'warning'> = { success: 'healthy', error: 'critical', warning: 'warning' };
 
+const DAYS = 30;
+const asStatus = (v: string | null | undefined): ActivityEntry['status'] => (v === 'error' || v === 'warning' ? v : 'success');
+
+async function fetchEntries(mode: 'audit' | 'transactions'): Promise<ActivityEntry[]> {
+  const since = new Date(Date.now() - DAYS * 86400_000).toISOString();
+  if (mode === 'audit') {
+    const rows = await fetchAllRows<any>((from, to) => supabase.from('audit_log')
+      .select('id, occurred_at, actor_user_id, actor_name, actor_role, module_key, action, entity_label, entity_id, outcome, message')
+      .gte('occurred_at', since).order('occurred_at', { ascending: false }).range(from, to) as any, 5000);
+    return rows.map((r) => ({
+      id: `a${r.id}`, ts: r.occurred_at, actor: r.actor_name ?? 'Unknown', role: r.actor_role ?? (r.actor_user_id ? '' : 'system'),
+      source: r.actor_user_id ? 'user' : 'system', module: r.module_key, action: r.action, entity: r.entity_label ?? '',
+      status: asStatus(r.outcome), message: r.message ?? undefined, ref: r.entity_id ?? undefined,
+    }));
+  }
+  const rows = await fetchAllRows<any>((from, to) => supabase.from('transaction_log')
+    .select('id, occurred_at, module_key, transaction_type, reference, source, actor_name, outcome, error_code, message, duration_ms, retry_count')
+    .gte('occurred_at', since).order('occurred_at', { ascending: false }).range(from, to) as any, 5000);
+  return rows.map((r) => ({
+    id: `t${r.id}`, ts: r.occurred_at, actor: r.actor_name ?? (r.source === 'user' ? 'Unknown user' : 'System'), role: r.source === 'user' ? '' : 'system',
+    source: r.source === 'user' ? 'user' : 'system', module: r.module_key, action: r.transaction_type, entity: r.reference ?? '',
+    status: asStatus(r.outcome), ref: r.reference ?? undefined, durationMs: r.duration_ms ?? undefined,
+    message: [r.error_code, r.message, r.retry_count ? `${r.retry_count} retr${r.retry_count === 1 ? 'y' : 'ies'}` : null].filter(Boolean).join(' · ') || undefined,
+  }));
+}
+
 export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
-  const [entries] = activityStore.useStore();
+  const { tenantId } = useStoreContext();
+  const live = useLive(() => fetchEntries(mode), [mode], [] as ActivityEntry[], Boolean(tenantId));
+  const entries = live.data;
   const { t } = useI18n();
   const [module, setModule] = useState('all');
   const [status, setStatus] = useState<'all' | ActivityEntry['status']>('all');
-  const [source, setSource] = useState<'all' | 'user' | 'system'>(mode === 'audit' ? 'user' : 'all');
+  const [source, setSource] = useState<'all' | 'user' | 'system'>('all');
   const [actor, setActor] = useState('all');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -50,12 +84,13 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
   }, [entries]);
 
   const totals = rows.reduce((acc, e) => ({ ...acc, [e.status]: acc[e.status] + 1 }), { success: 0, error: 0, warning: 0 } as Record<ActivityEntry['status'], number>);
-  const summaryModules = LOG_MODULES.filter((m) => summary[m.key]);
+  const moduleKeys = Array.from(new Set([...LOG_MODULES.map((m) => m.key), ...Object.keys(summary)]));
+  const summaryModules = moduleKeys.filter((k) => summary[k]).map((k) => ({ key: k, label: moduleLabel(k) }));
 
   const columns = [
     { header: 'Timestamp (UTC)', value: (e: ActivityEntry) => formatTs(e.ts) },
     { header: 'Actor', value: (e: ActivityEntry) => e.actor },
-    { header: 'Role', value: (e: ActivityEntry) => (e.role === 'system' ? 'System' : roleLabel(e.role)) },
+    { header: 'Role', value: (e: ActivityEntry) => (e.role === 'system' ? 'System' : e.role ? roleLabel(e.role) : '') },
     { header: 'Source', value: (e: ActivityEntry) => e.source },
     { header: 'Module', value: (e: ActivityEntry) => moduleLabel(e.module) },
     { header: 'Action', value: (e: ActivityEntry) => e.action },
@@ -68,8 +103,12 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
 
   const sel = 'border border-[#D0D5DD] rounded-lg text-xs px-2 py-2 bg-white';
 
+  if (live.error) return <ErrorBanner error={live.error} onRetry={live.refresh} />;
+  if (live.loading && entries.length === 0) return <Loading />;
+
   return (
     <div className="space-y-4">
+      <p className="text-[11px] text-[#667085]">Last {DAYS} days · {entries.length.toLocaleString()} entries{entries.length >= 5000 ? ' (newest 5,000)' : ''}. <button className="text-[#14706B] font-semibold" onClick={live.refresh}>Refresh</button></p>
       <div className="grid grid-cols-3 gap-3">
         <SummaryTile icon={CheckCircle2} label={t('Success')} value={totals.success} tone="text-[#027A48]" onClick={() => setStatus(status === 'success' ? 'all' : 'success')} active={status === 'success'} />
         <SummaryTile icon={XCircle} label={t('Error')} value={totals.error} tone="text-[#B42318]" onClick={() => setStatus(status === 'error' ? 'all' : 'error')} active={status === 'error'} />
@@ -79,7 +118,7 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
       {mode === 'transactions' && (
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
           <div className="op-card bg-white p-4 lg:col-span-3">
-            <h3 className="text-xs font-semibold text-[#101828] uppercase tracking-wider mb-2">Outcomes by module (all time)</h3>
+            <h3 className="text-xs font-semibold text-[#101828] uppercase tracking-wider mb-2">Outcomes by module (last 30 days)</h3>
             <BarChart
               ariaLabel="Success, error and warning counts by module"
               labels={summaryModules.map((m) => m.label)}
@@ -131,7 +170,7 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
             </div>
             <select value={module} onChange={(e) => setModule(e.target.value)} className={sel} aria-label="Module">
               <option value="all">{t('All')} modules</option>
-              {LOG_MODULES.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+              {moduleKeys.map((k) => <option key={k} value={k}>{moduleLabel(k)}</option>)}
             </select>
             <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={sel} aria-label="Outcome">
               <option value="all">{t('All')} outcomes</option>
@@ -177,7 +216,7 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
                     <td className="py-2.5 px-3 font-mono text-[#667085] whitespace-nowrap">{formatTs(e.ts)}</td>
                     <td className="py-2.5 px-3">
                       <div className="font-semibold text-[#101828]">{e.actor}</div>
-                      <div className="text-[10px] text-[#667085]">{e.role === 'system' ? 'System' : roleLabel(e.role)}</div>
+                      <div className="text-[10px] text-[#667085]">{e.role === 'system' ? 'System' : e.role ? roleLabel(e.role) : ''}</div>
                     </td>
                     <td className="py-2.5 px-3 text-[#475467]">{moduleLabel(e.module)}</td>
                     <td className="py-2.5 px-3 text-[#344054]">

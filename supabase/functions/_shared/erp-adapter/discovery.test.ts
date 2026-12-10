@@ -23,12 +23,12 @@ const V2_METADATA = `<?xml version="1.0" encoding="utf-8"?>
     <NavigationProperty Name="to_Description" Relationship="TEST.X"/>
     <NavigationProperty Name="to_Plant" Relationship="TEST.Y"/>
    </EntityType>
-   <EntityType Name="A_MaterialStock">
+   <EntityType Name="A_MatlStkInAcctMod">
     <Property Name="Material" Type="Edm.String"/>
     <Property Name="Plant" Type="Edm.String"/>
     <Property Name="StorageLocation" Type="Edm.String"/>
     <Property Name="InventoryStockType" Type="Edm.String"/>
-    <NavigationProperty Name="to_MatlStkInAcctMod" Relationship="TEST.X"/>
+    <Property Name="MatlWrhsStkQtyInMatlBaseUnit" Type="Edm.Decimal"/>
    </EntityType>
    <EntityType Name="A_MaterialDocumentHeader">
     <Property Name="PostingDate" Type="Edm.DateTime"/>
@@ -62,7 +62,7 @@ const V2_METADATA = `<?xml version="1.0" encoding="utf-8"?>
    </EntityType>
    <EntityContainer Name="TEST_Entities">
     <EntitySet Name="A_Product" EntityType="TEST.A_Product"/>
-    <EntitySet Name="A_MaterialStock" EntityType="TEST.A_MaterialStock"/>
+    <EntitySet Name="A_MatlStkInAcctMod" EntityType="TEST.A_MatlStkInAcctMod"/>
     <EntitySet Name="A_MaterialDocumentHeader" EntityType="TEST.A_MaterialDocumentHeader"/>
     <EntitySet Name="A_PurchaseRequisitionHeader" EntityType="TEST.A_PurchaseRequisitionHeader"/>
     <EntitySet Name="A_PurchaseOrder" EntityType="TEST.A_PurchaseOrder"/>
@@ -88,7 +88,7 @@ class FakeClient implements DiscoveryHttpClient {
     }
     let rows: any[] = [{}];
     if (path.includes("A_Product")) rows = [{ Product: "10000001", BaseUnit: "PC", EAN: "4000000000000" }];
-    if (path.includes("A_MaterialStock")) rows = [{ Plant: "1001", StorageLocation: "0001" }];
+    if (path.includes("A_MatlStkInAcctMod")) rows = [{ Plant: "1001", StorageLocation: "0001" }];
     if (path.includes("A_Supplier")) rows = [{ Supplier: "V001", SupplierName: "Vendor", Currency: "EUR" }];
     return {
       status: 200,

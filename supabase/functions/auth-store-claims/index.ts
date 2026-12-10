@@ -3,6 +3,8 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { requireAuth, authFailureResponse } from "../_shared/security/require-auth.ts"
+import { issueClaims } from "../_shared/auth/claims.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +16,25 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  // Callers: the service role (login hook / admin tooling), or a signed-in user
+  // refreshing their OWN claims. Tenant access is only granted from an existing
+  // user_tenant_memberships row; the request can never choose a tenant freely.
+  const auth = await requireAuth(req, { allowService: true })
+  if (!auth.ok && auth.status !== 403) return authFailureResponse(auth, corsHeaders)
+  let callerUserId: string | null = null
+  let isService = false
+  if (auth.ok) {
+    isService = auth.ctx.kind === 'service'
+    callerUserId = auth.ctx.userId ?? null
+  } else {
+    // 403 = valid user whose account has no tenant yet; identify them directly.
+    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+    const anon = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!)
+    const { data } = await anon.auth.getUser(token)
+    if (!data?.user) return authFailureResponse(auth, corsHeaders)
+    callerUserId = data.user.id
+  }
+
   try {
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
@@ -23,6 +44,13 @@ Deno.serve(async (req) => {
     const payload = await req.json()
     const { user_id, tenant_id } = payload
 
+    if (!isService && user_id !== callerUserId) {
+      return new Response(JSON.stringify({ error: 'Forbidden: users may only refresh their own claims' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 403
+      })
+    }
+
     if (!user_id || !tenant_id) {
       return new Response(JSON.stringify({ error: 'user_id and tenant_id are required' }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -30,49 +58,13 @@ Deno.serve(async (req) => {
       })
     }
 
-    const { data: assignments, error: assignError } = await supabase
-      .from('user_store_assignments')
-      .select('store_id, access_level, can_approve_pr, can_execute_emergency_po, can_adjust_safety_stock')
-      .eq('user_id', user_id)
-      .eq('tenant_id', tenant_id)
-
-    if (assignError) throw assignError
-
-    const { data: membership } = await supabase
-      .from('user_tenant_memberships')
-      .select('primary_role_id, tenant_roles:primary_role_id (role_name, can_view_all_stores, can_access_audit_log, can_view_financial_yield)')
-      .eq('user_id', user_id)
-      .eq('tenant_id', tenant_id)
-      .maybeSingle()
-
-    const storeClaims = assignments?.map(a => ({
-      store_id: a.store_id,
-      level: a.access_level,
-      perms: {
-        approve: a.can_approve_pr,
-        emergency: a.can_execute_emergency_po,
-        adjust_safety: a.can_adjust_safety_stock
-      }
-    })) || []
-
-    const claims = {
-      tenant_id,
-      role: membership?.tenant_roles?.role_name || 'floor_staff',
-      stores: storeClaims,
-      global_perms: {
-        view_all: membership?.tenant_roles?.can_view_all_stores || false,
-        audit: membership?.tenant_roles?.can_access_audit_log || false,
-        financials: membership?.tenant_roles?.can_view_financial_yield || false
-      },
-      issued_at: Date.now()
+    const issued = await issueClaims(supabase, user_id, tenant_id)
+    if (!issued.ok) {
+      return new Response(JSON.stringify({ error: issued.error }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: issued.status
+      })
     }
-
-    const { error: updateError } = await supabase.auth.admin.updateUserById(
-      user_id,
-      { app_metadata: { live_retail_claims: claims } }
-    )
-
-    if (updateError) throw updateError
 
     await supabase.from('audit_sessions').insert({
       tenant_id,
@@ -83,8 +75,8 @@ Deno.serve(async (req) => {
 
     return new Response(JSON.stringify({
       status: 'claims_enriched',
-      stores_assigned: storeClaims.length,
-      role: claims.role
+      stores_assigned: issued.stores,
+      role: issued.role
     }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 200 })
 
   } catch (error) {

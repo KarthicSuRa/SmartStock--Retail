@@ -35,6 +35,12 @@ export class AdapterFactory {
     return config;
   }
 
+  /** The erp_configurations id behind an adapter; null for the local mock fallback. */
+  static configIdOf(adapter: IERPAdapter): string | null {
+    const id = (adapter as unknown as { config?: { id?: string } }).config?.id ?? null;
+    return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id : null;
+  }
+
   static createAdapter(config: ERPConfig): IERPAdapter {
     switch (config.erp_type) {
       case 'sap_s4hana':
@@ -65,11 +71,19 @@ export class AdapterFactory {
       .single();
 
     if (error || !data) {
-      // Fall back to MockAdapter if no explicit DB config found or for default single-tenant setups
-      console.warn(`No active ERP configuration found for tenant ${tenantId}. Falling back to Mock ERP adapter.`);
+      // The mock adapter returns invented materials and stock. Using it silently
+      // would write fake data into tables that are meant to mirror SAP, so it
+      // is only allowed when explicitly enabled for local development.
+      if (Deno.env.get('ALLOW_MOCK_ERP') !== 'true') {
+        throw new SapConfigurationError(
+          `No active SAP connection is configured for tenant ${tenantId}. Create and activate an erp_configurations row ` +
+          `(run erp-preflight first). Set ALLOW_MOCK_ERP=true only on local development projects to use the mock adapter.`,
+        );
+      }
+      console.warn(`No active ERP configuration found for tenant ${tenantId}. ALLOW_MOCK_ERP=true: using the Mock ERP adapter.`);
       const defaultConfig: ERPConfig = {
         id: 'default-mock',
-        tenant_id: tenantId || 'default-tenant',
+        tenant_id: tenantId,
         erp_type: 'mock',
         base_url: 'https://mock-erp.local',
         auth_method: 'basic',

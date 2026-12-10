@@ -1,160 +1,79 @@
-// /src/app/(dashboard)/manager/page.tsx
-
 'use client';
 
-import React, { useState } from 'react';
-import { useStoreContext } from '@/hooks/useStoreContext';
-import { useRealtimeInventory } from '@/hooks/useRealtimeInventory';
-import { useExecutiveAnalytics } from '@/hooks/useExecutiveAnalytics';
-import { AlertCard } from '@/components/alerts/AlertCard';
-import { BottomNav } from '@/components/layout/BottomNav';
-import Link from 'next/link';
-import { Package, TrendingUp, AlertTriangle, DollarSign } from 'lucide-react';
+// /src/app/(dashboard)/manager/page.tsx
+// Manager overview on the phone: live figures for the active store and the
+// health of every store the manager can see.
 
-export default function ManagerDashboardPage() {
-  const { tenantId, perms } = useStoreContext();
-  const { items: criticalItems } = useRealtimeInventory({ status: ['CRITICAL_RISK'] });
-  const { totalProtected, avgYield, storeHealth } = useExecutiveAnalytics(tenantId || 'default-tenant');
-  const [activeTab, setActiveTab] = useState<'alerts' | 'analytics' | 'stores'>('alerts');
+import React from 'react';
+import Link from 'next/link';
+import { useStoreContext } from '@/hooks/useStoreContext';
+import { Stat, ErrorBanner, Loading, NoStore } from '@/components/ui/Live';
+import { useLive, eur } from '@/lib/live';
+import { fetchStoreHealth, StoreHealthRow } from '@/lib/analytics';
+import { fetchAlerts } from '@/lib/procurement';
+import { Bell, Package, BarChart3, ChevronRight } from 'lucide-react';
+
+export default function ManagerHomePage() {
+  const { tenantId, activeStoreId, activeStoreName } = useStoreContext();
+  const { data, loading, error, refresh } = useLive(async () => {
+    const [stores, alerts] = await Promise.all([fetchStoreHealth(), fetchAlerts(activeStoreId, ['open', 'acknowledged'])]);
+    return { stores, alerts };
+  }, [activeStoreId], { stores: [] as StoreHealthRow[], alerts: [] as Awaited<ReturnType<typeof fetchAlerts>> }, Boolean(tenantId));
+
+  if (!tenantId) return <NoStore />;
+  const here = data.stores.find((s) => s.store_id === activeStoreId);
+  const critical = data.alerts.filter((a) => a.severity === 'critical').length;
+
+  const links = [
+    { href: '/manager/alerts', label: 'Alerts and approvals', hint: `${data.alerts.length} open alerts · ${here?.awaitingApproval ?? 0} to approve`, icon: Bell },
+    { href: '/manager/procurement', label: 'Procurement', hint: here?.awaitingApproval ? `${eur(here.awaitingApprovalValue)} awaiting approval` : 'Requisitions and SAP batches', icon: Package },
+    { href: '/manager/analytics', label: 'Performance', hint: 'Replenishment, vendors, counts, expiry', icon: BarChart3 },
+  ];
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24">
-      <header className="bg-white border-b px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Manager Dashboard</h1>
-            <p className="text-sm text-slate-500">Real-time store operations & inventory overview</p>
-          </div>
-          <Link href="/manager/procurement" className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-semibold flex items-center gap-2">
-            <Package className="w-4 h-4" />
-            Procurement Center
-          </Link>
-        </div>
-      </header>
-
-      <div className="p-6 space-y-6 max-w-7xl mx-auto">
-        {/* KPI Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-white rounded-xl border border-slate-200 p-4">
-            <div className="flex items-center justify-between text-slate-500 text-sm font-medium">
-              <span>Critical Alerts</span>
-              <AlertTriangle className="w-4 h-4 text-red-500" />
-            </div>
-            <div className="text-3xl font-bold text-red-600 mt-2">{criticalItems.length}</div>
-            <p className="text-xs text-slate-500 mt-1">SKUs below safety stock</p>
+    <div className="space-y-3">
+      <div>
+        <h1 className="text-base font-semibold">Manager</h1>
+        <p className="text-xs text-[#667085]">{activeStoreName}</p>
+      </div>
+      <ErrorBanner error={error} onRetry={refresh} />
+      {loading && !data.stores.length ? <Loading /> : (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <Stat label="Critical alerts" value={critical} tone={critical ? 'critical' : 'good'} />
+            <Stat label="Items at risk" value={here?.atRisk ?? 0} tone={here?.atRisk ? 'warning' : 'good'} />
+            <Stat label="Open actions" value={here?.openCases ?? 0} />
+            <Stat label="SAP differences" value={here?.sapDifferences ?? 0} tone={here?.sapDifferences ? 'critical' : 'good'} />
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-4">
-            <div className="flex items-center justify-between text-slate-500 text-sm font-medium">
-              <span>Protected Revenue</span>
-              <DollarSign className="w-4 h-4 text-green-500" />
-            </div>
-            <div className="text-3xl font-bold text-slate-900 mt-2">
-              €{totalProtected.toLocaleString('en-US', { maximumFractionDigits: 0 })}
-            </div>
-            <p className="text-xs text-slate-500 mt-1">Stockout prevention value</p>
-          </div>
-
-          <div className="bg-white rounded-xl border border-slate-200 p-4">
-            <div className="flex items-center justify-between text-slate-500 text-sm font-medium">
-              <span>Prevention Yield</span>
-              <TrendingUp className="w-4 h-4 text-blue-500" />
-            </div>
-            <div className="text-3xl font-bold text-slate-900 mt-2">{avgYield.toFixed(1)}%</div>
-            <p className="text-xs text-slate-500 mt-1">Avg. alert-to-action yield</p>
-          </div>
-
-          <div className="bg-white rounded-xl border border-slate-200 p-4">
-            <div className="flex items-center justify-between text-slate-500 text-sm font-medium">
-              <span>Pending Procurement</span>
-              <Package className="w-4 h-4 text-amber-500" />
-            </div>
-            <div className="text-3xl font-bold text-slate-900 mt-2">
-              {storeHealth.reduce((sum, s) => sum + (s.pending_procurement_value || 0), 0) > 0 ? '€14,500' : '€0'}
-            </div>
-            <p className="text-xs text-slate-500 mt-1">Staged PR total value</p>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="flex border-b border-slate-200 gap-6">
-          <button
-            onClick={() => setActiveTab('alerts')}
-            className={`pb-3 text-sm font-semibold border-b-2 ${activeTab === 'alerts' ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500'}`}
-          >
-            Active Alerts ({criticalItems.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('analytics')}
-            className={`pb-3 text-sm font-semibold border-b-2 ${activeTab === 'analytics' ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500'}`}
-          >
-            Executive Analytics
-          </button>
-          <button
-            onClick={() => setActiveTab('stores')}
-            className={`pb-3 text-sm font-semibold border-b-2 ${activeTab === 'stores' ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500'}`}
-          >
-            Store Health ({storeHealth.length})
-          </button>
-        </div>
-
-        {/* Tab Contents */}
-        {activeTab === 'alerts' && (
-          <div className="space-y-4">
-            {criticalItems.length === 0 ? (
-              <div className="text-center py-12 bg-white rounded-xl border border-slate-200">
-                <p className="text-slate-500">No critical alerts. All store stock healthy.</p>
-              </div>
-            ) : (
-              criticalItems.map((item) => (
-                <AlertCard key={item.sku} item={item} showActions={perms.canApprovePR} />
-              ))
-            )}
-          </div>
-        )}
-
-        {activeTab === 'analytics' && (
-          <div className="bg-white p-6 rounded-xl border border-slate-200 space-y-4">
-            <h3 className="font-bold text-slate-900">Revenue Protection Summary</h3>
-            <p className="text-sm text-slate-500">Stockouts prevented by predictive velocity calculations and early automated PR staging.</p>
-            <div className="grid grid-cols-2 gap-4 pt-4">
-              <div className="p-4 bg-slate-50 rounded-lg">
-                <p className="text-xs text-slate-500 font-medium">Prevented Stockouts</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">27 Alerts Handled</p>
-              </div>
-              <div className="p-4 bg-slate-50 rounded-lg">
-                <p className="text-xs text-slate-500 font-medium">Avg Lead Time Drift</p>
-                <p className="text-2xl font-bold text-slate-900 mt-1">+0.4 Days</p>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'stores' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {storeHealth.map((store) => (
-              <div key={store.store_id} className="bg-white p-5 rounded-xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-slate-900">{store.store_name}</h4>
-                  <span className="text-xs font-mono text-slate-500">ID: {store.store_id}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <span className="text-slate-500">Critical SKUs:</span>
-                    <span className="font-bold ml-2 text-red-600">{store.critical_skus}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Sync Accuracy:</span>
-                    <span className="font-bold ml-2 text-green-600">{store.sync_accuracy_pct}%</span>
-                  </div>
-                </div>
-              </div>
+          <div className="bg-white rounded-[8px] border border-[#E4E7EC] divide-y divide-[#F2F4F7]">
+            {links.map(({ href, label, hint, icon: Icon }) => (
+              <Link key={href} href={href} className="flex items-center gap-3 p-3">
+                <Icon className="w-4 h-4 text-[#14706B]" />
+                <span className="flex-1">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="block text-[11px] text-[#667085]">{hint}</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#98A2B3]" />
+              </Link>
             ))}
           </div>
-        )}
-      </div>
 
-      <BottomNav role="store_manager" />
+          {data.stores.length > 1 && (
+            <section className="space-y-2">
+              <h2 className="text-xs font-semibold uppercase text-[#667085]">Your stores</h2>
+              {data.stores.map((s) => (
+                <div key={s.store_id} className="bg-white rounded-[8px] border border-[#E4E7EC] p-3">
+                  <p className="text-sm font-semibold">{s.store_name}</p>
+                  <p className="text-[11px] text-[#667085]">
+                    <span className={s.critical ? 'text-[#B42318] font-semibold' : ''}>{s.critical} critical</span> · {s.atRisk} at risk · {s.lowConfidence} low confidence · {s.openCases} open actions
+                  </p>
+                </div>
+              ))}
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }

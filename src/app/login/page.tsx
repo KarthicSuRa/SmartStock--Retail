@@ -12,8 +12,6 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState('store_manager');
-  const [assignedStore, setAssignedStore] = useState('1001');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -27,14 +25,18 @@ export default function LoginPage() {
     try {
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password });
       if (authError) throw authError;
-      const role = data.user?.user_metadata?.role || data.user?.app_metadata?.live_retail_claims?.role;
+      // Role is assigned by an administrator (app_metadata); users cannot choose it.
+      const role = data.user?.app_metadata?.live_retail_claims?.role ?? data.user?.app_metadata?.role;
       if (role === 'floor_staff' || role === 'floor_worker') {
         router.push('/floor');
       } else {
         router.push('/dashboard');
       }
     } catch (err: any) {
-      if (/failed to fetch|network/i.test(err?.message ?? '')) { router.push('/dashboard'); return; } // demo fallback: auth server unreachable
+      if (/failed to fetch|network/i.test(err?.message ?? '')) {
+        setError('Cannot reach the sign-in service. Check your network connection and try again.');
+        return;
+      }
       setError(err.message || 'Login failed. Please check your credentials.');
     } finally {
       setLoading(false);
@@ -59,28 +61,18 @@ export default function LoginPage() {
         email,
         password,
         options: {
+          // Profile only. Role, tenant and store access are granted by an
+          // administrator; anything placed here is user-editable and untrusted.
           data: {
             full_name: fullName || email.split('@')[0],
-            role: selectedRole,
-            store_id: assignedStore,
           },
         },
       });
       if (signUpError) throw signUpError;
 
-      if (data.session) {
-        setSuccessMsg('🎉 Account created and authenticated successfully! Redirecting...');
-        setTimeout(() => {
-          if (selectedRole === 'floor_staff' || selectedRole === 'floor_worker') {
-            router.push('/floor');
-          } else {
-            router.push('/dashboard');
-          }
-        }, 1200);
-      } else {
-        setSuccessMsg('🎉 Account registered! Check your email to confirm your account or sign in directly.');
-        setView('signin');
-      }
+      setSuccessMsg('Account registered. An administrator must assign your store and role before you can see inventory data. Confirm your email, then sign in.');
+      if (data.session) await supabase.auth.signOut();
+      setView('signin');
     } catch (err: any) {
       setError(err.message || 'Account registration failed.');
     } finally {
@@ -286,36 +278,9 @@ export default function LoginPage() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Role Assignment</label>
-                <select
-                  value={selectedRole}
-                  onChange={e => setSelectedRole(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-white rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                >
-                  <option value="store_manager">Store Manager</option>
-                  <option value="floor_staff">Floor Staff</option>
-                  <option value="regional_manager">Regional Manager</option>
-                  <option value="supply_chain">Supply Chain</option>
-                  <option value="integration_admin">Integration Admin</option>
-                  <option value="system_admin">System Admin</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Assigned Store</label>
-                <select
-                  value={assignedStore}
-                  onChange={e => setAssignedStore(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-white rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                >
-                  <option value="1001">1001 (Amsterdam)</option>
-                  <option value="1002">1002 (Rotterdam)</option>
-                  <option value="1004">1004 (Utrecht)</option>
-                </select>
-              </div>
-            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Your role and store access are assigned by your SmartStock administrator after registration.
+            </p>
 
             <button
               type="submit"

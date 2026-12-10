@@ -22,7 +22,9 @@ import {
   PersistedForecastRow,
   selectForecastVersion,
 } from "../_shared/reorder-engine/forecast-trust.ts"
+import { computeOnOrder, ON_ORDER_STATUSES, requisitionClock } from "../_shared/reorder-engine/on-order.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { loadControls } from "../_shared/automation.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -30,7 +32,6 @@ const corsHeaders = {
 }
 
 const MODEL_VERSION = 'reorder-v2-gated'
-const OPEN_PR_STATUSES = ['staged', 'approved', 'submitted']
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -61,29 +62,24 @@ Deno.serve(async (req) => {
     const safetyStock = new SafetyStockFormula()
     const stoOptimizer = new STOOptimizer(supabase)
     const procurement = new ProcurementGenerator(supabase)
+    // Administrator pauses (0860): alerts are still raised, but nothing is
+    // staged or released automatically while paused.
+    const controls = await loadControls(supabase, tenantId)
 
-    let materials: any[] = []
-    if (material_id) {
-      const { data } = await supabase
-        .from('material_master')
-        .select('id, sku, description, base_uom, is_perishable, shelf_life_days')
-        .eq('id', material_id)
-        .eq('tenant_id', tenantId)
-        .maybeSingle()
-      if (data) materials = [data]
-    } else if (store_id) {
-      const { data } = await supabase
-        .from('live_inventory_ledger')
-        .select('store_id, material_id, sku, description, uom, current_calculated_stock')
-        .eq('tenant_id', tenantId)
-        .eq('store_id', store_id)
-      materials = data || []
-    } else {
-      const { data } = await supabase
-        .from('live_inventory_ledger')
-        .select('store_id, material_id, sku, description, uom, current_calculated_stock')
-        .eq('tenant_id', tenantId)
-      materials = data || []
+    // One row per store × material from the event-sourced stock position.
+    let planningQuery = supabase
+      .from('v_inventory_planning')
+      .select('store_id, material_id, sku, description, uom, available_qty, confidence_score')
+      .eq('tenant_id', tenantId)
+    if (store_id) planningQuery = planningQuery.eq('store_id', store_id)
+    if (material_id) planningQuery = planningQuery.eq('material_id', material_id)
+    const materials: any[] = []
+    const PAGE = 1000
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await planningQuery.order('store_id').order('material_id').range(from, from + PAGE - 1)
+      if (error) throw error
+      materials.push(...(data ?? []))
+      if (!data || data.length < PAGE) break
     }
 
     const results: any[] = []
@@ -91,8 +87,8 @@ Deno.serve(async (req) => {
     let blockedCount = 0
 
     for (const material of materials) {
-      const matId = material.material_id || material.id
-      const stoId = store_id || material.store_id
+      const matId = material.material_id
+      const stoId = material.store_id
       if (!stoId || !matId) {
         results.push({ material_id: matId, error: 'store_id or material_id missing' })
         continue
@@ -222,20 +218,36 @@ Deno.serve(async (req) => {
           : statistical
         const targetLevel = quantilePlan?.targetLevel ?? statistical.coverageDemand + statistical.safetyStock
 
-        const currentStock = Number(material.current_calculated_stock ?? 0)
+        const currentStock = Number(material.available_qty ?? 0)
 
-        // Avoid double-ordering stock that is already on a staged requisition.
+        // Avoid double-ordering what is already on order: recommended, approved,
+        // raised in SAP by hand, or created in SAP, until it is received or
+        // lead time + review period have passed (on-order.ts).
         const { data: openPRs, error: inboundError } = await supabase
           .from('staged_prs')
-          .select('qty_rounded')
+          .select('qty_rounded, status, created_at, approved_at, submitted_at, raised_at')
           .eq('tenant_id', tenantId)
           .eq('store_id', stoId)
           .eq('material_id', matId)
-          .in('status', OPEN_PR_STATUSES)
-        if (inboundError) console.warn('[reorder-engine] inbound PR lookup failed:', inboundError.message)
-        const inboundQty = (openPRs ?? []).reduce(
-          (sum: number, row: any) => sum + Number(row.qty_rounded ?? 0), 0,
-        )
+          .in('status', [...ON_ORDER_STATUSES])
+        if (inboundError) throw new Error(`Open requisitions could not be read: ${inboundError.message}`)
+        const starts = (openPRs ?? []).map((r: any) => requisitionClock(r)).filter((t: number | null): t is number => t != null)
+        let receipts: { at: number; qty: number | null }[] = []
+        if (starts.length) {
+          const { data: receiptRows, error: receiptError } = await supabase
+            .from('goods_receipts')
+            .select('posted_at, quantity_received')
+            .eq('tenant_id', tenantId)
+            .eq('store_id', stoId)
+            .eq('material_id', matId)
+            .gte('posted_at', new Date(Math.min(...starts)).toISOString())
+          if (receiptError) throw new Error(`Goods receipts could not be read: ${receiptError.message}`)
+          receipts = (receiptRows ?? [])
+            .map((r: any) => ({ at: Date.parse(r.posted_at), qty: r.quantity_received == null ? null : Number(r.quantity_received) }))
+            .filter((r) => Number.isFinite(r.at))
+        }
+        const onOrder = computeOnOrder(openPRs ?? [], receipts, Date.now(), leadTimeDays, reviewPeriodDays)
+        const inboundQty = onOrder.qty
 
         const runoutDays = forecastVelocity > 0 ? currentStock / forecastVelocity : 999
         let alertType: string | null = null
@@ -251,7 +263,24 @@ Deno.serve(async (req) => {
           severity = 'medium'
         }
 
+        // One live alert per store × material: a later run updates it instead
+        // of adding another row.
+        const { data: existingAlert } = await supabase
+          .from('reorder_alerts')
+          .select('id, status')
+          .eq('tenant_id', tenantId)
+          .eq('store_id', stoId)
+          .eq('material_id', matId)
+          .in('status', ['open', 'acknowledged', 'staged'])
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+
         if (!alertType) {
+          // Stock recovered: close an alert nobody has acted on yet.
+          if (existingAlert?.status === 'open') {
+            await supabase.from('reorder_alerts').update({ status: 'dismissed' }).eq('id', existingAlert.id)
+          }
           results.push({
             material_id: matId,
             sku: material.sku,
@@ -275,14 +304,7 @@ Deno.serve(async (req) => {
 
         // Confidence is read from the inventory integrity engine. Missing or
         // low-confidence stock must not drive an automatic commitment.
-        const { data: position } = await supabase
-          .from('inventory_position')
-          .select('confidence_score, confidence_classification')
-          .eq('tenant_id', tenantId)
-          .eq('location_id', stoId)
-          .eq('material_id', matId)
-          .maybeSingle()
-        const confidenceScore = position?.confidence_score ?? null
+        const confidenceScore = material.confidence_score != null ? Number(material.confidence_score) : null
         const minConfidence = Number(config?.min_confidence_score ?? 70)
 
         const unreliableSignals = Object.values(context.dataQuality)
@@ -295,9 +317,17 @@ Deno.serve(async (req) => {
         else if (confidenceScore < minConfidence) blockedReason = `Inventory confidence ${confidenceScore} below ${minConfidence}`
         else if (unreliableSignals.length) blockedReason = `Unreliable context signals: ${unreliableSignals.join(', ')}`
         else if (forecastDrifted) blockedReason = 'Forecast accuracy is in DRIFT; statistical fallback used and auto-staging blocked'
+        else if (config?.auto_reorder === true && controls.auto_reorder.paused) {
+          blockedReason = `Automatic ordering is paused by an administrator${controls.auto_reorder.reason ? `: ${controls.auto_reorder.reason}` : ''}`
+        }
         else if (config?.auto_reorder_max_qty !== null && config?.auto_reorder_max_qty !== undefined &&
                  recommendedQty > Number(config.auto_reorder_max_qty)) {
           blockedReason = `Recommended quantity exceeds auto_reorder_max_qty (${config.auto_reorder_max_qty})`
+        }
+
+        // A staged alert already has a requisition; do not stage another.
+        if (existingAlert?.status === 'staged' && !blockedReason) {
+          blockedReason = 'A requisition is already staged for this alert'
         }
 
         const explanation = {
@@ -328,10 +358,12 @@ Deno.serve(async (req) => {
           target_level: targetLevel,
           current_stock: currentStock,
           inbound_qty: inboundQty,
+          on_order_received_excluded: onOrder.received,
+          on_order_expired_excluded: onOrder.expired,
           runout_days: Number(runoutDays.toFixed(2)),
         }
 
-        const { data: alert } = await supabase.from('reorder_alerts').insert({
+        const alertFields = {
           tenant_id: tenantId,
           store_id: stoId,
           material_id: matId,
@@ -351,8 +383,25 @@ Deno.serve(async (req) => {
           confidence_score: confidenceScore,
           data_quality: context.dataQuality,
           blocked_reason: blockedReason,
-          status: 'open',
-        }).select().single()
+        }
+        let alert: { id: string } | null = null
+        if (existingAlert) {
+          const { data } = await supabase
+            .from('reorder_alerts')
+            .update({ ...alertFields, generated_at: new Date().toISOString() })
+            .eq('id', existingAlert.id)
+            .select('id')
+            .single()
+          alert = data
+        } else {
+          const { data } = await supabase
+            .from('reorder_alerts')
+            .insert({ ...alertFields, status: 'open' })
+            .select('id')
+            .single()
+          alert = data
+        }
+
 
         let staged = false
         const autoReorder = config?.auto_reorder === true
@@ -371,7 +420,7 @@ Deno.serve(async (req) => {
               alertId: alert?.id,
               // Critical alerts are NOT auto-released unless explicitly enabled.
               executionMode:
-                severity === 'critical' && config?.auto_release_critical === true ? 'IMMEDIATE' : 'BATCH',
+                severity === 'critical' && config?.auto_release_critical === true && !controls.auto_release_critical.paused ? 'IMMEDIATE' : 'BATCH',
               urgencyReason: `${alertType}: runout in ${runoutDays.toFixed(1)} days`,
             })
             if (alert?.id) {

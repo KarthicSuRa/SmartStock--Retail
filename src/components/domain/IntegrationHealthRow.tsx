@@ -16,8 +16,8 @@ export interface IntegrationHealthData {
   status: 'HEALTHY' | 'DEGRADED' | 'STALE' | 'FAILED';
   lastEventTime: string;
   lastReconciledTime: string;
-  feedConfidence: number;
-  mappingRate: number;
+  feedConfidence: number | null;
+  mappingRate: number | null;
   activeErrors: number;
   isShadowMode?: boolean;
 }
@@ -60,8 +60,8 @@ export const IntegrationHealthRow: React.FC<IntegrationHealthRowProps> = ({
         <div className="flex flex-wrap items-center gap-3 text-xs text-[#667085] pt-0.5">
           <span>Last Event: <strong className="text-[#101828]">{integration.lastEventTime}</strong></span>
           <span>Reconciliation: <strong className="text-[#101828]">{integration.lastReconciledTime}</strong></span>
-          <span>Feed Quality: <strong className="text-[#039855] font-mono">{integration.feedConfidence}%</strong></span>
-          <span>Mappings: <strong className="text-[#101828] font-mono">{integration.mappingRate}%</strong></span>
+          <span>Feed Quality: <strong className="text-[#039855] font-mono">{integration.feedConfidence == null ? '—' : `${integration.feedConfidence}%`}</strong></span>
+          <span>Mappings: <strong className="text-[#101828] font-mono">{integration.mappingRate == null ? '—' : `${integration.mappingRate}%`}</strong></span>
         </div>
       </div>
 

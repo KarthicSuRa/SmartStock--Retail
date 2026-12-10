@@ -44,15 +44,15 @@ export function useNavItems(role: string): NavItem[] {
   const coreOperationalItems: NavItem[] = [
     { label: 'Intelligent Radar', href: '/dashboard', icon: Activity, badge: 'LIVE', badgeType: 'healthy' },
     { label: 'Operations Home', href: '/home', icon: Home },
-    { label: 'Actions Matrix', href: '/actions', icon: AlertCircle, badge: '12', badgeType: 'critical' },
+    { label: 'Actions Matrix', href: '/actions', icon: AlertCircle },
     { label: 'Inventory Ledger', href: '/ledger', icon: Boxes },
     { label: 'Back-Store Mapping', href: '/backstore', icon: Warehouse },
     { label: 'Daily Tasks', href: '/tasks', icon: ListChecks },
-    { label: 'Cycle Counts', href: '/counts', icon: CheckCircle2, badge: '5', badgeType: 'neutral' },
-    { label: 'FEFO Expiry', href: '/fefo', icon: Clock, badge: '3', badgeType: 'critical' },
+    { label: 'Cycle Counts', href: '/counts', icon: CheckCircle2 },
+    { label: 'FEFO Expiry', href: '/fefo', icon: Clock },
     { label: 'Shelf Health Vision', href: '/shelf-health', icon: Eye },
     { label: 'Floor Staff PWA', href: '/floor', icon: Smartphone },
-    { label: 'Procurement Hub', href: '/procurement', icon: Truck, badge: '2', badgeType: 'neutral' },
+    { label: 'Procurement Hub', href: '/procurement', icon: Truck },
     { label: 'Executive Analytics', href: '/insights', icon: BarChart2 },
     { label: 'Reports', href: '/reports', icon: FileBarChart },
     { label: 'Glossary', href: '/glossary', icon: BookOpen },
@@ -63,7 +63,7 @@ export function useNavItems(role: string): NavItem[] {
     case 'floor_worker':
     case 'floor_staff':
       return [
-        { label: 'Daily Tasks', href: '/tasks', icon: ListChecks, badge: '6', badgeType: 'critical' },
+        { label: 'Daily Tasks', href: '/tasks', icon: ListChecks },
         { label: 'Floor Tasks', href: '/floor', icon: Smartphone },
         { label: 'Back-Store Mapping', href: '/backstore', icon: Warehouse },
         { label: 'Barcode Scanner', href: '/floor/scan', icon: Package },
@@ -108,7 +108,7 @@ export function useNavItems(role: string): NavItem[] {
       return [
         { label: 'Intelligent Radar', href: '/dashboard', icon: Activity, badge: 'LIVE', badgeType: 'healthy' },
         { label: 'Overview', href: '/home', icon: Home },
-        { label: 'Actions Matrix', href: '/actions', icon: AlertCircle, badge: '12', badgeType: 'critical' },
+        { label: 'Actions Matrix', href: '/actions', icon: AlertCircle },
         { label: 'Multi-Store Ledger', href: '/ledger', icon: Boxes },
         { label: 'Network Inventory', href: '/inventory', icon: Package },
         { label: 'Executive Analytics', href: '/insights', icon: BarChart2 },
@@ -122,7 +122,7 @@ export function useNavItems(role: string): NavItem[] {
         { label: 'Intelligent Radar', href: '/dashboard', icon: Activity },
         { label: 'Network Inventory', href: '/inventory', icon: Package },
         { label: 'Multi-Store Ledger', href: '/ledger', icon: Boxes },
-        { label: 'Replenishment', href: '/replenishment', icon: RefreshCw, badge: '4', badgeType: 'critical' },
+        { label: 'Replenishment', href: '/replenishment', icon: RefreshCw },
         { label: 'Procurement Hub', href: '/procurement', icon: Truck },
         { label: 'FEFO Expiry', href: '/fefo', icon: Clock },
         { label: 'Supply Analytics', href: '/insights', icon: BarChart2 },
@@ -132,7 +132,7 @@ export function useNavItems(role: string): NavItem[] {
 
     case 'integration_admin':
       return [
-        { label: 'POS Control Tower', href: '/admin/pos-control-tower', icon: Shield, badge: 'LIVE', badgeType: 'healthy' },
+        { label: 'POS Control Tower', href: '/admin/pos-control-tower', icon: Shield },
         { label: 'Connector Registry', href: '/admin/pos-connections', icon: Settings },
         { label: 'POS Reconciliation', href: '/admin/reconciliation', icon: RefreshCw },
         { label: 'Dead-Letter Queue', href: '/admin/dead-letter', icon: AlertCircle },

@@ -101,3 +101,25 @@ Deno.test("stale promotions are not applied; composite is capped", async () => {
   });
   assertEquals(verified.compositeMultiplier, 3, "compounding must be capped at 3.0");
 });
+
+import { serviceLevelZ } from "../utils/stats.ts";
+
+Deno.test("service-level z-scores follow the normal distribution", () => {
+  assertEquals(serviceLevelZ(95), 1.645);
+  assertEquals(serviceLevelZ(96), 1.751);
+  assertEquals(serviceLevelZ(98.5), 2.17);
+  assertEquals(serviceLevelZ(99.9), 3.09);
+  assertEquals(serviceLevelZ(50), 0);
+});
+
+import { transferableExcess } from './sto-optimizer.ts'
+
+Deno.test('STO excess keeps the larger of ROP and safety stock, not their sum', () => {
+  const base = { store_id: 's', store_name: 'S', forecast_velocity_daily: 2, lead_time_days: 7, confidence_score: 90, stock_status: 'HEALTHY' }
+  assertEquals(transferableExcess({ ...base, available_qty: 50, reorder_point: 20, safety_stock: 8 }), 30)
+  // No thresholds: keep lead-time demand (2 × 7 = 14).
+  assertEquals(transferableExcess({ ...base, available_qty: 50, reorder_point: null, safety_stock: null }), 36)
+  // No thresholds and no velocity: unknown, not "everything is spare".
+  assertEquals(transferableExcess({ ...base, available_qty: 50, reorder_point: null, safety_stock: null, forecast_velocity_daily: null }), null)
+  assertEquals(transferableExcess({ ...base, available_qty: 10, reorder_point: 20, safety_stock: 8 }), 0)
+})

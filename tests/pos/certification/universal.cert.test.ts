@@ -1,10 +1,10 @@
 // /tests/pos/certification/universal.cert.test.ts
 // SmartStock LiveRetail V2 — Universal POS Connector 25-Scenario Certification Test Suite
 
-import { ShopifyPOSConnector } from '../../supabase/functions/_shared/pos/connectors/shopify/shopify-connector';
-import { SquarePOSConnector } from '../../supabase/functions/_shared/pos/connectors/square/square-connector';
-import { LightspeedPOSConnector } from '../../supabase/functions/_shared/pos/connectors/lightspeed/lightspeed-connector';
-import { CloverPOSConnector } from '../../supabase/functions/_shared/pos/connectors/clover/clover-connector';
+import { ShopifyPOSConnector } from '../../../supabase/functions/_shared/pos/connectors/shopify/shopify-connector';
+import { SquarePOSConnector } from '../../../supabase/functions/_shared/pos/connectors/square/square-connector';
+import { LightspeedPOSConnector } from '../../../supabase/functions/_shared/pos/connectors/lightspeed/lightspeed-connector';
+import { CloverPOSConnector } from '../../../supabase/functions/_shared/pos/connectors/clover/clover-connector';
 import { UniversalPOSCertificationHarness, SCENARIO_CATALOG } from './harness';
 
 describe('Universal POS Connector 25-Scenario Enterprise Certification', () => {

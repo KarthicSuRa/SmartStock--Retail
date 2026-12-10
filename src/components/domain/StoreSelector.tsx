@@ -14,10 +14,12 @@ export const StoreSelector: React.FC = () => {
     <div className="relative inline-flex items-center">
       <Building2 className="w-3.5 h-3.5 text-[#667085] absolute left-2.5 pointer-events-none" />
       <select
-        value={activeStoreId || '1001'}
+        value={activeStoreId ?? ''}
+        disabled={availableStores.length === 0}
         onChange={(e) => setActiveStoreId(e.target.value)}
         className="appearance-none bg-[#F9FAFB] hover:bg-[#F2F4F7] border border-[#D0D5DD] text-xs font-medium text-[#101828] rounded-[6px] pl-8 pr-7 py-1.5 cursor-pointer focus:outline-none focus:border-[#14706B] transition-colors"
       >
+        {availableStores.length === 0 && <option value="">No stores</option>}
         {availableStores.map((store) => (
           <option key={store.store_id} value={store.store_id}>
             {store.store_name || `Store ${store.store_id}`}

@@ -1,6 +1,6 @@
 // /supabase/functions/_shared/erp-adapter/base-adapter.ts
 
-import { IERPAdapter, ERPConfig, BatchResult, InventoryMovement, MaterialMaster, StockBaseline, VendorInfo, PurchaseRequisition, PurchaseOrder, GoodsReceipt, ReconciliationResult, POFilter, ERPCapabilities, PostingStatusResult } from './types.ts';
+import { IERPAdapter, ERPConfig, BatchResult, InventoryMovement, MaterialMaster, StockBaseline, VendorInfo, PurchaseRequisition, PurchaseOrder, GoodsReceipt, ReconciliationResult, POFilter, ERPCapabilities, PostingStatusResult, PhysicalInventoryDifference, PhysicalInventoryPostResult, SapLocationStock } from './types.ts';
 import { isNonRetryable, NonRetryableError } from './errors.ts';
 
 export abstract class BaseERPAdapter implements IERPAdapter {
@@ -144,6 +144,27 @@ export abstract class BaseERPAdapter implements IERPAdapter {
     throw new NonRetryableError(
       `getPostingStatus() is not implemented for ${this.config.erp_type}; reference '${reference}' cannot be resolved automatically.`,
     );
+  }
+
+  /**
+   * Physical inventory difference posting. Unsupported by default: adapters for
+   * systems without a physical-inventory API must say so rather than succeed.
+   */
+  async postPhysicalInventoryDifference(_item: PhysicalInventoryDifference): Promise<PhysicalInventoryPostResult> {
+    return {
+      success: false,
+      errors: [`Physical inventory posting is not supported by the ${this.config.erp_type} adapter.`],
+    };
+  }
+
+  /** Unsupported by default: an adapter without POS-posting data must say so. */
+  async fetchLatestPosPosting(_plant: string): Promise<string | null> {
+    throw new NonRetryableError(`Reading the latest POS posting is not supported by the ${this.config.erp_type} adapter.`);
+  }
+
+  /** Unsupported by default: an adapter without per-location stock must say so. */
+  async fetchUnrestrictedStockByLocation(_plant: string, _material: string): Promise<SapLocationStock[]> {
+    throw new NonRetryableError(`Per-location stock is not supported by the ${this.config.erp_type} adapter.`);
   }
 
   // Abstract methods — MUST be implemented by each ERP adapter

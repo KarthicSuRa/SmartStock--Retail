@@ -1,372 +1,193 @@
 'use client';
 
 // /src/app/(desktop)/ledger/page.tsx
-// SmartStock LiveRetail V2 — Real-Time Inventory Digital Twin & Explainable Timeline
+// Stock ledger: every inventory event recorded for the active store (POS
+// sales, SAP checkpoints, receipts, transfers, write-offs, counts), newest
+// first, with totals per event type for the chosen period. This is the audit
+// trail behind every quantity on the Inventory screen.
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import { useStoreContext } from '@/hooks/useStoreContext';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-import {
-  Search, Filter, Database, TrendingUp, Layers, RefreshCw,
-  Shield, AlertCircle, Clock, ChevronRight, CheckCircle2, X
-} from 'lucide-react';
-import InventoryTimeline from '@/components/inventory/InventoryTimeline';
+import { Button } from '@/components/ui/Button';
+import { PageHeader, ErrorBanner, Card, NoStore, Loading } from '@/components/ui/Live';
+import { useLive, fetchAllRows, must, num, humanize, downloadCsv, EVENT_LABEL } from '@/lib/live';
+import { RefreshCw, Download, Search } from 'lucide-react';
 
-interface InventoryPositionRow {
-  sku: string;
-  product_name: string;
-  uom: string;
-  erp_checkpoint_qty: number;
-  estimated_on_hand: number;
-  sellable_qty: number;
-  reserved_qty: number;
-  in_transit_qty: number;
-  confidence_score: number;
-  confidence_classification: 'HIGH' | 'MEDIUM' | 'LOW';
-  confidence_explanation?: { score: number; reasons: string[] };
-  reconciliation_status: string;
-  last_event_at?: string;
-  unit_price: number;
+interface EventRow {
+  id: string;
+  material_id: string | null;
+  event_type: string;
+  quantity_delta: number | null;
+  unit_of_measure: string | null;
+  source_system: string;
+  business_timestamp: string;
+  reference_type: string | null;
+  reference_id: string | null;
+  sequence_status: string;
+  quarantined: boolean | null;
 }
 
+const PERIODS = { '1': 'Today', '7': '7 days', '30': '30 days' } as const;
+type Period = keyof typeof PERIODS;
+const ABSOLUTE = new Set(['SAP_CHECKPOINT', 'PHYSICAL_COUNT']);
+
 export default function LedgerPage() {
-  const { tenantId, activeStoreId } = useStoreContext();
-  const [positions, setPositions] = useState<InventoryPositionRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [selectedSKU, setSelectedSKU] = useState<InventoryPositionRow | null>(null);
+  const { tenantId, activeStoreId, activeStoreName } = useStoreContext();
+  const [period, setPeriod] = useState<Period>('7');
+  const [type, setType] = useState('ALL');
+  const [term, setTerm] = useState('');
+  const [applied, setApplied] = useState('');
+  const enabled = Boolean(tenantId && activeStoreId);
 
-  useEffect(() => {
-    fetchPositions();
+  const { data, loading, error, refresh } = useLive(async () => {
+    const since = period === '1'
+      ? new Date(new Date().setHours(0, 0, 0, 0)).toISOString()
+      : new Date(Date.now() - Number(period) * 86400_000).toISOString();
 
-    if (isSupabaseConfigured) {
-      const channel = supabase
-        .channel('realtime-positions')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_position' }, fetchPositions)
-        .subscribe();
-      return () => {
-        supabase.removeChannel(channel);
-      };
+    // An item search narrows the ledger to the matching materials.
+    let materialFilter: string[] | null = null;
+    if (applied) {
+      const like = `%${applied.replace(/[%_,()]/g, ' ')}%`;
+      const mats = must(await supabase.from('material_master').select('id').or(`sku.ilike.${like},description.ilike.${like}`).limit(200)) as { id: string }[];
+      materialFilter = mats.map((m) => m.id);
+      if (!materialFilter.length) return { events: [] as EventRow[], names: new Map<string, { sku: string; description: string | null }>(), capped: false };
     }
-  }, [tenantId, activeStoreId]);
 
-  const fetchPositions = async () => {
-    setLoading(true);
-    try {
-      if (isSupabaseConfigured) {
-        const { data, error } = await supabase
-          .from('inventory_position')
-          .select('*')
-          .eq('tenant_id', tenantId || 'default-tenant')
-          .eq('location_id', activeStoreId || '1001');
+    const events = await fetchAllRows<EventRow>((from, to) => {
+      let q = supabase.from('inventory_events')
+        .select('id, material_id, event_type, quantity_delta, unit_of_measure, source_system, business_timestamp, reference_type, reference_id, sequence_status, quarantined')
+        .eq('location_id', activeStoreId!)
+        .gte('business_timestamp', since)
+        .order('business_timestamp', { ascending: false })
+        .range(from, to);
+      if (type !== 'ALL') q = q.eq('event_type', type);
+      if (materialFilter) q = q.in('material_id', materialFilter);
+      return q as any;
+    }, 10_000);
 
-        if (data && data.length > 0) {
-          setPositions(
-            data.map((row) => ({
-              sku: row.sku,
-              product_name: row.product_name || 'SAP Material',
-              uom: row.uom || 'PC',
-              erp_checkpoint_qty: Number(row.erp_checkpoint_qty || 0),
-              estimated_on_hand: Number(row.estimated_on_hand || 0),
-              sellable_qty: Number(row.sellable_qty || 0),
-              reserved_qty: Number(row.reserved_qty || 0),
-              in_transit_qty: Number(row.in_transit_qty || 0),
-              confidence_score: Number(row.confidence_score || 95),
-              confidence_classification: row.confidence_classification || 'HIGH',
-              confidence_explanation: row.confidence_explanation,
-              reconciliation_status: row.reconciliation_status || 'MATCHED',
-              last_event_at: row.last_event_at,
-              unit_price: (parseInt(row.sku?.replace(/\D/g, '') || '10', 10) % 60) + 14.5,
-            }))
-          );
-          setLoading(false);
-          return;
-        }
-      }
-
-      // Default mock demonstration records for local dev / unconfigured mode
-      const mockPositions: InventoryPositionRow[] = [
-        {
-          sku: 'MAT-00918',
-          product_name: 'San Pellegrino Sparkling Water 750ml',
-          uom: 'PC',
-          erp_checkpoint_qty: 48,
-          estimated_on_hand: 27,
-          sellable_qty: 25,
-          reserved_qty: 2,
-          in_transit_qty: 24,
-          confidence_score: 92,
-          confidence_classification: 'HIGH',
-          confidence_explanation: { score: 92, reasons: ['Recent SAP checkpoint match', 'No sequence gaps'] },
-          reconciliation_status: 'MATCHED',
-          unit_price: 2.85,
-        },
-        {
-          sku: 'MAT-20349',
-          product_name: 'Barilla Spaghetti No. 5 500g',
-          uom: 'PC',
-          erp_checkpoint_qty: 120,
-          estimated_on_hand: 14,
-          sellable_qty: 14,
-          reserved_qty: 0,
-          in_transit_qty: 60,
-          confidence_score: 64,
-          confidence_classification: 'LOW',
-          confidence_explanation: { score: 64, reasons: ['Count older than 14 days', 'Unexplained 3-unit ERP variance'] },
-          reconciliation_status: 'UNEXPLAINED_VARIANCE',
-          unit_price: 1.95,
-        },
-        {
-          sku: 'MAT-33104',
-          product_name: 'Lavazza Espresso Crema Beans 1kg',
-          uom: 'PC',
-          erp_checkpoint_qty: 36,
-          estimated_on_hand: 32,
-          sellable_qty: 30,
-          reserved_qty: 2,
-          in_transit_qty: 0,
-          confidence_score: 88,
-          confidence_classification: 'MEDIUM',
-          confidence_explanation: { score: 88, reasons: ['Count verified 3 days ago'] },
-          reconciliation_status: 'MATCHED',
-          unit_price: 18.5,
-        },
-        {
-          sku: 'MAT-40192',
-          product_name: 'Filippo Berio Extra Virgin Olive Oil 1L',
-          uom: 'PC',
-          erp_checkpoint_qty: 40,
-          estimated_on_hand: 19,
-          sellable_qty: 19,
-          reserved_qty: 0,
-          in_transit_qty: 20,
-          confidence_score: 96,
-          confidence_classification: 'HIGH',
-          confidence_explanation: { score: 96, reasons: ['Reconciliation verified', 'Zero sequence gaps'] },
-          reconciliation_status: 'MATCHED',
-          unit_price: 12.99,
-        },
-      ];
-      setPositions(mockPositions);
-    } catch {
-      setPositions([]);
-    } finally {
-      setLoading(false);
+    const ids = [...new Set(events.map((e) => e.material_id).filter(Boolean))] as string[];
+    const names = new Map<string, { sku: string; description: string | null }>();
+    for (let i = 0; i < ids.length; i += 300) {
+      const rows = must(await supabase.from('material_master').select('id, sku, description').in('id', ids.slice(i, i + 300))) as { id: string; sku: string; description: string | null }[];
+      rows.forEach((r) => names.set(r.id, r));
     }
-  };
+    return { events, names, capped: events.length >= 10_000 };
+  }, [activeStoreId, period, type, applied], { events: [] as EventRow[], names: new Map(), capped: false }, enabled);
 
-  const filtered = useMemo(() => {
-    return positions.filter((item) => {
-      const matchSearch =
-        item.sku.toLowerCase().includes(search.toLowerCase()) ||
-        item.product_name.toLowerCase().includes(search.toLowerCase());
-      const matchStatus =
-        statusFilter === 'ALL'
-          ? true
-          : statusFilter === 'LOW_CONFIDENCE'
-          ? item.confidence_classification === 'LOW'
-          : statusFilter === 'UNEXPLAINED'
-          ? item.reconciliation_status === 'UNEXPLAINED_VARIANCE'
-          : true;
-      return matchSearch && matchStatus;
-    });
-  }, [positions, search, statusFilter]);
-
-  const totalValuation = useMemo(() => {
-    return filtered.reduce((sum, item) => sum + item.estimated_on_hand * item.unit_price, 0);
-  }, [filtered]);
-
-  const totalUnits = useMemo(() => {
-    return filtered.reduce((sum, item) => sum + item.estimated_on_hand, 0);
-  }, [filtered]);
-
-  const getConfidenceBadge = (classification: string, score: number) => {
-    switch (classification) {
-      case 'HIGH':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      case 'MEDIUM':
-        return 'bg-amber-50 text-amber-700 border-amber-200';
-      default:
-        return 'bg-rose-50 text-rose-700 border-rose-200';
+  const totals = useMemo(() => {
+    const t = new Map<string, { n: number; qty: number }>();
+    for (const e of data.events) {
+      const r = t.get(e.event_type) ?? { n: 0, qty: 0 };
+      r.n++;
+      if (!ABSOLUTE.has(e.event_type)) r.qty += num(e.quantity_delta) ?? 0;
+      t.set(e.event_type, r);
     }
-  };
+    return [...t.entries()].sort((a, b) => b[1].n - a[1].n);
+  }, [data.events]);
+
+  if (!tenantId) return <NoStore />;
+
+  const name = (id: string | null) => (id ? data.names.get(id) : undefined);
+  const shown = data.events.slice(0, 500);
 
   return (
-    <div className="space-y-6">
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Operational Inventory Value</p>
-            <h3 className="text-2xl font-extrabold text-slate-900 font-mono mt-1">
-              €{totalValuation.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </h3>
-          </div>
-          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-600">
-            <Database className="w-6 h-6" />
-          </div>
-        </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Stock ledger"
+        subtitle={`${activeStoreName ?? ''} · every stock event behind the live quantities`}
+        actions={
+          <>
+            <Button variant="ghost" size="sm" onClick={refresh} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>Refresh</Button>
+            <Button variant="secondary" size="sm" disabled={!data.events.length} leftIcon={<Download className="w-3.5 h-3.5" />}
+              onClick={() => downloadCsv(`ledger-${activeStoreName ?? 'store'}.csv`, data.events.map((e) => ({
+                time: e.business_timestamp, event: e.event_type, sku: name(e.material_id)?.sku, description: name(e.material_id)?.description,
+                quantity: e.quantity_delta, uom: e.unit_of_measure, source: e.source_system, reference: e.reference_id, sequence: e.sequence_status,
+              })))}>
+              Export
+            </Button>
+          </>
+        }
+      />
+      <ErrorBanner error={error} onRetry={refresh} />
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Operational On-Hand Units</p>
-            <h3 className="text-2xl font-extrabold text-slate-900 font-mono mt-1">
-              {totalUnits.toLocaleString('en-US')} <span className="text-xs text-slate-500 font-normal">PC</span>
-            </h3>
-          </div>
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600">
-            <Layers className="w-6 h-6" />
-          </div>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Digital Twin Engine</p>
-            <h3 className="text-base font-extrabold text-emerald-700 font-mono mt-1 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-              Canonical Event Ledger
-            </h3>
-          </div>
-          <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-purple-600">
-            <TrendingUp className="w-6 h-6" />
-          </div>
+      <div className="flex flex-col md:flex-row gap-2 md:items-center">
+        <form className="relative max-w-sm flex-1" onSubmit={(e) => { e.preventDefault(); setApplied(term.trim()); }}>
+          <Search className="w-3.5 h-3.5 text-[#98A2B3] absolute left-2.5 top-2.5" />
+          <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="SKU or name, then Enter"
+            className="w-full pl-8 pr-3 py-2 text-xs border border-[#D0D5DD] rounded-[6px] focus:outline-none focus:border-[#14706B]" />
+        </form>
+        <select value={type} onChange={(e) => setType(e.target.value)} className="text-xs border border-[#D0D5DD] rounded-[6px] px-2 py-2" aria-label="Event type">
+          <option value="ALL">All event types</option>
+          {Object.entries(EVENT_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <div className="flex gap-1">
+          {(Object.keys(PERIODS) as Period[]).map((p) => (
+            <button key={p} onClick={() => setPeriod(p)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${period === p ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}>
+              {PERIODS[p]}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Controls */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <div className="relative flex-1 md:w-80">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search material SKU or name..."
-              className="bg-slate-50 border border-slate-200 text-slate-900 text-xs rounded-xl pl-9 pr-4 py-2.5 w-full focus:bg-white focus:outline-none focus:border-blue-600 font-medium placeholder-slate-400"
-            />
-          </div>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-slate-50 border border-slate-200 text-slate-900 text-xs font-bold rounded-xl px-4 py-2.5 focus:bg-white focus:outline-none focus:border-blue-600"
-          >
-            <option value="ALL">All Materials</option>
-            <option value="LOW_CONFIDENCE">Low Confidence (&lt;70%)</option>
-            <option value="UNEXPLAINED">Unexplained SAP Variance</option>
-          </select>
-        </div>
-
-        <span className="text-xs text-slate-500 font-mono">
-          Showing <strong>{filtered.length}</strong> material positions
-        </span>
-      </div>
-
-      {/* Digital Twin Table */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-        {loading ? (
-          <div className="flex items-center justify-center py-20 text-slate-500 text-sm gap-3">
-            <RefreshCw className="w-5 h-5 animate-spin text-blue-600" />
-            <span>Loading inventory positions...</span>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-600 uppercase tracking-wider">
-                  <th className="py-4 px-6">Material</th>
-                  <th className="py-4 px-4 text-center">Confidence</th>
-                  <th className="py-4 px-4 text-right">SAP Checkpoint</th>
-                  <th className="py-4 px-4 text-right font-bold text-blue-700">Estimated On-Hand</th>
-                  <th className="py-4 px-4 text-right">Sellable</th>
-                  <th className="py-4 px-4 text-right">Reserved</th>
-                  <th className="py-4 px-4 text-right">In-Transit</th>
-                  <th className="py-4 px-6 text-center">Timeline</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 font-mono text-slate-700">
-                {filtered.map((item) => (
-                  <tr
-                    key={item.sku}
-                    onClick={() => setSelectedSKU(item)}
-                    className="hover:bg-blue-50/40 cursor-pointer transition-colors group"
-                  >
-                    <td className="py-4 px-6">
-                      <div className="font-bold text-slate-900">{item.sku}</div>
-                      <div className="font-sans text-[11px] text-slate-500 font-medium">{item.product_name}</div>
-                    </td>
-
-                    <td className="py-4 px-4 text-center">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${getConfidenceBadge(
-                          item.confidence_classification,
-                          item.confidence_score
-                        )}`}
-                        title={item.confidence_explanation?.reasons.join(', ')}
-                      >
-                        <Shield className="w-3 h-3" />
-                        {item.confidence_score}%
-                      </span>
-                    </td>
-
-                    <td className="py-4 px-4 text-right text-slate-500 font-semibold">
-                      {item.erp_checkpoint_qty} {item.uom}
-                    </td>
-
-                    <td className="py-4 px-4 text-right font-extrabold text-blue-700 text-sm">
-                      {item.estimated_on_hand} {item.uom}
-                    </td>
-
-                    <td className="py-4 px-4 text-right font-semibold text-emerald-700">
-                      {item.sellable_qty} {item.uom}
-                    </td>
-
-                    <td className="py-4 px-4 text-right text-slate-400">
-                      {item.reserved_qty} {item.uom}
-                    </td>
-
-                    <td className="py-4 px-4 text-right text-indigo-600 font-semibold">
-                      +{item.in_transit_qty} {item.uom}
-                    </td>
-
-                    <td className="py-4 px-6 text-center">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedSKU(item);
-                        }}
-                        className="p-1.5 rounded-lg bg-slate-100 group-hover:bg-blue-600 group-hover:text-white text-slate-600 transition inline-flex items-center gap-1 text-[11px] font-bold font-sans px-2.5"
-                      >
-                        <Clock className="w-3.5 h-3.5" /> Explain
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Explainable Event Timeline Drawer / Modal */}
-      {selectedSKU && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl">
-            <InventoryTimeline
-              tenantId={tenantId || 'default-tenant'}
-              locationId={activeStoreId || '1001'}
-              sku={selectedSKU.sku}
-              productName={selectedSKU.product_name}
-              currentStock={selectedSKU.estimated_on_hand}
-              checkpointQty={selectedSKU.erp_checkpoint_qty}
-              confidenceScore={selectedSKU.confidence_score}
-              onClose={() => setSelectedSKU(null)}
-            />
-          </div>
+      {totals.length > 0 && (
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
+          {totals.map(([t, r]) => (
+            <div key={t} className="op-card p-3 bg-white border border-[#E4E7EC] rounded-[8px]">
+              <p className="text-[11px] text-[#667085]">{EVENT_LABEL[t] ?? humanize(t)}</p>
+              <p className="text-sm font-mono font-semibold">{r.n}</p>
+              {!ABSOLUTE.has(t) && <p className="text-[11px] font-mono text-[#475467]">{r.qty > 0 ? '+' : ''}{Math.round(r.qty * 1000) / 1000} units</p>}
+            </div>
+          ))}
         </div>
       )}
+
+      <Card title={`Events (${data.events.length}${data.capped ? '+' : ''})`}>
+        {loading && !data.events.length ? <Loading /> : data.events.length === 0 ? (
+          <p className="text-xs text-[#667085] py-4 text-center">No stock events in this period.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-[11px] uppercase text-[#667085] border-b border-[#EAECF0]">
+                  <th className="py-2 pr-3">When</th>
+                  <th className="py-2 pr-3">Event</th>
+                  <th className="py-2 pr-3">Item</th>
+                  <th className="py-2 pr-3 text-right">Quantity</th>
+                  <th className="py-2 pr-3">Source</th>
+                  <th className="py-2">Reference</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F2F4F7]">
+                {shown.map((e) => {
+                  const d = num(e.quantity_delta);
+                  const m = name(e.material_id);
+                  return (
+                    <tr key={e.id} className={e.quarantined ? 'bg-[#FFFAEB]' : ''}>
+                      <td className="py-1.5 pr-3 font-mono text-[11px] whitespace-nowrap">{new Date(e.business_timestamp).toLocaleString()}</td>
+                      <td className="py-1.5 pr-3">
+                        {EVENT_LABEL[e.event_type] ?? humanize(e.event_type)}
+                        {e.sequence_status !== 'IN_ORDER' && <span className="text-[#B54708]"> · {humanize(e.sequence_status)}</span>}
+                        {e.quarantined && <span className="text-[#B54708]"> · quarantined</span>}
+                      </td>
+                      <td className="py-1.5 pr-3">{m ? <>{m.description ?? m.sku} <span className="font-mono text-[#98A2B3]">{m.sku}</span></> : <span className="text-[#98A2B3]">—</span>}</td>
+                      <td className="py-1.5 pr-3 text-right font-mono">
+                        {d == null ? '—' : ABSOLUTE.has(e.event_type) ? `= ${d}` : d > 0 ? `+${d}` : d} {e.unit_of_measure ?? ''}
+                      </td>
+                      <td className="py-1.5 pr-3">{e.source_system}</td>
+                      <td className="py-1.5 font-mono text-[11px] text-[#667085]">{e.reference_id ? `${e.reference_type ? `${humanize(e.reference_type)} ` : ''}${e.reference_id}` : '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {data.events.length > shown.length && (
+              <p className="text-[11px] text-[#667085] pt-2">Showing the newest {shown.length}. Export includes all {data.events.length}{data.capped ? ' (capped at 10,000; narrow the period)' : ''}.</p>
+            )}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }
