@@ -21,13 +21,13 @@ SELECT
     ) AS similarity_score
 FROM inventory_movements a
 JOIN inventory_movements b 
-    ON a.reference_id = b.reference_id 
+    ON a.reference_document = b.reference_document  -- inventory_movements has no reference_id
     AND a.sku != b.sku
     AND a.movement_type = 'SALE'
     AND b.movement_type = 'SALE'
 JOIN material_master mm_a ON a.sku = mm_a.sku
 JOIN material_master mm_b ON b.sku = mm_b.sku
-WHERE a.tenant_id = current_setting('app.current_tenant', true)::UUID
+-- inventory_movements has no tenant_id; access is limited by RLS on the base tables.
 GROUP BY a.sku, b.sku, mm_a.material_group, mm_b.material_group, mm_a.standard_price, mm_b.standard_price
 HAVING COUNT(*) > 2
 ORDER BY similarity_score DESC, co_occurrence DESC;

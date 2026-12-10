@@ -3,7 +3,17 @@
 -- ==================== UPDATED LIVE INVENTORY LEDGER VIEW ====================
 -- Extends live_inventory_ledger with velocity, safety stock, reorder point, and runout days
 
-DROP VIEW IF EXISTS live_inventory_ledger CASCADE;
+-- 0010 created live_inventory_ledger as a TABLE; this migration replaces it
+-- with a view. DROP VIEW fails on a table, so drop whichever kind exists.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname = 'public' AND c.relname = 'live_inventory_ledger' AND c.relkind = 'r') THEN
+        EXECUTE 'DROP TABLE public.live_inventory_ledger CASCADE';
+    ELSE
+        EXECUTE 'DROP VIEW IF EXISTS public.live_inventory_ledger CASCADE';
+    END IF;
+END $$;
 DROP VIEW IF EXISTS live_inventory_ledger_v2 CASCADE;
 
 CREATE OR REPLACE VIEW live_inventory_ledger AS

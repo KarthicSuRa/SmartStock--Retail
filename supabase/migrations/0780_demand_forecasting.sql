@@ -54,6 +54,23 @@ CREATE TABLE IF NOT EXISTS forecast_accuracy (
     UNIQUE (tenant_id, store_id, material_id, evaluation_date, model_version)
 );
 
+-- 0243 created forecast_accuracy first, so the CREATE TABLE above is skipped
+-- and the columns below do not exist yet. Add them (0850 repeats this and
+-- finishes the upgrade: constraints, unique index, nullable forecast_date).
+ALTER TABLE forecast_accuracy
+    ADD COLUMN IF NOT EXISTS evaluation_date DATE,
+    ADD COLUMN IF NOT EXISTS model_version TEXT,
+    ADD COLUMN IF NOT EXISTS sample_days INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS wape DECIMAL(8,4),
+    ADD COLUMN IF NOT EXISTS p50_coverage DECIMAL(5,4),
+    ADD COLUMN IF NOT EXISTS p90_coverage DECIMAL(5,4),
+    ADD COLUMN IF NOT EXISTS backtest_wape DECIMAL(8,4),
+    ADD COLUMN IF NOT EXISTS backtest_bias DECIMAL(8,4),
+    ADD COLUMN IF NOT EXISTS backtest_p90_coverage DECIMAL(5,4),
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'PENDING',
+    ADD COLUMN IF NOT EXISTS note TEXT,
+    ADD COLUMN IF NOT EXISTS measured_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS idx_forecast_accuracy_lookup
     ON forecast_accuracy(tenant_id, store_id, material_id, evaluation_date DESC);
 CREATE INDEX IF NOT EXISTS idx_forecast_accuracy_drift

@@ -7,7 +7,7 @@
 --   write paths directly in the database catalog.
 -- =============================================================================
 
-COMMENT ON TABLE live_inventory_ledger IS
+COMMENT ON VIEW live_inventory_ledger IS
   '@deprecated(V1): DO NOT WRITE DIRECTLY. Authoritative operational state is inventory_position, '
   'derived exclusively by projecting append-only events in inventory_events.';
 

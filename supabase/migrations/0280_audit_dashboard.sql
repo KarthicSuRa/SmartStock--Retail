@@ -63,6 +63,10 @@ LEFT JOIN auth.users u ON asess.user_id = u.id
 ORDER BY asess.created_at DESC;
 
 -- ==================== AUDIT DASHBOARD: CONFLICT RESOLUTION ====================
+-- sync_conflict_queue (0170) has no resolver columns; this view reports them.
+ALTER TABLE sync_conflict_queue ADD COLUMN IF NOT EXISTS resolved_by UUID REFERENCES auth.users(id);
+ALTER TABLE sync_conflict_queue ADD COLUMN IF NOT EXISTS resolution_notes TEXT;
+
 CREATE OR REPLACE VIEW audit_conflict_resolution AS
 SELECT 
     scq.id as conflict_id,

@@ -191,15 +191,20 @@ Deno.serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 422 })
     }
 
-    // Storage location is optional for a PR, but if the ledger knows it we pass
-    // it through rather than defaulting.
-    const { data: ledgerRows } = await supabase
-      .from('live_inventory_ledger')
-      .select('sku, sap_storage_loc')
-      .in('sku', [...new Set(stagedItems.map((i: any) => i.sku).filter(Boolean))])
+    // Storage location is optional for a PR. Goods are received into the
+    // plant's sales location (storage_locations.is_sales_location, set on the
+    // Stores admin screen); when none is marked, SAP's default applies.
+    const { data: salesLocRows, error: salesLocError } = await supabase
+      .from('storage_locations')
+      .select('plant_code, code')
+      .eq('tenant_id', tenantId)
+      .eq('is_sales_location', true)
+      .in('plant_code', [...new Set(plantByStore.values())])
 
-    const storageBySku = new Map<string, string>(
-      (ledgerRows ?? []).map((r: any) => [r.sku as string, r.sap_storage_loc as string])
+    if (salesLocError) throw salesLocError
+
+    const storageByPlant = new Map<string, string>(
+      (salesLocRows ?? []).map((r: any) => [r.plant_code as string, r.code as string])
     )
 
     // Idempotency check
@@ -238,7 +243,7 @@ Deno.serve(async (req) => {
       stagedPrId: item.id,
       material: item.sku,
       plant: plantByStore.get(item.store_id)!,
-      storageLocation: storageBySku.get(item.sku) ?? '',
+      storageLocation: storageByPlant.get(plantByStore.get(item.store_id)!) ?? '',
       quantity: Number(item.qty_rounded),
       uom: item.uom,
       // No vendor and no price are invented. Both are optional in the

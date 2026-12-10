@@ -63,7 +63,7 @@ sku_metrics AS (
         ON lil.tenant_id = lc.tenant_id 
         AND lil.store_id = lc.store_id 
         AND lil.material_id = lc.material_id
-    WHERE lil.is_active = TRUE
+    -- (live_inventory_ledger has no is_active column; every row is a live store × material)
 )
 SELECT 
     tenant_id,
