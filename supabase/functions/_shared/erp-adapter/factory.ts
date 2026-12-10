@@ -1,38 +1,26 @@
 // /supabase/functions/_shared/erp-adapter/factory.ts
 
-import { ERPConfig, IERPAdapter, SAPAuthConfig } from './types.ts';
+import { ERPConfig, IERPAdapter } from './types.ts';
 import { SAPAdapter } from './sap-adapter.ts';
 import { MockAdapter } from './mock-adapter.ts';
 import { SapConfigurationError } from './errors.ts';
+import { normalizeAuthMethod, resolveAuthSecrets } from './auth.ts';
 
 export class AdapterFactory {
   /**
-   * Resolves the OAuth secret from an Edge secret when configured. Keeping the
-   * secret out of erp_configurations means a database read cannot expose it and
-   * rotation does not require a row update.
+   * Resolves every secret the connection method needs (OAuth client secret,
+   * Basic password, API key, client certificate/key, optional CA bundle) from
+   * Edge secrets, and fails with a configuration error naming the missing one.
+   * Secrets live in Edge secrets so a database read cannot expose them and
+   * rotation does not need a row update. See auth.ts for the methods.
    */
   private static resolveSapAuth(config: ERPConfig): ERPConfig {
     if (config.erp_type !== 'sap_s4hana' && config.erp_type !== 'sap_ecc') return config;
 
-    const auth = config.auth_config as SAPAuthConfig;
-    if (!auth || typeof auth !== 'object') return config;
-
-    if (auth.client_secret_env) {
-      const secret = Deno.env.get(auth.client_secret_env);
-      if (!secret) {
-        throw new SapConfigurationError(
-          `Edge secret '${auth.client_secret_env}' referenced by erp_configurations.auth_config.client_secret_env is not set.`,
-        );
-      }
-      return { ...config, auth_config: { ...auth, client_secret: secret } };
-    }
-
-    if (!auth.client_secret) {
-      throw new SapConfigurationError(
-        'SAP OAuth client secret is not configured. Set auth_config.client_secret_env to the name of a Supabase Edge secret; do not store the plaintext secret in erp_configurations.',
-      );
-    }
-    return config;
+    const method = normalizeAuthMethod(config.auth_method);
+    const auth = (config.auth_config ?? {}) as unknown as Record<string, unknown>;
+    const resolved = resolveAuthSecrets(method, auth);
+    return { ...config, auth_method: method, auth_config: resolved as unknown as ERPConfig['auth_config'] };
   }
 
   /** The erp_configurations id behind an adapter; null for the local mock fallback. */

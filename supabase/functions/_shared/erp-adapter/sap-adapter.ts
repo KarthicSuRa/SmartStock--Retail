@@ -60,6 +60,7 @@ import {
 } from './errors.ts';
 
 import { assertSapWriteAllowed } from './write-policy.ts';
+import { SapRequestAuth, normalizeAuthMethod } from './auth.ts';
 import type { PhysicalInventoryDifference, PhysicalInventoryPostResult, SapLocationStock } from './types.ts';
 import type { BatchStockRow, BatchExpiry } from './types.ts';
 
@@ -193,6 +194,8 @@ export class SAPAdapter extends BaseERPAdapter {
   private accessToken?: string;
   private tokenExpiry?: number;
   private authConfig: SAPAuthConfig;
+  /** Credentials for the configured connection method (oauth2 | basic | api_key | x509). */
+  private requestAuth: SapRequestAuth;
 
   /** CSRF token + session cookie per OData service root. */
   private csrf = new Map<string, { token: string; cookie: string }>();
@@ -200,6 +203,27 @@ export class SAPAdapter extends BaseERPAdapter {
   constructor(config: ERPConfig) {
     super(config);
     this.authConfig = config.auth_config as SAPAuthConfig;
+    this.requestAuth = new SapRequestAuth(
+      normalizeAuthMethod(config.auth_method),
+      (config.auth_config ?? {}) as unknown as Record<string, unknown>,
+    );
+  }
+
+  /** The connection method in use, for health messages and discovery evidence. */
+  get authMethod(): string {
+    return this.requestAuth.method;
+  }
+
+  /**
+   * Credentials for one Gateway request. OAuth fetches/caches a bearer token;
+   * basic and api_key are static headers; x509 authenticates in the TLS
+   * handshake (see fetchInit) and adds no header.
+   */
+  private async authHeaders(): Promise<Record<string, string>> {
+    if (this.requestAuth.method === 'oauth2') {
+      return { Authorization: `Bearer ${await this.getAccessToken()}` };
+    }
+    return this.requestAuth.staticHeaders();
   }
 
   // ==================== WRITE POLICY ====================
@@ -288,11 +312,11 @@ export class SAPAdapter extends BaseERPAdapter {
 
   async connect(): Promise<{ success: boolean; message: string }> {
     try {
-      await this.getAccessToken();
+      if (this.requestAuth.method === 'oauth2') await this.getAccessToken();
       const health = await this.healthCheck();
       return {
         success: health.status !== 'down',
-        message: `SAP S/4HANA ${health.status} (latency: ${health.latency_ms}ms)`,
+        message: `SAP ${health.status} via ${this.requestAuth.method} (latency: ${health.latency_ms}ms)`,
       };
     } catch (error) {
       return { success: false, message: `Connection failed: ${(error as Error).message}` };
@@ -314,26 +338,28 @@ export class SAPAdapter extends BaseERPAdapter {
 
     // The factory normally resolves client_secret_env; this also covers direct
     // construction of SAPAdapter (unit tests, custom callers).
-    const clientSecret = this.authConfig.client_secret_env
-      ? Deno.env.get(this.authConfig.client_secret_env)
-      : this.authConfig.client_secret;
+    const clientSecret = this.requestAuth.secret('client_secret');
     if (!this.authConfig.client_id || !clientSecret) {
       throw new SapConfigurationError(
         'SAP OAuth credentials are incomplete. Set auth_config.client_secret_env to an Edge secret instead of storing the secret in erp_configurations.',
       );
     }
 
+    // Most servers (SAP SOAUTH2, XSUAA, IAS) take the client credentials as a
+    // Basic header; some API gateways only read them from the form body.
+    const inBody = (this.authConfig as { token_auth_style?: string }).token_auth_style === 'body';
+    const form: Record<string, string> = { grant_type: 'client_credentials' };
+    if (this.authConfig.scope) form.scope = this.authConfig.scope;
+    if (inBody) Object.assign(form, { client_id: this.authConfig.client_id, client_secret: clientSecret });
+
     const response = await fetch(tokenUrl, {
+      ...this.requestAuth.fetchInit(),
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
-        'Authorization': `Basic ${btoa(`${this.authConfig.client_id}:${clientSecret}`)}`,
+        ...(inBody ? {} : { 'Authorization': `Basic ${btoa(`${this.authConfig.client_id}:${clientSecret}`)}` }),
       },
-      body: new URLSearchParams(
-        this.authConfig.scope
-          ? { grant_type: 'client_credentials', scope: this.authConfig.scope }
-          : { grant_type: 'client_credentials' },
-      ),
+      body: new URLSearchParams(form),
     });
 
     if (!response.ok) {
@@ -364,11 +390,12 @@ export class SAPAdapter extends BaseERPAdapter {
       if (cached?.token) return cached;
     }
 
-    const token = await this.getAccessToken();
+    const auth = await this.authHeaders();
     const response = await fetch(`${this.config.base_url}${this.withSapClient(`${serviceRoot}/`)}`, {
+      ...this.requestAuth.fetchInit(),
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        ...auth,
         'X-CSRF-Token': 'Fetch',
         'Accept': 'application/json',
       },
@@ -402,9 +429,8 @@ export class SAPAdapter extends BaseERPAdapter {
     const serviceRoot = this.serviceRootOf(endpoint);
 
     const send = async (csrf?: { token: string; cookie: string }): Promise<Response> => {
-      const accessToken = await this.getAccessToken();
       const headers: Record<string, string> = {
-        'Authorization': `Bearer ${accessToken}`,
+        ...(await this.authHeaders()),
         'Accept': 'application/json',
       };
       // $batch carries its own multipart Content-Type; never clobber it.
@@ -416,6 +442,7 @@ export class SAPAdapter extends BaseERPAdapter {
         if (csrf.cookie) headers['Cookie'] = csrf.cookie;
       }
       return fetch(`${this.config.base_url}${this.withSapClient(endpoint)}`, {
+        ...this.requestAuth.fetchInit(),
         ...options,
         headers: { ...headers, ...(options.headers as Record<string, string> | undefined) },
       });

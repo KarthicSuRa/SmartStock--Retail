@@ -6,7 +6,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Shield, RefreshCw, Layers, AlertTriangle, ShieldAlert, Cpu, Globe2, Network, FolderTree, KeyRound, ScrollText, FileText, Database, MonitorSmartphone } from 'lucide-react';
+import { Shield, RefreshCw, Layers, AlertTriangle, ShieldAlert, Cpu, Globe2, Network, FolderTree, KeyRound, ScrollText, FileText, Database, MonitorSmartphone, Plug } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -19,6 +19,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: 'Transaction Logs', href: '/admin/transaction-logs', icon: ScrollText },
     { label: 'Decision Governance', href: '/admin/decision-governance', icon: Cpu },
     { label: 'Context Intelligence', href: '/admin/context-intelligence', icon: Globe2 },
+    { label: 'SAP Connection', href: '/admin/integrations/sap-guide', icon: Plug },
     { label: 'POS Control Tower', href: '/admin/pos-control-tower', icon: Shield },
     { label: 'Reconciliation', href: '/admin/reconciliation', icon: RefreshCw },
     { label: 'POS Mapping Studio', href: '/admin/pos-connections/new', icon: Layers },

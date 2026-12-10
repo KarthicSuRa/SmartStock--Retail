@@ -66,7 +66,7 @@ The adapter is selected per tenant from `erp_configurations` by `AdapterFactory`
 ### Key runtime facts
 
 - **Transport:** HTTPS, JSON (`Accept: application/json`), service paths under `/sap/opu/odata/sap/<SERVICE>`.
-- **Authentication:** OAuth 2.0 client credentials, bearer token, cached until 5 minutes before expiry.
+- **Authentication:** one of four methods per connection (`erp_configurations.auth_method`, §4.2): OAuth 2.0 client credentials (bearer token cached until 5 minutes before expiry), Basic, API key, or X.509 client certificate.
 - **Write protection:** SAP Gateway CSRF token + session cookie, refreshed once on HTTP 403.
 - **Timeout / resilience:** 30 s request timeout, 3 attempts with 1 s / 2 s / 4 s backoff for **reads**, circuit breaker after 5 failures (half-open after 60 s). Writes are attempted **exactly once**.
 - **Tenancy:** every function resolves a tenant and reads the tenant's `erp_configurations` row; database access uses the service role inside the function and JWT/RLS for clients.
@@ -115,12 +115,25 @@ The code deliberately does **not** use service names that do not exist in SAP's 
 2. If none exists, raises `SapConfigurationError`. The `MockAdapter` fallback is used only when `ALLOW_MOCK_ERP=true` (development projects).
 3. Constructs `SAPAdapter` for `erp_type` `sap_s4hana` or `sap_ecc`.
 
-### 4.2 OAuth 2.0 client credentials
+### 4.2 Connection methods
+
+`erp_configurations.auth_method` selects how every Gateway request (reads, CSRF fetches, writes, `$batch`) is authenticated. The logic lives in `_shared/erp-adapter/auth.ts`; `AdapterFactory` resolves each `*_env` Edge secret before the adapter is built and fails with `SapConfigurationError` naming any missing secret. The in-app guide (`/admin/integrations/sap-guide`) walks the SAP-side setup for each.
+
+| `auth_method` | `auth_config` (non-secret) | Secret(s) | Request credentials |
+|---|---|---|---|
+| `oauth2` | `client_id`, `token_url`, `scope?`, `token_auth_style?` (`header` \| `body`) | `client_secret_env` (or inline `client_secret`) | `Authorization: Bearer <token>` |
+| `basic` | `username` | `password_env` (or inline `password`) | `Authorization: Basic …` |
+| `api_key` | `api_key_header?` (default `APIKey`) | `api_key_env` (or inline `api_key`) | `<header>: <key>` |
+| `x509` | — | `client_cert_env`, `client_key_env` (Edge secrets only) | mutual TLS via `Deno.createHttpClient` |
+
+Any method may add `ca_cert_env` (PEM of a private CA). X.509 and custom CAs need `Deno.createHttpClient` in the Edge runtime; when it is unavailable the adapter raises a configuration error and preflight reports it as a blocker. Inline secrets are stored in `auth_config`, which the browser cannot read (0860); profile snapshots and audit rows never contain secret values, and `apply_erp_config_profile` merges `auth_config` instead of replacing it (0930).
+
+#### OAuth 2.0 client credentials
 
 `SAPAdapter.getAccessToken()`:
 
 - Token endpoint is `auth_config.token_url`, or `auth_config.cloud_connector_url + "/oauth/token"` when a Cloud Connector is configured.
-- Request: `POST` form-encoded `grant_type=client_credentials` (+ optional `scope`), with HTTP Basic `client_id:client_secret`.
+- Request: `POST` form-encoded `grant_type=client_credentials` (+ optional `scope`), with HTTP Basic `client_id:client_secret`, or with both in the form body when `token_auth_style = 'body'`.
 - Access token cached in memory and refreshed when fewer than 300 s remain.
 - Failure raises `NonRetryableError` (bad credentials/configuration cannot be fixed by retrying).
 

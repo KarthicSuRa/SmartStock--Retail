@@ -21,6 +21,9 @@ import {
 import {
   requireAuth, authFailureResponse, resolveTenantScope, requireAdmin,
 } from "../_shared/security/require-auth.ts"
+import {
+  normalizeAuthMethod, redactAuthConfig, secretStatus, validateAuthShape,
+} from "../_shared/erp-adapter/auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -28,7 +31,11 @@ const corsHeaders = {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const FORBIDDEN_SECRET_KEYS = new Set(['client_secret', 'clientsecret', 'password', 'private_key', 'secret'])
+// Compared after lower-casing and stripping '-' / '_' (see findInlineSecret).
+const FORBIDDEN_SECRET_KEYS = new Set([
+  'clientsecret', 'password', 'privatekey', 'secret', 'apikey',
+  'clientcertpem', 'clientkeypem', 'cacertpem', 'keypem',
+])
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -142,7 +149,7 @@ Deno.serve(async (req) => {
     const inlineSecretPath = findInlineSecret(body)
     if (inlineSecretPath) {
       return json({
-        error: 'Inline secrets are rejected. Supply auth_config.client_secret_env with the name of a Supabase Edge secret.',
+        error: 'Inline secrets are rejected here. Name a Supabase Edge secret instead (client_secret_env, password_env, api_key_env, client_cert_env / client_key_env), or save the connection first and test the saved configuration.',
         field: inlineSecretPath,
       }, 422)
     }
@@ -189,14 +196,27 @@ Deno.serve(async (req) => {
 
     // Secret presence is reported as a name/status only; the value is never
     // read into the response or an audit row.
-    const authConfig = config.auth_config as any
-    const secretEnvName = authConfig?.client_secret_env as string | undefined
-    const secretPresent = secretEnvName ? Boolean(Deno.env.get(secretEnvName)) : Boolean(authConfig?.client_secret)
-    if (!secretPresent) {
+    const authConfig = (config.auth_config ?? {}) as any
+    const authMethod = normalizeAuthMethod(config.auth_method)
+    config.auth_method = authMethod
+    const secrets = secretStatus(authMethod, authConfig)
+    const secretEnvName = secrets.map((s) => s.env_name).filter(Boolean).join(', ') || undefined
+    const secretSummary = secrets
+      .filter((s) => s.source !== 'none' || s.required)
+      .map((s) => ({ field: s.field, env_name: s.env_name, source: s.source, status: s.present ? 'set' : 'missing' }))
+
+    const shapeProblem = validateAuthShape(authMethod, authConfig)
+    if (shapeProblem) {
+      const result = blockedResult(shapeProblem, 'AUTH_CONFIGURATION_INCOMPLETE', config)
+      return json({ ...result, config_id: configId, auth_method: authMethod, secrets: secretSummary })
+    }
+
+    const missing = secrets.filter((s) => s.required && !s.present)
+    if (missing.length) {
       const result = blockedResult(
-        secretEnvName
-          ? `Edge secret '${secretEnvName}' is not configured.`
-          : 'No OAuth client secret configured (set auth_config.client_secret_env).',
+        missing.map((s) => s.env_name
+          ? `Edge secret '${s.env_name}' (${s.label}) is not set. Run: npx supabase secrets set ${s.env_name}=...`
+          : `No ${s.label} configured for ${authMethod} authentication.`).join(' '),
         'AUTH_SECRET_MISSING',
         config,
       )
@@ -211,10 +231,7 @@ Deno.serve(async (req) => {
         request_redacted: { mode, config_id: configId, secret_env: secretEnvName },
         result,
       }).select('run_id').single()
-      return json({ ...result, run_id: run?.run_id, config_id: configId, secrets: {
-        client_secret_env: secretEnvName ?? null,
-        status: 'missing',
-      } })
+      return json({ ...result, run_id: run?.run_id, config_id: configId, auth_method: authMethod, secrets: secretSummary })
     }
 
     let adapter
@@ -222,7 +239,7 @@ Deno.serve(async (req) => {
       adapter = AdapterFactory.createAdapter(config)
     } catch (err) {
       const result = blockedResult((err as Error).message, 'ADAPTER_CONFIGURATION_INVALID', config)
-      return json({ ...result, config_id: configId, secrets: { client_secret_env: secretEnvName, status: 'set' } })
+      return json({ ...result, config_id: configId, auth_method: authMethod, secrets: secretSummary })
     }
 
     if (!(adapter instanceof SAPAdapter)) {
@@ -264,10 +281,10 @@ Deno.serve(async (req) => {
       profile_id: body.profile_id ?? null,
       plants: body.plants ?? [],
       sample: body.sample ?? null,
+      auth_method: authMethod,
       auth_config: {
-        client_id: authConfig?.client_id ?? null,
-        client_secret_env: secretEnvName ?? null,
-        token_url: safeEndpoint(String(authConfig?.token_url ?? '')),
+        ...redactAuthConfig(authConfig),
+        token_url: authConfig?.token_url ? safeEndpoint(String(authConfig.token_url)) : undefined,
         sap_client: (authConfig?.sap_client ?? (config.metadata as any)?.sap_client) ?? null,
       },
     }
@@ -333,7 +350,8 @@ Deno.serve(async (req) => {
       run_id: run.run_id,
       audit_id: run.id,
       config_id: configId,
-      secrets: { client_secret_env: secretEnvName ?? null, status: 'set' },
+      auth_method: authMethod,
+      secrets: secretSummary,
       links: {
         profile_id: profileId,
         profile_version: profileVersion || undefined,

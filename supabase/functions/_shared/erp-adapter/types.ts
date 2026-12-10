@@ -37,10 +37,33 @@ export interface SAPAuthConfig {
   /** SAP client (MANDT) when the gateway does not fix it in the URL. */
   sap_client?: string;
   token_url: string;
-  cloud_connector_url?: string; // For on-premise S/4HANA
+  /** Legacy: the adapter appends /oauth/token. Prefer token_url. */
+  cloud_connector_url?: string;
   certificate_thumbprint?: string;
   /** OAuth scope, if the customer's communication arrangement requires one. */
   scope?: string;
+  /** 'header' (default): client id/secret as a Basic header; 'body': in the form body. */
+  token_auth_style?: 'header' | 'body';
+
+  // --- auth_method = 'basic' -------------------------------------------------
+  /** SAP technical user (type System / Communication). */
+  username?: string;
+  password?: string;
+  /** Name of an Edge secret holding the password. */
+  password_env?: string;
+
+  // --- auth_method = 'api_key' -----------------------------------------------
+  /** Header that carries the key; default 'APIKey' (SAP Business Accelerator Hub). */
+  api_key_header?: string;
+  api_key?: string;
+  api_key_env?: string;
+
+  // --- auth_method = 'x509' (Edge secrets only) -------------------------------
+  client_cert_env?: string;
+  client_key_env?: string;
+
+  // --- any method: SAP signed by a private CA (Edge secret only) --------------
+  ca_cert_env?: string;
 }
 
 export interface OAuth2Config {

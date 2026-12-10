@@ -6,6 +6,7 @@
 // human. Every check records evidence, everything unobservable is reported as
 // UNVERIFIABLE, and a blocker always wins over the numeric score.
 
+import { redactAuthConfig } from './auth.ts';
 import { ERPConfig } from './types.ts';
 import {
   EdmxParseResult, entityFields, hasNavigation, hasProperty, parseEdmx,
@@ -607,12 +608,10 @@ export async function runDiscovery(input: DiscoveryInput): Promise<DiscoveryResu
     erp_name: config.erp_name,
     base_url: config.base_url,
     auth_method: config.auth_method,
+    // Every non-secret setting of the connection method (Edge-secret names
+    // included); secret values are never written into a profile snapshot.
     auth_config: {
-      client_id: (config.auth_config as any)?.client_id,
-      client_secret_env: (config.auth_config as any)?.client_secret_env,
-      token_url: (config.auth_config as any)?.token_url,
-      cloud_connector_url: (config.auth_config as any)?.cloud_connector_url,
-      scope: (config.auth_config as any)?.scope,
+      ...redactAuthConfig(config.auth_config),
       sap_client: (config.auth_config as any)?.sap_client ?? meta.sap_client,
     },
     company_code: config.company_code,
