@@ -222,6 +222,13 @@ select public.smartstock_enable_schedules('<tenant-uuid>');   -- master sync eve
 select public.smartstock_disable_schedules();                  -- stop all
 ```
 
+Planning runs through the day (`0970`): sales averages, forecasts, forecast
+scoring and reordering each take a few items not yet done today, and
+reordering waits for that item's forecast. At the default batch sizes that is
+about 4,300 forecasts a day; raise `limit` in the job body if you have more
+store-item pairs. Progress and errors are in `planning_job_state`. Items with
+`auto_reorder` on get requisitions staged automatically.
+
 Jobs that create SAP documents (`erp-batch-execute`, `sap-batch-sync`) are deliberately not scheduled. Run them manually, with `dry_run` first, until UAT sign-off.
 
 ---

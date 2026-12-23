@@ -23,6 +23,7 @@ import {
   selectForecastVersion,
 } from "../_shared/reorder-engine/forecast-trust.ts"
 import { computeOnOrder, ON_ORDER_STATUSES, requisitionClock } from "../_shared/reorder-engine/on-order.ts"
+import { runPlanningBatch } from "../_shared/planning/batch.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 import { loadStoreTimeZone, localDate } from "../_shared/demand/sales-history.ts"
 import { loadControls } from "../_shared/automation.ts"
@@ -67,32 +68,16 @@ Deno.serve(async (req) => {
     // staged or released automatically while paused.
     const controls = await loadControls(supabase, tenantId)
 
-    // One row per store × material from the event-sourced stock position.
-    let planningQuery = supabase
-      .from('v_inventory_planning')
-      .select('store_id, material_id, sku, description, uom, available_qty, confidence_score')
-      .eq('tenant_id', tenantId)
-    if (store_id) planningQuery = planningQuery.eq('store_id', store_id)
-    if (material_id) planningQuery = planningQuery.eq('material_id', material_id)
-    const materials: any[] = []
-    const PAGE = 1000
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await planningQuery.order('store_id').order('material_id').range(from, from + PAGE - 1)
-      if (error) throw error
-      materials.push(...(data ?? []))
-      if (!data || data.length < PAGE) break
-    }
-
     const results: any[] = []
     let stagedCount = 0
     let blockedCount = 0
 
-    for (const material of materials) {
+    const evaluate = async (material: any) => {
       const matId = material.material_id
       const stoId = material.store_id
       if (!stoId || !matId) {
         results.push({ material_id: matId, error: 'store_id or material_id missing' })
-        continue
+        return
       }
 
       try {
@@ -159,13 +144,27 @@ Deno.serve(async (req) => {
             .eq('store_id', stoId)
             .eq('material_id', matId)
             .eq('model_version', selected?.version ?? '')
+            // Rows written by the forecaster; the evaluator's are read below.
+            .not('backtest_pinball_loss', 'is', null)
+            .order('evaluation_date', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+
+          const { data: live } = await supabase
+            .from('forecast_accuracy')
+            .select('live_status')
+            .eq('tenant_id', tenantId)
+            .eq('store_id', stoId)
+            .eq('material_id', matId)
+            .eq('model_version', selected?.version ?? '')
+            .not('live_status', 'is', null)
             .order('evaluation_date', { ascending: false })
             .limit(1)
             .maybeSingle()
 
           const trust = evaluateForecastTrust({
             rows: forecastRows as PersistedForecastRow[],
-            accuracy,
+            accuracy: accuracy && { ...accuracy, live_status: live?.live_status },
             leadTimeDays,
             today: todayIso,
           })
@@ -269,7 +268,7 @@ Deno.serve(async (req) => {
             runout_days: Number(runoutDays.toFixed(2)),
             velocity: Number(forecastVelocity.toFixed(2)),
           })
-          continue
+          return
         }
 
         // Order-up-to minus stock on hand and stock already on order.
@@ -445,6 +444,38 @@ Deno.serve(async (req) => {
         })
       }
     }
+
+    const PLANNING_COLUMNS = 'store_id, material_id, sku, description, uom, available_qty, confidence_score'
+    if (payload.mode === 'batch') {
+      if (auth.ctx.kind !== 'service') return json({ error: 'Batch runs are for the scheduler only' }, 403)
+      return json(await runPlanningBatch(supabase, { tenantId, job: 'reorder', limit: payload.limit }, async (item) => {
+        const { data, error } = await supabase.from('v_inventory_planning').select(PLANNING_COLUMNS)
+          .eq('tenant_id', tenantId).eq('store_id', item.store_id).eq('material_id', item.material_id).limit(1)
+        if (error) throw error
+        if (!data?.length) return
+        await evaluate(data[0])
+        const outcome = results[results.length - 1]
+        if (outcome?.error) throw new Error(outcome.error)
+      }))
+    }
+
+    // One row per store × material from the event-sourced stock position.
+    let planningQuery = supabase
+      .from('v_inventory_planning')
+      .select(PLANNING_COLUMNS)
+      .eq('tenant_id', tenantId)
+    if (store_id) planningQuery = planningQuery.eq('store_id', store_id)
+    if (material_id) planningQuery = planningQuery.eq('material_id', material_id)
+    const materials: any[] = []
+    const PAGE = 1000
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await planningQuery.order('store_id').order('material_id').range(from, from + PAGE - 1)
+      if (error) throw error
+      materials.push(...(data ?? []))
+      if (!data || data.length < PAGE) break
+    }
+
+    for (const material of materials) await evaluate(material)
 
     return json({
       status: 'completed',

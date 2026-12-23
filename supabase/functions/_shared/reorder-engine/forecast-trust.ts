@@ -22,6 +22,8 @@ export interface PersistedForecastRow {
 
 export interface ForecastAccuracyEvidence {
   status?: string | null;
+  /** Verdict on matured forecasts; DRIFT overrides a passing backtest. */
+  live_status?: string | null;
   backtest_wape?: number | string | null;
   backtest_p90_coverage?: number | string | null;
   wape?: number | string | null;
@@ -132,7 +134,7 @@ export function evaluateForecastTrust(input: ForecastTrustInput): ForecastTrustR
   }
 
   const status = String(input.accuracy.status ?? '');
-  if (status === 'DRIFT') {
+  if (status === 'DRIFT' || input.accuracy.live_status === 'DRIFT') {
     return { ...base, trusted: false, drifted: true, reason: 'accuracy status is DRIFT' };
   }
   if (status !== 'PENDING' && status !== 'MEASURED') {

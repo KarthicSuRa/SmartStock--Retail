@@ -239,6 +239,7 @@ export async function processCanonical(
   // Line classification, identity resolution, UOM
   // -------------------------------------------------------------------------
   let unresolvedExternalId: string | null = null;
+  let missingUomRule: string | null = null;
 
   for (const line of canonical.lines) {
     line.inventory_behavior = await POSNonStockResolver.classifyLine(
@@ -284,6 +285,11 @@ export async function processCanonical(
       line.source_quantity,
       line.source_uom,
     );
+    if (uom.needs_rule) {
+      // The quarantine screen saves this as the rule's unit, so it is the unit alone.
+      missingUomRule = uom.base_uom;
+      break;
+    }
     line.base_quantity = uom.base_quantity;
     line.base_uom = uom.base_uom;
     line.uom_conversion_factor = uom.conversion_factor;
@@ -308,6 +314,28 @@ export async function processCanonical(
         reason: 'PRODUCT_MAPPING_REQUIRED',
         quarantine_id: quarantineId,
         external_id: unresolvedExternalId,
+        transaction_id: canonical.source_transaction_id,
+      },
+    };
+  }
+
+  if (missingUomRule) {
+    const quarantineId = await POSQuarantineManager.quarantineEvent(
+      supabase,
+      canonical.tenant_id,
+      config.id,
+      'UOM_MAPPING_REQUIRED',
+      missingUomRule,
+      canonical.source_system,
+      canonical,
+    );
+    return {
+      status: 202,
+      body: {
+        status: 'quarantined',
+        reason: 'UOM_MAPPING_REQUIRED',
+        quarantine_id: quarantineId,
+        external_id: missingUomRule,
         transaction_id: canonical.source_transaction_id,
       },
     };

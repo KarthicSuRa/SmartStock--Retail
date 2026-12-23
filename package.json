@@ -8,7 +8,7 @@
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
-    "test:edge": "deno test --allow-env --allow-net --allow-read supabase/functions/_shared"
+    "test:edge": "deno test --node-modules-dir=none --allow-env --allow-net --allow-read supabase/functions/_shared"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.1",
