@@ -16,6 +16,14 @@
 import { IPOSCanonicalMapper, POSMapperContext, RawPOSEnvelope } from '../../connector-interface.ts';
 import { CanonicalPOSTransaction, CanonicalPOSLine, POSTransactionStatus } from '../../canonical-schema.ts';
 
+// Statuses after which the goods are gone, from Lightspeed's sale status table.
+// ONACCOUNT: goods leave before payment. LAYBY and AWAITING_* are not included:
+// the goods are still in the shop until the matching *_CLOSED status.
+const GOODS_LEFT = new Set([
+  'CLOSED', 'ONACCOUNT', 'ONACCOUNT_CLOSED', 'LAYBY_CLOSED',
+  'DISPATCHED_CLOSED', 'PICKED_UP_CLOSED', 'SERVICE_CLOSED',
+]);
+
 function num(value: unknown): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
@@ -76,15 +84,18 @@ export class LightspeedPOSMapper implements IPOSCanonicalMapper {
     if (statusRaw === 'VOIDED' || statusRaw === 'CANCELLED') {
       status = 'VOIDED';
       transactionType = 'VOID';
-    } else if (statusRaw === 'CLOSED') {
+    } else if (GOODS_LEFT.has(statusRaw)) {
       status = 'COMPLETED';
       transactionType = 'SALE';
     } else {
-      // OPEN / HELD / LAYBY — the sale is not final, so no stock movement yet.
+      // SAVED / LAYBY / AWAITING_* — nothing has left the shop yet.
       status = 'OPEN';
       transactionType = 'SALE';
     }
 
+    const totals = (sale.totals ?? {}) as Record<string, unknown>;
+    const net = num(totals.total_price ?? sale.total_price);
+    const tax = num(totals.total_tax ?? sale.total_tax);
     const register = (sale.register ?? {}) as Record<string, unknown>;
     const outletId = sale.outlet_id ?? register.outlet_id;
 
@@ -105,10 +116,10 @@ export class LightspeedPOSMapper implements IPOSCanonicalMapper {
       received_timestamp: raw.received_at,
       currency: (sale.currency as string) || context.currency || 'XXX',
       lines,
-      subtotal: num(sale.total_price),
-      tax_total: num(sale.total_tax),
+      subtotal: net,
+      tax_total: tax,
       discount_total: num(sale.discount_total),
-      grand_total: num(sale.total_price),
+      grand_total: net + tax,
       source_sequence:
         sale.sequence_number != null && Number.isFinite(Number(sale.sequence_number))
           ? Number(sale.sequence_number)

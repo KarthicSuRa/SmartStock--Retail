@@ -11,6 +11,8 @@ import {
   Plug, Plus, CheckCircle2, AlertTriangle, ArrowRight,
   RefreshCw, Radio, HardDrive, ShoppingBag, ShieldCheck
 } from 'lucide-react';
+import { invokeFunction } from '@/lib/operations';
+import { posSystem, posWebhookUrl } from '@/lib/pos';
 
 interface POSConnectionItem {
   id: string;
@@ -20,6 +22,8 @@ interface POSConnectionItem {
   is_active: boolean;
   quality_level: string;
   last_seen_at?: string | null;
+  activation_mode: string;
+  last_poll_error?: string | null;
   feed_confidence: number | null;
 }
 
@@ -27,6 +31,25 @@ export default function POSConnectionsPage() {
   const { tenantId } = useStoreContext();
   const [connections, setConnections] = useState<POSConnectionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [note, setNote] = useState<string | null>(null);
+
+  const switchMode = async (conn: POSConnectionItem) => {
+    const next = conn.activation_mode === 'LIVE' ? 'SHADOW' : 'LIVE';
+    if (next === 'LIVE' && !window.confirm(`Let sales from ${conn.pos_name} change stock?`)) return;
+    const { data, error } = await supabase.from('pos_configurations')
+      .update({ activation_mode: next }).eq('id', conn.id).select('id');
+    setNote(error?.message ?? (data?.length ? null : 'Only an administrator can change a till connection.'));
+    await fetchConnections();
+  };
+
+  const fetchSales = async (conn: POSConnectionItem) => {
+    setNote('Fetching sales…');
+    const { data, error } = await invokeFunction<{ results: { status: string; booked: number; error?: string }[] }>(
+      'pos-poll', { config_id: conn.id });
+    const result = data?.results[0];
+    setNote(error ?? result?.error ?? (result ? `${result.booked} sales read (${result.status.replace('_', ' ')}).` : 'Nothing to fetch.'));
+    await fetchConnections();
+  };
 
   useEffect(() => {
     fetchConnections();
@@ -42,7 +65,7 @@ export default function POSConnectionsPage() {
 
       const { data } = await supabase
         .from('pos_configurations')
-        .select('id, pos_name, pos_type, store_id, is_active, last_seen_at')
+        .select('id, pos_name, pos_type, store_id, is_active, last_seen_at, activation_mode, last_poll_error')
         .eq('tenant_id', tenantId)
         .order('created_at', { ascending: false });
 
@@ -70,9 +93,9 @@ export default function POSConnectionsPage() {
             pos_type: d.pos_type,
             store_id: d.store_id,
             is_active: d.is_active,
-            quality_level: ['shopify', 'square', 'lightspeed'].includes(d.pos_type)
-              ? 'Level B (Webhook)'
-              : 'Custom',
+            activation_mode: d.activation_mode,
+            last_poll_error: d.last_poll_error,
+            quality_level: posSystem(d.pos_type)?.mode === 'fetch' ? 'Fetched' : 'Sent by till',
             last_seen_at: health?.last_event_at ?? d.last_seen_at ?? null,
             feed_confidence:
               typeof health?.feed_confidence === 'number' ? health.feed_confidence : null,
@@ -114,6 +137,8 @@ export default function POSConnectionsPage() {
         </div>
       </div>
 
+      {note && <p className="op-card bg-white p-3 text-xs text-[#344054]">{note}</p>}
+
       {/* Connection Cards */}
       {loading ? (
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
@@ -123,7 +148,7 @@ export default function POSConnectionsPage() {
         <div className="bg-white border border-slate-200 rounded-xl p-8 text-center space-y-2">
           <p className="text-sm font-bold text-slate-800">No POS integrations configured</p>
           <p className="text-xs text-slate-500">
-            Add a Shopify, Square, Lightspeed X-Series, or generic webhook connection to begin ingesting POS events.
+            Add a Lightspeed, Shopify, SumUp, Zettle, Mplus or signed webhook connection to start reading sales.
           </p>
         </div>
       ) : (
@@ -136,7 +161,7 @@ export default function POSConnectionsPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-2xs font-extrabold capitalize ">
-                    {conn.pos_type}
+                    {posSystem(conn.pos_type)?.name ?? conn.pos_type}
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-2xs font-bold">
                     {conn.quality_level}
@@ -145,6 +170,23 @@ export default function POSConnectionsPage() {
 
                 <h3 className="text-base font-bold text-slate-900">{conn.pos_name}</h3>
                 <p className="text-xs text-slate-500 font-mono">Store ID: {conn.store_id}</p>
+                {posSystem(conn.pos_type)?.mode === 'push' && (
+                  <p className="text-2xs text-slate-500 font-mono break-all">{posWebhookUrl(conn.pos_type, conn.id)}</p>
+                )}
+                {conn.last_poll_error && <p className="text-xs text-red-700">{conn.last_poll_error}</p>}
+                <div className="flex items-center gap-3 text-xs">
+                  <span className={conn.activation_mode === 'LIVE' ? 'text-emerald-700 font-semibold' : 'text-amber-700 font-semibold'}>
+                    {conn.activation_mode === 'LIVE' ? 'Live: changes stock' : conn.activation_mode === 'SHADOW' ? 'Shadow: stock unchanged' : 'Disabled'}
+                  </span>
+                  <button type="button" className="text-[#14706B] font-semibold" onClick={() => switchMode(conn)}>
+                    {conn.activation_mode === 'LIVE' ? 'Back to shadow' : 'Go live'}
+                  </button>
+                  {posSystem(conn.pos_type)?.mode === 'fetch' && (
+                    <button type="button" className="text-[#14706B] font-semibold" onClick={() => fetchSales(conn)}>
+                      Fetch sales now
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="border-t border-slate-100 pt-4 flex items-center justify-between">

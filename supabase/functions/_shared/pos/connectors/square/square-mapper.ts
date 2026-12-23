@@ -64,13 +64,19 @@ export class SquarePOSMapper implements IPOSCanonicalMapper {
     }
 
     const order = (raw.payload.order ?? raw.payload) as Record<string, unknown>;
-    const lineItems = (order.line_items ?? []) as Array<Record<string, unknown>>;
+    // Sold items are in `line_items`. Returned items arrive separately, with
+    // positive quantities, in `returns[].return_line_items` of a return order.
+    const sold = (order.line_items ?? []) as Array<Record<string, unknown>>;
+    const returned = ((order.returns ?? []) as Array<Record<string, unknown>>)
+      .flatMap((r) => (r.return_line_items ?? []) as Array<Record<string, unknown>>)
+      .map((line) => ({ ...line, returned: true }) as Record<string, unknown>);
+    const lineItems = [...sold, ...returned];
 
     const lines: CanonicalPOSLine[] = lineItems.map((line, index) => {
       const isGiftCard = line.item_type === 'GIFT_CARD';
       const rawQuantity = Number(line.quantity ?? 0);
       const quantity = Math.abs(rawQuantity);
-      const isReturn = rawQuantity < 0;
+      const isReturn = line.returned === true || rawQuantity < 0;
 
       return {
         line_id: String(line.uid ?? `line-${index}`),
@@ -107,7 +113,7 @@ export class SquarePOSMapper implements IPOSCanonicalMapper {
       transactionType = 'CANCEL';
     } else if (state === 'COMPLETED') {
       status = 'COMPLETED';
-      transactionType = 'SALE';
+      transactionType = returned.length && !sold.length ? 'RETURN' : 'SALE';
     } else {
       // OPEN / DRAFT: not a sale yet. Recording it as OPEN keeps the reducer
       // from deducting stock before the order is paid.

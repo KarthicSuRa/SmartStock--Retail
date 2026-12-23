@@ -18,6 +18,7 @@ import {
   verifyCloverWebhook,
   verifyGenericWebhook,
   verifyLightspeedWebhook,
+  verifyMplusWebhook,
   verifyShopifyWebhook,
   verifySquareWebhook,
 } from "./webhook-security.ts";
@@ -28,6 +29,7 @@ export type POSProvider =
   | "lightspeed"
   | "generic"
   | "clover"
+  | "mplus"
   | "unsupported";
 
 export interface POSConfigRow {
@@ -68,6 +70,7 @@ const REPLAYABLE_HEADERS = new Set([
   "x-square-hmacsha256-signature",
   "x-signature",
   "x-clover-auth",
+  "x-mplus-signature",
   "x-webhook-signature",
   "x-event-type",
 ]);
@@ -91,6 +94,8 @@ export function providerFor(posType: string): POSProvider {
       return "lightspeed";
     case "clover":
       return "clover";
+    case "mplus":
+      return "mplus";
     case "webhook_cloud":
     case "generic_webhook":
       return "generic";
@@ -129,6 +134,8 @@ export async function verifyProviderWebhook(
       return verifyCloverWebhook(headers, config.webhook_secret);
     case "generic":
       return verifyGenericWebhook(rawBody, headers, config.webhook_secret);
+    case "mplus":
+      return verifyMplusWebhook(rawBody, headers, config.webhook_secret);
     default:
       return { ok: false, reason: "missing_secret" };
   }
@@ -253,6 +260,23 @@ export async function parseProviderPayload(
       const data = (envelope.data ?? {}) as Record<string, unknown>;
       const object = (data.object ?? {}) as Record<string, unknown>;
 
+      // A refund notice has the refund's own id in data.id and an amount only.
+      // It is filed under that id (never the order's, which would undo the
+      // sale) and moves no stock; returned items come with the return order.
+      if (eventType.startsWith("refund.")) {
+        const refund = (object.refund ?? {}) as Record<string, unknown>;
+        const refundId = String(refund.id ?? data.id ?? "");
+        if (!refundId) throw new POSPayloadError("Square refund notification has no refund id");
+        return {
+          source_system: "SQUARE",
+          source_event_id: `refund-${refundId}`,
+          event_type: eventType,
+          payload: envelope,
+          headers: replayHeaders,
+          received_at: receivedAt,
+        };
+      }
+
       const orderCreated = object.order_created as Record<string, unknown> | undefined;
       const orderUpdated = object.order_updated as Record<string, unknown> | undefined;
 
@@ -331,6 +355,29 @@ export async function parseProviderPayload(
         source_system: "POS",
         source_event_id: String(id),
         event_type: String(payload.event_type ?? payload.type ?? "SALE"),
+        payload,
+        headers: replayHeaders,
+        received_at: receivedAt,
+      };
+    }
+
+    case "mplus": {
+      let payload = parseJsonObject(rawBody, "Mplus");
+      // After an error reply Mplus sends the event again, nested in `original`.
+      if (payload.original && typeof payload.original === "object") {
+        payload = payload.original as Record<string, unknown>;
+      }
+      const session = (payload.session ?? {}) as Record<string, unknown>;
+      const event = (payload.event ?? {}) as Record<string, unknown>;
+      const sessionId = String(session.sessionId ?? "");
+      if (!sessionId) throw new POSPayloadError("Mplus payload is missing session.sessionId");
+      const credit = headers.get("x-mplus-event") === "creditSession";
+
+      return {
+        source_system: "MPLUS",
+        // A credit reuses the session id, so it gets its own identity.
+        source_event_id: credit ? `credit-${sessionId}-${event.eventTimestamp ?? ""}` : sessionId,
+        event_type: credit ? "creditSession" : "completeSession",
         payload,
         headers: replayHeaders,
         received_at: receivedAt,
