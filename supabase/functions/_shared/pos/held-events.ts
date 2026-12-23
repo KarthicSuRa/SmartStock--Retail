@@ -9,3 +9,13 @@ export function hasHeldEvents(gatewayBody: unknown): boolean {
   const results = Array.isArray(body.results) ? body.results : [body];
   return results.some((r) => (r as { quarantined?: unknown } | null)?.quarantined === true);
 }
+
+/**
+ * True only when a single event was stored and will move stock. The gateway
+ * answers 207 (still "ok" to fetch) when it refuses one, so the HTTP status
+ * cannot be used for this.
+ */
+export function eventWasRecorded(gatewayBody: unknown): boolean {
+  const body = gatewayBody as { status?: unknown; quarantined?: unknown } | null;
+  return (body?.status === 'ACCEPTED' || body?.status === 'DUPLICATE') && body?.quarantined !== true;
+}

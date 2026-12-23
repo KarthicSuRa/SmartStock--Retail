@@ -55,7 +55,7 @@ async function generateBrief(tenantId: string, storeId: string) {
     .select('sku, description, uom, available_qty, runout_days')
     .eq('tenant_id', tenantId)
     .eq('store_id', storeId)
-    .eq('stock_status', 'CRITICAL_RISK')
+    .in('stock_status', ['CRITICAL_RISK', 'STOCKOUT_IMMINENT'])
     .order('runout_days', { ascending: true, nullsFirst: true })
     .limit(5);
   if (critErr) throw critErr;
@@ -103,7 +103,7 @@ function formatWhatsApp(brief: any, managerName: string, storeName: string): str
     });
     lines.push(``);
   } else {
-    lines.push(`✅ No items at critical stock level.`);
+    lines.push(`✅ No items at critical level or about to run out.`);
     lines.push(``);
   }
 
