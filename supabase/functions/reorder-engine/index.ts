@@ -146,16 +146,7 @@ Deno.serve(async (req) => {
           .order('forecast_date', { ascending: true })
           .limit(120)
 
-        let quantilePlan: {
-          expectedVelocity: number;
-          safetyStockQty: number;
-          reorderPoint: number;
-          targetLevel: number;
-          formula: string;
-          modelVersion: string;
-          p50: number;
-          p90: number;
-        } | null = null
+        let quantilePlan: (ReturnType<SafetyStockFormula['calculateFromQuantiles']> & { modelVersion: string }) | null = null
         let forecastDrifted = false
 
         if (forecastRows?.length) {
@@ -179,20 +170,15 @@ Deno.serve(async (req) => {
           forecastDrifted = trust.drifted
 
           if (trust.trusted && trust.modelVersion) {
-            const windowRows = trust.windowRows
-            const p50 = windowRows.reduce((s, r) => s + Number(r.p50_qty ?? 0), 0)
-            const p90 = windowRows.reduce((s, r) => s + Number(r.p90_qty ?? 0), 0)
-            const expectedVelocity = p50 / leadTimeDays
-            const target = p90 + expectedVelocity * reviewPeriodDays
             quantilePlan = {
-              expectedVelocity,
-              safetyStockQty: Math.max(0, p90 - p50),
-              reorderPoint: p90,
-              targetLevel: target,
-              formula: `Quantile forecast over ${windowRows.length} day(s): P90 ${p90.toFixed(2)} - P50 ${p50.toFixed(2)}`,
+              ...safetyStock.calculateFromQuantiles({
+                days: trust.windowRows.map((r) => ({ p50: Number(r.p50_qty ?? 0), p90: Number(r.p90_qty ?? 0) })),
+                leadTimeDays,
+                leadTimeVariabilityPct,
+                serviceLevelPct,
+                reviewPeriodDays,
+              }),
               modelVersion: trust.modelVersion,
-              p50,
-              p90,
             }
           }
         }
@@ -206,17 +192,10 @@ Deno.serve(async (req) => {
           reviewPeriodDays,
         })
 
-        const forecastVelocity = quantilePlan?.expectedVelocity ??
+        const forecastVelocity = quantilePlan?.dailyDemand ??
           Math.max(0, velocity.adjustedVelocityDaily * context.compositeMultiplier)
-        const safety = quantilePlan
-          ? {
-              safetyStock: quantilePlan.safetyStockQty,
-              reorderPoint: quantilePlan.reorderPoint,
-              coverageDemand: quantilePlan.p90,
-              safetyStockFormula: quantilePlan.formula,
-            }
-          : statistical
-        const targetLevel = quantilePlan?.targetLevel ?? statistical.coverageDemand + statistical.safetyStock
+        const safety = quantilePlan ?? statistical
+        const targetLevel = safety.coverageDemand + safety.safetyStock
 
         const currentStock = Number(material.available_qty ?? 0)
 

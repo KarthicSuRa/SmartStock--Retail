@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
     for (let i = 0; i < eventIds.length; i += 200) {
       const { data: evs, error: evErr } = await supabase
         .from("inventory_events")
-        .select("id, material_id, source_system, source_sequence, metadata, raw_payload, checkpoint_source_watermarks")
+        .select("id, material_id, source_system, source_sequence, metadata, raw_payload, checkpoint_source_watermarks, quarantined")
         .in("id", eventIds.slice(i, i + 200));
       if (evErr) throw evErr;
       for (const e of evs ?? []) eventsById.set(e.id, e);
@@ -123,6 +123,14 @@ Deno.serve(async (req: Request) => {
     for (const item of queueItems) {
       try {
         const event = eventsById.get(item.event_id);
+        // Also covers jobs queued before 0950 or by an older gateway
+        if (event?.quarantined) {
+          await supabase
+            .from("projection_queue")
+            .update({ status: "COMPLETED", processed_at: new Date().toISOString(), last_error: "Skipped: event is quarantined" })
+            .eq("id", item.id);
+          continue;
+        }
         let materialId: string | null = item.material_id ?? event?.material_id ?? null;
         if (!materialId) {
           const sku = event?.raw_payload?.sku || event?.raw_payload?.original_movement?.sku;
@@ -351,6 +359,7 @@ async function rebuildInventoryProjection(
       .eq("location_id", locationId)
       .eq("material_id", materialId)
       .not("sequence_status", "in", "(INVALID,DUPLICATE)")
+      .not("quarantined", "is", true)
       .order("business_timestamp", { ascending: true })
       .order("id", { ascending: true })
       .range(from, from + PAGE - 1);

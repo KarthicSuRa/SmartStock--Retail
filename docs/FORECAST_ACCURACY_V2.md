@@ -113,7 +113,7 @@ better:
 
 ## 5. Model (still explainable, still not ML)
 
-`BASELINE_MODEL_VERSION = baseline-seasonal-ewma-v2`.
+`BASELINE_MODEL_VERSION = baseline-seasonal-ewma-v3`.
 
 For each store-material-day:
 
@@ -183,12 +183,26 @@ calibrated only on older folds:
 | `naiveWape` | WAPE of the training mean baseline | reference |
 | `intervalWidth` | mean `P90 − P10` | lower, given coverage |
 
-`demand-forecast` marks the run `DRIFT` when `wape > 0.35`, `p90Coverage < 0.80`,
-or the model fails to beat `naiveWape`. Drift blocks automation but does not
-delete the forecast.
+Trust is judged on **weekly totals** (`_shared/forecast/lead-time-gate.ts`),
+because an order covers total demand over the lead time. `demand-forecast`
+re-forecasts each of the last 12 weeks from earlier days only and marks the run
+`DRIFT` when any of these hold:
 
-`forecast-evaluation` re-measures **matured** forecasts against actual sales and
-writes `forecast_accuracy` with `PENDING` → `MEASURED` / `DRIFT`.
+- weekly WAPE > 0.35;
+- more than 5% worse than a plain 4-week average;
+- the last two weeks are off by more than 20% and by more than twice the item's
+  usual miss;
+- daily `p90Coverage` over those weeks < 0.80.
+
+With less than 16 weeks of history no verdict is stored and the reorder engine
+uses the statistical formula. `backtest_wape` and `backtest_p90_coverage` hold
+the weekly-gate values; the table above describes the daily backtest.
+
+`forecast-evaluation` applies the same weekly check to **matured** forecasts
+(at least 4 full weeks, without the 4-week-average comparison) and writes
+`MEASURED` or `DRIFT`.
+
+The thresholds were chosen on simulated demand and need checking on real sales.
 
 > **Interpretation warning.** A backtest is evidence, not a guarantee. Do not
 > quote accuracy numbers from a tenant with fewer than ~8 weeks of clean sales,

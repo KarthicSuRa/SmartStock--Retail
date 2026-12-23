@@ -123,3 +123,20 @@ Deno.test('STO excess keeps the larger of ROP and safety stock, not their sum', 
   assertEquals(transferableExcess({ ...base, available_qty: 50, reorder_point: null, safety_stock: null, forecast_velocity_daily: null }), null)
   assertEquals(transferableExcess({ ...base, available_qty: 10, reorder_point: 20, safety_stock: 8 }), 0)
 })
+
+const sevenDays = Array.from({ length: 7 }, () => ({ p50: 10, p90: 15 }));
+const quantileInput = { days: sevenDays, leadTimeDays: 7, leadTimeVariabilityPct: 0, serviceLevelPct: 90, reviewPeriodDays: 0 };
+
+Deno.test("daily P90s are combined as variances, not added up", () => {
+  const result = new SafetyStockFormula().calculateFromQuantiles(quantileInput);
+  assertEquals(result.p50, 70);
+  assertEquals(result.p90, 87.5); // 70 + 5·√(7·1.75), not 7 × 15 = 105
+  assertEquals(result.safetyStock, 18);
+});
+
+Deno.test("quantile safety stock follows service level and lead-time variability", () => {
+  const formula = new SafetyStockFormula();
+  const base = formula.calculateFromQuantiles(quantileInput).safetyStock;
+  assert(formula.calculateFromQuantiles({ ...quantileInput, serviceLevelPct: 99 }).safetyStock > base);
+  assert(formula.calculateFromQuantiles({ ...quantileInput, leadTimeVariabilityPct: 20 }).safetyStock > base);
+});

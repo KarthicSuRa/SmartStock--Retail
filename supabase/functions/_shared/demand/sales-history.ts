@@ -8,7 +8,7 @@
 //
 // Net demand per day = SALE units − SALE_REVERSAL units. Customer RETURNs are
 // not negative demand (the original sale was real demand) and are ignored.
-// Duplicate and invalid events are excluded.
+// Duplicate, invalid and quarantined events are excluded.
 
 import { fetchPagedRows } from "../utils/pagination.ts";
 
@@ -52,6 +52,7 @@ export async function fetchDailySales(
         .eq("material_id", q.materialId)
         .in("event_type", ["SALE", "SALE_REVERSAL"])
         .not("sequence_status", "in", "(DUPLICATE,INVALID)")
+        .not("quarantined", "is", true)
         .gte("business_timestamp", q.since.toISOString())
         .lte("business_timestamp", until.toISOString())
         .order("business_timestamp", { ascending: true })

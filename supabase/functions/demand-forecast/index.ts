@@ -169,28 +169,34 @@ Deno.serve(async (req) => {
     if (upsertError) throw upsertError
 
     const backtest = forecast.backtest
+    // Trust is judged on weekly totals (lead-time-gate.ts). The daily backtest
+    // is still stored for the other metrics.
+    const gate = forecast.leadTime
     if (backtest) {
-      const drift = backtest.wape > 0.35 || backtest.p90Coverage < 0.8 ||
-        backtest.wape >= backtest.naiveWape
-      await supabase.from('forecast_accuracy').upsert({
+      const drift = gate !== null && (!gate.passed || gate.p90Coverage < 0.8)
+      const { error: accuracyError } = await supabase.from('forecast_accuracy').upsert({
         tenant_id: tenantId,
         store_id: storeId,
         material_id: materialId,
         evaluation_date: today,
         model_version: forecast.modelVersion,
-        sample_days: backtest.sampleDays,
-        backtest_wape: backtest.wape,
+        sample_days: gate?.sampleDays ?? backtest.sampleDays,
+        // Null without enough weeks, so the reorder engine cannot trust it.
+        backtest_wape: gate?.wape ?? null,
         backtest_bias: backtest.bias,
-        backtest_p90_coverage: backtest.p90Coverage,
+        backtest_p90_coverage: gate?.p90Coverage ?? null,
         backtest_pinball_loss: backtest.pinballLoss,
         backtest_mase: backtest.mase,
         status: drift ? 'DRIFT' : 'PENDING',
-        note: drift
-          ? 'Backtest did not beat the naive baseline or missed the P90 coverage target; do not use for automation.'
+        note: !gate
+          ? 'Not enough sales history to judge weekly totals; do not use for automation yet.'
+          : drift
+          ? `Do not use for automation: ${gate.passed ? 'P90 coverage below 0.8' : gate.reason}.`
           : 'Backtest passed; awaiting matured forecast measurements.',
       }, {
         onConflict: 'tenant_id,store_id,material_id,evaluation_date,model_version',
       })
+      if (accuracyError) throw accuracyError
     }
 
     return json({
@@ -208,6 +214,7 @@ Deno.serve(async (req) => {
         },
       },
       backtest: backtest ?? { status: 'insufficient_data' },
+      lead_time_gate: gate ?? { status: 'insufficient_data' },
       forecast_points: forecast.points.length,
       first_points: forecast.points.slice(0, 7),
     })
