@@ -11,10 +11,13 @@ export class GenericPOSMapper implements IPOSCanonicalMapper {
   ): Promise<CanonicalPOSTransaction> {
     const p = raw.payload;
 
+    // A whole-receipt return may list its quantities as positive numbers.
+    const isRefund = p.type === 'RETURN' || p.transaction_type === 'RETURN';
+
     const rawItems = (p.items || p.lines || p.line_items || []) as Array<Record<string, unknown>>;
     const lines: CanonicalPOSLine[] = rawItems.map((item, idx) => {
       const qty = Math.abs(Number(item.quantity || item.qty || 1));
-      const isReturn = Boolean(item.is_return || (Number(item.quantity || item.qty) < 0));
+      const isReturn = Boolean(isRefund || item.is_return || (Number(item.quantity || item.qty) < 0));
 
       return {
         line_id: (item.line_id as string) || (item.id as string) || `line-${idx}`,
@@ -38,7 +41,6 @@ export class GenericPOSMapper implements IPOSCanonicalMapper {
     });
 
     const isCancelled = p.status === 'CANCELLED' || p.state === 'VOIDED' || p.cancelled === true;
-    const isRefund = p.type === 'RETURN' || p.transaction_type === 'RETURN';
 
     return {
       schema_version: '1.1',
