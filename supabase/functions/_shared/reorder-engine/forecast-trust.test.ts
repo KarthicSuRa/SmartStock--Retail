@@ -21,7 +21,7 @@ function row(
     p50_qty: p50,
     p90_qty: p90,
     generated_at: generatedAt,
-    forecast_date: "2026-01-01",
+    forecast_date: `2026-01-${String(horizon).padStart(2, "0")}`,
   };
 }
 
@@ -33,6 +33,7 @@ const goodAccuracy = {
 
 Deno.test("missing accuracy record is not trusted", () => {
   const result = evaluateForecastTrust({
+    today: "2026-01-01",
     rows: [row("v2", 1, "2026-01-01T00:00:00Z"), row("v2", 2, "2026-01-01T00:00:00Z")],
     accuracy: null,
     leadTimeDays: 2,
@@ -43,6 +44,7 @@ Deno.test("missing accuracy record is not trusted", () => {
 
 Deno.test("accuracy row without metrics is not evidence", () => {
   const result = evaluateForecastTrust({
+    today: "2026-01-01",
     rows: [row("v2", 1, "2026-01-01T00:00:00Z"), row("v2", 2, "2026-01-01T00:00:00Z")],
     accuracy: { status: "PENDING" },
     leadTimeDays: 2,
@@ -52,6 +54,7 @@ Deno.test("accuracy row without metrics is not evidence", () => {
 
 Deno.test("DRIFT accuracy is never trusted and marks drift", () => {
   const result = evaluateForecastTrust({
+    today: "2026-01-01",
     rows: [row("v2", 1, "2026-01-01T00:00:00Z"), row("v2", 2, "2026-01-01T00:00:00Z")],
     accuracy: { ...goodAccuracy, status: "DRIFT" },
     leadTimeDays: 2,
@@ -62,6 +65,7 @@ Deno.test("DRIFT accuracy is never trusted and marks drift", () => {
 
 Deno.test("measured accuracy inside thresholds is trusted", () => {
   const result = evaluateForecastTrust({
+    today: "2026-01-01",
     rows: [row("v2", 1, "2026-01-01T00:00:00Z"), row("v2", 2, "2026-01-01T00:00:00Z")],
     accuracy: goodAccuracy,
     leadTimeDays: 2,
@@ -73,6 +77,7 @@ Deno.test("measured accuracy inside thresholds is trusted", () => {
 
 Deno.test("WAPE above threshold falls back to statistics", () => {
   const result = evaluateForecastTrust({
+    today: "2026-01-01",
     rows: [row("v2", 1, "2026-01-01T00:00:00Z"), row("v2", 2, "2026-01-01T00:00:00Z")],
     accuracy: { ...goodAccuracy, backtest_wape: 0.5 },
     leadTimeDays: 2,
@@ -82,6 +87,7 @@ Deno.test("WAPE above threshold falls back to statistics", () => {
 
 Deno.test("too few horizon rows inside the lead time is not trusted", () => {
   const result = evaluateForecastTrust({
+    today: "2026-01-01",
     rows: [row("v2", 5, "2026-01-01T00:00:00Z")],
     accuracy: goodAccuracy,
     leadTimeDays: 2,
@@ -105,4 +111,19 @@ Deno.test("no rows yields an untrusted empty result", () => {
   const result = evaluateForecastTrust({ rows: [], accuracy: goodAccuracy, leadTimeDays: 3 });
   assertEquals(result.trusted, false);
   assertEquals(result.modelVersion, null);
+});
+
+const week = Array.from({ length: 14 }, (_, i) => row("v2", i + 1, "2026-01-01T00:00:00Z", 20, 26));
+
+Deno.test("an ageing forecast still supplies the full lead time", () => {
+  const result = evaluateForecastTrust({ today: "2026-01-05", rows: week.slice(4), accuracy: goodAccuracy, leadTimeDays: 7 });
+  assertEquals(result.trusted, true);
+  assertEquals(result.windowRows.length, 7);
+  assertEquals(result.windowRows[0].forecast_date, "2026-01-05");
+});
+
+Deno.test("a forecast that no longer covers the lead time is not used", () => {
+  const result = evaluateForecastTrust({ today: "2026-01-11", rows: week.slice(10), accuracy: goodAccuracy, leadTimeDays: 7 });
+  assertEquals(result.trusted, false);
+  assertEquals(result.reason, "forecast covers only 4 of the next 7 days");
 });

@@ -36,7 +36,7 @@ This document describes the current behaviour of the replenishment intelligence 
 ## 4. Forecast layer (phase 2, v2)
 
 - `context-ingest` / `contextual-sync` load weather and calendar facts into the tenant-scoped context lake. Providers never write commercial uplift; missing signals stay `UNAVAILABLE`.
-- `demand-forecast` generates **P10/P50/P90/P95** store-material-day forecasts with a deterministic seasonal baseline (`_shared/forecast/baseline-forecaster.ts`, model `baseline-seasonal-ewma-v2`): paged 400-day history, annual Fourier seasonality when ≥200 days exist, stockout censoring, and context-adjusted levels.
+- `demand-forecast` generates **P10/P50/P90/P95** store-material-day forecasts with a deterministic seasonal baseline (`_shared/forecast/baseline-forecaster.ts`, model `baseline-seasonal-ewma-v3`): paged 400-day history, annual Fourier seasonality when ≥200 days exist, stockout censoring, and context-adjusted levels.
 - Quantiles are calibrated with **split-conformal signed residuals** across rolling-origin folds, so the band widens when the model is wrong instead of reusing a fixed multiplier. With too little history the run is marked `is_cold_start` and falls back to conservative offsets.
 - Backtests report WAPE, bias, P10/P50/P90 coverage, pinball loss, MASE, interval width and a naive-baseline comparison. `DRIFT` blocks automation when WAPE > 0.35, P90 coverage < 0.80, or the model fails to beat naive.
 - `forecast-evaluation` measures **matured** forecasts against actual sales and writes `forecast_accuracy` (P10 coverage, pinball loss, interval width); `DRIFT` blocks automation.

@@ -6,6 +6,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { fetchPagedRows } from "../_shared/utils/pagination.ts"
 import { fetchDailySales } from "../_shared/demand/sales-history.ts"
+import { GATE_WEEKS, judgeWeeks, type WeekOutcome } from "../_shared/forecast/lead-time-gate.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
@@ -13,7 +14,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-tenant-id',
 }
 
-const WAPE_DRIFT_THRESHOLD = 0.35
+const MIN_WEEKS = 4
 const P90_COVERAGE_FLOOR = 0.80
 const MAX_GROUPS = 200
 
@@ -96,6 +97,20 @@ function measure(rows: ForecastRow[], actualByDate: Map<string, number>): Metric
     intervalWidth: intervalSamples ? Number((intervalWidth / intervalSamples).toFixed(3)) : 0,
     sampleDays: rows.length,
   }
+}
+
+/** Totals for complete 7-day blocks of matured forecasts, oldest first. */
+function weeklyTotals(rows: ForecastRow[], actualByDate: Map<string, number>): WeekOutcome[] {
+  const newestFirst = rows.slice().sort((a, b) => b.forecast_date.localeCompare(a.forecast_date))
+  const weeks: WeekOutcome[] = []
+  for (let i = 0; i + 7 <= newestFirst.length && weeks.length < GATE_WEEKS; i += 7) {
+    const block = newestFirst.slice(i, i + 7)
+    weeks.unshift({
+      actual: block.reduce((s, r) => s + (actualByDate.get(r.forecast_date) ?? 0), 0),
+      forecast: block.reduce((s, r) => s + Number(r.p50_qty), 0),
+    })
+  }
+  return weeks
 }
 
 function pinballLoss(actual: number, predicted: number, q: number): number {
@@ -194,7 +209,14 @@ Deno.serve(async (req) => {
         insufficient++
         continue
       }
-      const drift = metrics.wape > WAPE_DRIFT_THRESHOLD || metrics.p90Coverage < P90_COVERAGE_FLOOR
+      // With too few weeks, write nothing: the backtest record stands.
+      const weeks = weeklyTotals(rows, actualByDate)
+      if (weeks.length < MIN_WEEKS) {
+        insufficient++
+        continue
+      }
+      const verdict = judgeWeeks(weeks)
+      const drift = !verdict.passed || metrics.p90Coverage < P90_COVERAGE_FLOOR
 
       const { error: upsertError } = await supabase.from('forecast_accuracy').upsert({
         tenant_id: tenantId,
@@ -203,7 +225,7 @@ Deno.serve(async (req) => {
         evaluation_date: today,
         model_version: modelVersion,
         sample_days: metrics.sampleDays,
-        wape: metrics.wape,
+        wape: verdict.wape,
         bias: metrics.bias,
         p10_coverage: metrics.p10Coverage,
         p50_coverage: metrics.p50Coverage,
@@ -212,7 +234,7 @@ Deno.serve(async (req) => {
         interval_width: metrics.intervalWidth,
         status: drift ? 'DRIFT' : 'MEASURED',
         note: drift
-          ? `WAPE ${metrics.wape} / P90 coverage ${metrics.p90Coverage} breached thresholds for auto-replenishment.`
+          ? `Weekly check: ${verdict.reason}; P90 coverage ${metrics.p90Coverage}.`
           : 'Forecast within accuracy thresholds.',
         measured_at: new Date().toISOString(),
       }, {
@@ -222,7 +244,7 @@ Deno.serve(async (req) => {
       evaluated++
       if (drift) drifted++
       if (summaries.length < 10) summaries.push({
-        store_id: storeId, material_id: materialId, model_version: modelVersion, ...metrics, drift,
+        store_id: storeId, material_id: materialId, model_version: modelVersion, ...metrics, wape: verdict.wape, drift,
       })
     }
 
@@ -235,7 +257,7 @@ Deno.serve(async (req) => {
       evaluated,
       drifted,
       insufficient_data: insufficient,
-      thresholds: { wape: WAPE_DRIFT_THRESHOLD, p90Coverage: P90_COVERAGE_FLOOR },
+      thresholds: { minWeeks: MIN_WEEKS, p90Coverage: P90_COVERAGE_FLOOR },
       sample: summaries,
     })
   } catch (err) {

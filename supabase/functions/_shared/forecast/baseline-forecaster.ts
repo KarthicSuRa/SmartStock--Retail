@@ -2,6 +2,9 @@
 //
 // A deterministic, explainable demand baseline with calibrated uncertainty.
 //
+// V3: slower level smoothing, and a trend only after a sustained climb or fall
+// (the V2 trend reacted to noise). Trust is judged on weekly totals.
+//
 // V2 changes (deliberately still NOT a trained ML model):
 //   - annual seasonality via damped Fourier harmonics (only when enough history)
 //   - context-adjusted history (promotions/weather do not inflate the level)
@@ -13,7 +16,9 @@
 // It remains the reference any ML model must beat, with honest out-of-sample
 // numbers rather than a confidence score.
 
-export const BASELINE_MODEL_VERSION = 'baseline-seasonal-ewma-v2';
+import { GATE_WEEKS, judgeWeeks, type WeekOutcome, type WeeklyVerdict } from './lead-time-gate.ts';
+
+export const BASELINE_MODEL_VERSION = 'baseline-seasonal-ewma-v3';
 
 export interface DemandObservation {
   date: string; // YYYY-MM-DD
@@ -63,6 +68,8 @@ export interface ForecastResult {
   modelVersion: string;
   points: ForecastPoint[];
   backtest: BacktestMetrics | null;
+  /** Null until there is enough history to judge GATE_WEEKS weekly totals. */
+  leadTime: (WeeklyVerdict & { p90Coverage: number; sampleDays: number }) | null;
   diagnostics: {
     historyDays: number;
     usableDays: number;
@@ -85,8 +92,10 @@ const LEVEL_WINDOW = 28;
 const FOLD_DAYS = 14;
 const MAX_FOLDS = 6;
 const MIN_TRAIN_DAYS = 21;
-const ALPHA = 0.25;
-const TREND_DAMPING = 0.5;
+const ALPHA = 0.05;
+const TREND_WINDOW = 84; // compared as three blocks of four weeks
+const TREND_MIN_Z = 2; // first block to last
+const TREND_STEP_Z = 0.5; // each block to the next, same direction
 const MIN_ANNUAL_DAYS = 200;
 const HARMONICS = 2;
 
@@ -307,13 +316,39 @@ function ewma(values: number[]): number {
   return level;
 }
 
-function trendFactor(values: number[]): number {
-  const split = Math.floor(values.length / 2);
-  if (split < 5 || values.length - split < 5) return 1;
-  const prior = mean(values.slice(0, split));
-  const recent = mean(values.slice(split));
-  if (prior <= 0) return 1;
-  return clamp(1 + ((recent - prior) / prior) * TREND_DAMPING, 0.7, 1.4);
+/**
+ * Level at the middle of the coming week, from a straight line through the last
+ * 12 weeks - but only when each 4-week block moved the same way and the total
+ * change is clearly above noise. A single jump or ordinary noise returns null.
+ */
+function sustainedTrendLevel(values: number[]): number | null {
+  if (values.length < TREND_WINDOW) return null;
+  const y = values.slice(-TREND_WINDOW);
+  const size = TREND_WINDOW / 3;
+  const [first, second, third] = [0, 1, 2].map((i) => {
+    const block = y.slice(i * size, (i + 1) * size);
+    const m = mean(block);
+    const variance = block.reduce((s, x) => s + (x - m) ** 2, 0) / (size - 1);
+    return { m, v: variance / size };
+  });
+  const z = (a: typeof first, b: typeof first) => (b.m - a.m) / Math.sqrt(a.v + b.v || 1);
+  const step1 = z(first, second);
+  const step2 = z(second, third);
+  if (
+    Math.sign(step1) !== Math.sign(step2) ||
+    Math.min(Math.abs(step1), Math.abs(step2)) < TREND_STEP_Z ||
+    Math.abs(z(first, third)) < TREND_MIN_Z
+  ) return null;
+
+  const middle = (y.length - 1) / 2;
+  const average = mean(y);
+  let numerator = 0;
+  let denominator = 0;
+  y.forEach((value, i) => {
+    numerator += (i - middle) * (value - average);
+    denominator += (i - middle) ** 2;
+  });
+  return Math.max(0, average + (numerator / denominator) * (y.length + 3 - middle));
 }
 
 interface FittedModel {
@@ -360,11 +395,21 @@ function fitModel(prepared: Prepared, featureMap: Map<string, ContextFeature>): 
     return qty / denominator;
   });
 
+  const slow = ewma(series);
+  const line = sustainedTrendLevel(prepared.usable.slice(-TREND_WINDOW).map((row) => {
+    const weekday = new Date(`${row.date}T00:00:00Z`).getUTCDay();
+    return row.qty / Math.max(
+      0.01,
+      factors[weekday] * annualFactor(row.date, annual) * contextFor(featureMap, row.date),
+    );
+  }));
+
   return {
     factors,
     annual,
-    level: ewma(series),
-    trend: trendFactor(series),
+    // Downstream the two are multiplied: level × trend is the trend line.
+    level: line === null || slow > 0 ? slow : line,
+    trend: line !== null && slow > 0 ? line / slow : 1,
     lastDate,
     imputedStockoutDays,
   };
@@ -547,6 +592,45 @@ function rollingBacktest(prepared: Prepared, featureMap: Map<string, ContextFeat
 }
 
 /**
+ * Re-forecasts each of the last GATE_WEEKS weeks from earlier days only and
+ * compares weekly totals with what sold. Stockout days are left out.
+ */
+function leadTimeBacktest(
+  prepared: Prepared,
+  featureMap: Map<string, ContextFeature>,
+  offsets: QuantileOffsets,
+): ForecastResult['leadTime'] {
+  if (prepared.days.length < (GATE_WEEKS + 4) * 7) return null;
+
+  const weeks: WeekOutcome[] = [];
+  let p90Hits = 0;
+  let sampleDays = 0;
+  for (let k = GATE_WEEKS; k >= 1; k--) {
+    const cut = prepared.days.length - k * 7;
+    const train = truncate(prepared, prepared.days[cut - 1].date);
+    const recent = prepared.days.slice(cut - 28, cut).filter((d) => !d.stockout);
+    if (!recent.length) continue;
+    const points = predict(fitModel(train, featureMap), featureMap, 7, offsets);
+    let actual = 0;
+    let forecast = 0;
+    let inStock = 0;
+    prepared.days.slice(cut, cut + 7).forEach((day, i) => {
+      if (day.stockout) return;
+      actual += day.qty;
+      forecast += points[i].p50;
+      inStock++;
+      if (day.qty <= points[i].p90) p90Hits++;
+    });
+    if (!inStock) continue;
+    sampleDays += inStock;
+    weeks.push({ actual, forecast, simple: mean(recent.map((d) => d.qty)) * inStock });
+  }
+  // Too many weeks lost to stockouts is missing evidence, not a failure.
+  if (weeks.length < GATE_WEEKS - 2) return null;
+  return { ...judgeWeeks(weeks), p90Coverage: Number((p90Hits / sampleDays).toFixed(4)), sampleDays };
+}
+
+/**
  * Produces a demand forecast with calibrated quantiles and an out-of-sample
  * backtest. The caller decides whether the backtest is good enough to use for
  * automation.
@@ -572,6 +656,7 @@ export function forecastDemand(input: {
     modelVersion: BASELINE_MODEL_VERSION,
     points,
     backtest: roll.backtest,
+    leadTime: leadTimeBacktest(prepared, featureMap, roll.offsets),
     diagnostics: {
       historyDays: prepared.days.length,
       usableDays: prepared.usable.length,

@@ -38,6 +38,8 @@ export interface ForecastTrustInput {
   rows: PersistedForecastRow[];
   accuracy: ForecastAccuracyEvidence | null;
   leadTimeDays: number;
+  /** First day the order has to cover (UTC, YYYY-MM-DD). Defaults to today. */
+  today?: string;
   maxWape?: number;
   minCoverage?: number;
 }
@@ -109,7 +111,16 @@ export function evaluateForecastTrust(input: ForecastTrustInput): ForecastTrustR
     };
   }
 
-  const windowRows = selected.rows.filter((row) => Number(row.horizon_days) <= input.leadTimeDays);
+  // The window is the next N calendar days, chosen by date. Filtering on
+  // horizon_days (counted from the day the forecast ran) shrank the window as
+  // the forecast aged, while demand was still divided by the full lead time.
+  const days = Math.max(1, Math.ceil(input.leadTimeDays));
+  const today = input.today ?? new Date().toISOString().slice(0, 10);
+  const last = new Date(Date.parse(`${today}T00:00:00Z`) + (days - 1) * 86_400_000).toISOString().slice(0, 10);
+  const windowRows = selected.rows.filter((row) => {
+    const date = String(row.forecast_date ?? '').slice(0, 10);
+    return date >= today && date <= last;
+  });
   const base = {
     modelVersion: selected.version,
     windowRows,
@@ -150,12 +161,12 @@ export function evaluateForecastTrust(input: ForecastTrustInput): ForecastTrustR
     return { ...base, trusted: false, reason: `P90 coverage ${coverage} is below ${minCoverage}` };
   }
 
-  const minimumRows = Math.min(Math.max(1, Math.floor(input.leadTimeDays)), 3);
-  if (windowRows.length < minimumRows) {
+  // A partial window would understate demand, so every day must be covered.
+  if (windowRows.length < days) {
     return {
       ...base,
       trusted: false,
-      reason: `only ${windowRows.length} horizon rows inside the lead time (need ${minimumRows})`,
+      reason: `forecast covers only ${windowRows.length} of the next ${days} days`,
     };
   }
 
