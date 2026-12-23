@@ -113,7 +113,7 @@ export default function LedgerPage() {
 
       <div className="flex flex-col md:flex-row gap-2 md:items-center">
         <form className="relative max-w-sm flex-1" onSubmit={(e) => { e.preventDefault(); setApplied(term.trim()); }}>
-          <Search className="w-3.5 h-3.5 text-[#98A2B3] absolute left-2.5 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-[#667085] absolute left-2.5 top-2.5" />
           <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="SKU or name, then Enter"
             className="w-full pl-8 pr-3 py-2 text-xs border border-[#D0D5DD] rounded-[6px] focus:outline-none focus:border-[#14706B]" />
         </form>
@@ -124,7 +124,7 @@ export default function LedgerPage() {
         <div className="flex gap-1">
           {(Object.keys(PERIODS) as Period[]).map((p) => (
             <button key={p} onClick={() => setPeriod(p)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${period === p ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}>
+              className={`px-2.5 py-1 rounded-full text-2xs font-semibold border ${period === p ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}>
               {PERIODS[p]}
             </button>
           ))}
@@ -135,9 +135,9 @@ export default function LedgerPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
           {totals.map(([t, r]) => (
             <div key={t} className="op-card p-3 bg-white border border-[#E4E7EC] rounded-[8px]">
-              <p className="text-[11px] text-[#667085]">{EVENT_LABEL[t] ?? humanize(t)}</p>
+              <p className="text-2xs text-[#667085]">{EVENT_LABEL[t] ?? humanize(t)}</p>
               <p className="text-sm font-mono font-semibold">{r.n}</p>
-              {!ABSOLUTE.has(t) && <p className="text-[11px] font-mono text-[#475467]">{r.qty > 0 ? '+' : ''}{Math.round(r.qty * 1000) / 1000} units</p>}
+              {!ABSOLUTE.has(t) && <p className="text-2xs font-mono text-[#475467]">{r.qty > 0 ? '+' : ''}{Math.round(r.qty * 1000) / 1000} units</p>}
             </div>
           ))}
         </div>
@@ -150,7 +150,7 @@ export default function LedgerPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-[11px] uppercase text-[#667085] border-b border-[#EAECF0]">
+                <tr className="text-left text-2xs text-[#667085] border-b border-[#EAECF0]">
                   <th className="py-2 pr-3">When</th>
                   <th className="py-2 pr-3">Event</th>
                   <th className="py-2 pr-3">Item</th>
@@ -165,25 +165,25 @@ export default function LedgerPage() {
                   const m = name(e.material_id);
                   return (
                     <tr key={e.id} className={e.quarantined ? 'bg-[#FFFAEB]' : ''}>
-                      <td className="py-1.5 pr-3 font-mono text-[11px] whitespace-nowrap">{new Date(e.business_timestamp).toLocaleString()}</td>
+                      <td className="py-1.5 pr-3 font-mono text-2xs whitespace-nowrap">{new Date(e.business_timestamp).toLocaleString()}</td>
                       <td className="py-1.5 pr-3">
                         {EVENT_LABEL[e.event_type] ?? humanize(e.event_type)}
                         {e.sequence_status !== 'IN_ORDER' && <span className="text-[#B54708]"> · {humanize(e.sequence_status)}</span>}
                         {e.quarantined && <span className="text-[#B54708]"> · quarantined</span>}
                       </td>
-                      <td className="py-1.5 pr-3">{m ? <>{m.description ?? m.sku} <span className="font-mono text-[#98A2B3]">{m.sku}</span></> : <span className="text-[#98A2B3]">—</span>}</td>
+                      <td className="py-1.5 pr-3">{m ? <>{m.description ?? m.sku} <span className="font-mono text-[#667085]">{m.sku}</span></> : <span className="text-[#667085]">—</span>}</td>
                       <td className="py-1.5 pr-3 text-right font-mono">
                         {d == null ? '—' : ABSOLUTE.has(e.event_type) ? `= ${d}` : d > 0 ? `+${d}` : d} {e.unit_of_measure ?? ''}
                       </td>
                       <td className="py-1.5 pr-3">{e.source_system}</td>
-                      <td className="py-1.5 font-mono text-[11px] text-[#667085]">{e.reference_id ? `${e.reference_type ? `${humanize(e.reference_type)} ` : ''}${e.reference_id}` : '—'}</td>
+                      <td className="py-1.5 font-mono text-2xs text-[#667085]">{e.reference_id ? `${e.reference_type ? `${humanize(e.reference_type)} ` : ''}${e.reference_id}` : '—'}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
             {data.events.length > shown.length && (
-              <p className="text-[11px] text-[#667085] pt-2">Showing the newest {shown.length}. Export includes all {data.events.length}{data.capped ? ' (capped at 10,000; narrow the period)' : ''}.</p>
+              <p className="text-2xs text-[#667085] pt-2">Showing the newest {shown.length}. Export includes all {data.events.length}{data.capped ? ' (capped at 10,000; narrow the period)' : ''}.</p>
             )}
           </div>
         )}

@@ -117,7 +117,7 @@ export default function ReplenishmentDashboard() {
       />
       <ErrorBanner error={error} onRetry={refresh} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
         <Stat label="Open reorder alerts" value={data.alerts.filter((a) => a.status !== 'staged').length} />
         <Stat label="Critical" value={data.alerts.filter((a) => a.severity === 'critical' && a.status !== 'staged').length} tone={data.alerts.some((a) => a.severity === 'critical' && a.status !== 'staged') ? 'critical' : 'good'} />
         <Stat
@@ -138,7 +138,7 @@ export default function ReplenishmentDashboard() {
         actions={
           <div className="flex items-center gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#98A2B3] absolute left-2 top-2" />
+              <Search className="w-3.5 h-3.5 text-[#667085] absolute left-2 top-2" />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="SKU or name"
                 className="pl-7 pr-2 py-1.5 text-xs border border-[#D0D5DD] rounded-[6px] w-44 focus:outline-none focus:border-[#14706B]" />
             </div>
@@ -156,7 +156,7 @@ export default function ReplenishmentDashboard() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-[11px] uppercase text-[#667085] border-b border-[#EAECF0]">
+                <tr className="text-left text-2xs text-[#667085] border-b border-[#EAECF0]">
                   <th className="py-2 pr-3">Item</th>
                   <th className="py-2 pr-3">Why</th>
                   <th className="py-2 pr-3 text-right">Stock</th>
@@ -174,14 +174,14 @@ export default function ReplenishmentDashboard() {
                     <tr key={a.id} className="align-top">
                       <td className="py-2 pr-3">
                         <p className="font-semibold text-[#101828]">{a.material_master?.description ?? a.material_master?.sku ?? a.material_id}</p>
-                        <p className="font-mono text-[11px] text-[#667085]">{a.material_master?.sku} · {formatAgo(a.generated_at)}</p>
+                        <p className="font-mono text-2xs text-[#667085]">{a.material_master?.sku} · {formatAgo(a.generated_at)}</p>
                       </td>
                       <td className="py-2 pr-3">
                         <Badge status={SEV_BADGE[a.severity] ?? 'neutral'} size="sm">{a.severity}</Badge>
-                        <p className="text-[11px] text-[#475467] mt-1">{ALERT_TYPE_LABEL[a.alert_type] ?? humanize(a.alert_type)}</p>
-                        {a.blocked_reason && <p className="text-[11px] text-[#B54708] mt-0.5">{a.blocked_reason}</p>}
+                        <p className="text-2xs text-[#475467] mt-1">{ALERT_TYPE_LABEL[a.alert_type] ?? humanize(a.alert_type)}</p>
+                        {a.blocked_reason && <p className="text-2xs text-[#B54708] mt-0.5">{a.blocked_reason}</p>}
                         {gaps(a).length > 0 && (
-                          <p className="text-[11px] text-[#B54708] mt-0.5">Signals missing or stale: {gaps(a).join(', ')}</p>
+                          <p className="text-2xs text-[#B54708] mt-0.5">Signals missing or stale: {gaps(a).join(', ')}</p>
                         )}
                       </td>
                       <td className="py-2 pr-3 text-right font-mono">{qty(a.current_stock, a.uom)}</td>
@@ -214,7 +214,7 @@ export default function ReplenishmentDashboard() {
                             )}
                             <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => setDialog({ kind: 'dismiss', alert: a })}>Dismiss</Button>
                           </div>
-                        ) : <span className="text-[11px] text-[#667085]">{humanize(a.status)}</span>}
+                        ) : <span className="text-2xs text-[#667085]">{humanize(a.status)}</span>}
                       </td>
                     </tr>
                   );
@@ -234,7 +234,7 @@ export default function ReplenishmentDashboard() {
               <li key={p.id} className="py-2 flex flex-col md:flex-row md:items-center justify-between gap-2">
                 <div>
                   <p className="font-semibold text-[#101828]">{p.description ?? p.sku}</p>
-                  <p className="text-[11px] text-[#667085]">
+                  <p className="text-2xs text-[#667085]">
                     <span className="font-mono">{p.sku}</span> · {qty(p.qty_rounded ?? p.qty_requested, p.uom)} ·{' '}
                     {p.fulfillment_method === 'STO' ? `transfer from ${p.source?.name ?? 'another store'}` : p.vendor_master ? `${p.vendor_master.vendor_name} (${p.vendor_master.vendor_code})` : 'no vendor'} ·{' '}
                     {p.estimated_total_price != null ? eur(p.estimated_total_price) : 'no price'}{p.urgency_reason ? ` · ${humanize(p.urgency_reason)}` : ''}
@@ -270,8 +270,8 @@ export default function ReplenishmentDashboard() {
                   <span className="text-[#667085]"> · {qty(p.qty_rounded ?? p.qty_requested, p.uom)} · {humanize(p.fulfillment_method)}</span>
                 </span>
                 <span className="flex items-center gap-2 shrink-0">
-                  {(p.erp_po_number || p.erp_pr_number || p.sap_reference) && <span className="font-mono text-[11px]">{p.erp_po_number ? `PO ${p.erp_po_number}` : p.erp_pr_number ? `PR ${p.erp_pr_number}` : `SAP ${p.sap_reference}`}</span>}
-                  {p.status === 'erp_rejected' && p.erp_document_status && <span className="text-[11px] text-[#B42318]">{p.erp_document_status}</span>}
+                  {(p.erp_po_number || p.erp_pr_number || p.sap_reference) && <span className="font-mono text-2xs">{p.erp_po_number ? `PO ${p.erp_po_number}` : p.erp_pr_number ? `PR ${p.erp_pr_number}` : `SAP ${p.sap_reference}`}</span>}
+                  {p.status === 'erp_rejected' && p.erp_document_status && <span className="text-2xs text-[#B42318]">{p.erp_document_status}</span>}
                   <Badge status={PR_BADGE[p.status] ?? 'neutral'} size="sm">{prStatusLabel(p)}</Badge>
                 </span>
               </li>

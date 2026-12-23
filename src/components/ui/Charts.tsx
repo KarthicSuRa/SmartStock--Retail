@@ -32,7 +32,7 @@ export interface Series {
 function Legend({ series }: { series: { name: string; color?: string }[] }) {
   if (series.length < 2) return null;
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[#475467] mb-2">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-2xs text-[#475467] mb-2">
       {series.map((s, i) => (
         <span key={s.name} className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-sm" style={{ background: colorOf(s, i) }} />
@@ -46,7 +46,7 @@ function Legend({ series }: { series: { name: string; color?: string }[] }) {
 function Tooltip({ x, y, title, lines }: { x: number; y: number; title: string; lines: { color: string; label: string; value: string }[] }) {
   return (
     <div
-      className="pointer-events-none absolute z-10 bg-white border border-[#E4E7EC] rounded-lg shadow-lg px-2.5 py-1.5 text-[11px] min-w-[120px]"
+      className="pointer-events-none absolute z-10 bg-white border border-[#E4E7EC] rounded-lg shadow-lg px-2.5 py-1.5 text-2xs min-w-[120px]"
       style={{ left: `${x}%`, top: y, transform: 'translate(-50%, -100%)' }}
     >
       <div className="font-semibold text-[#101828] mb-0.5">{title}</div>

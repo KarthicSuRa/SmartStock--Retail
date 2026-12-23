@@ -62,7 +62,7 @@ export const Stepper: React.FC<StepperProps> = ({
                   {step.label}
                 </p>
                 {step.description && (
-                  <p className="text-[11px] text-[#667085] hidden sm:block">{step.description}</p>
+                  <p className="text-2xs text-[#667085] hidden sm:block">{step.description}</p>
                 )}
               </div>
             </div>

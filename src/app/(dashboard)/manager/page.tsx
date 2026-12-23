@@ -39,7 +39,7 @@ export default function ManagerHomePage() {
       <ErrorBanner error={error} onRetry={refresh} />
       {loading && !data.stores.length ? <Loading /> : (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="stat-strip grid grid-cols-2">
             <Stat label="Critical alerts" value={critical} tone={critical ? 'critical' : 'good'} />
             <Stat label="Items at risk" value={here?.atRisk ?? 0} tone={here?.atRisk ? 'warning' : 'good'} />
             <Stat label="Open actions" value={here?.openCases ?? 0} />
@@ -52,20 +52,20 @@ export default function ManagerHomePage() {
                 <Icon className="w-4 h-4 text-[#14706B]" />
                 <span className="flex-1">
                   <span className="block text-sm font-semibold">{label}</span>
-                  <span className="block text-[11px] text-[#667085]">{hint}</span>
+                  <span className="block text-2xs text-[#667085]">{hint}</span>
                 </span>
-                <ChevronRight className="w-4 h-4 text-[#98A2B3]" />
+                <ChevronRight className="w-4 h-4 text-[#667085]" />
               </Link>
             ))}
           </div>
 
           {data.stores.length > 1 && (
             <section className="space-y-2">
-              <h2 className="text-xs font-semibold uppercase text-[#667085]">Your stores</h2>
+              <h2 className="text-xs font-semibold text-[#667085]">Your stores</h2>
               {data.stores.map((s) => (
                 <div key={s.store_id} className="bg-white rounded-[8px] border border-[#E4E7EC] p-3">
                   <p className="text-sm font-semibold">{s.store_name}</p>
-                  <p className="text-[11px] text-[#667085]">
+                  <p className="text-2xs text-[#667085]">
                     <span className={s.critical ? 'text-[#B42318] font-semibold' : ''}>{s.critical} critical</span> · {s.atRisk} at risk · {s.lowConfidence} low confidence · {s.openCases} open actions
                   </p>
                 </div>

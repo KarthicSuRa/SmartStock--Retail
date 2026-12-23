@@ -223,7 +223,7 @@ export default function ItemSettingsPage() {
       {availableStores.length === 0 ? <NoStore /> : (
         <>
           <div className="op-card bg-white p-4 flex flex-col md:flex-row md:items-end gap-3">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+            <label className="flex flex-col gap-1 text-2xs font-semibold text-[#667085]">
               Store
               <select
                 value={activeStoreId ?? ''}
@@ -234,7 +234,7 @@ export default function ItemSettingsPage() {
                 {availableStores.map((s) => <option key={s.store_id} value={s.store_id}>{s.store_name ?? s.store_id}</option>)}
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#667085] flex-1">
+            <label className="flex flex-col gap-1 text-2xs font-semibold text-[#667085] flex-1">
               Search SKU or description
               <span className="relative">
                 <Search className="w-3.5 h-3.5 absolute start-3 top-1/2 -translate-y-1/2 text-[#667085]" />
@@ -256,7 +256,7 @@ export default function ItemSettingsPage() {
             )}
           </div>
 
-          {!canEdit && <p className="text-[11px] text-[#667085]">Read-only: only planners and administrators can change item settings.</p>}
+          {!canEdit && <p className="text-2xs text-[#667085]">Read-only: only planners and administrators can change item settings.</p>}
           {adding && canEdit && activeStoreId && tenantId && (
             <AddItemPanel
               tenantId={tenantId}
@@ -294,7 +294,7 @@ export default function ItemSettingsPage() {
                   </tbody>
                 </table>
               </div>
-              <div className="flex items-center justify-between gap-3 px-4 py-2 border-t border-[#EAECF0] text-[11px] text-[#667085]">
+              <div className="flex items-center justify-between gap-3 px-4 py-2 border-t border-[#EAECF0] text-2xs text-[#667085]">
                 <span>
                   {filtered.length === 0 ? 'No items match the search' : `Showing ${current * PAGE_SIZE + 1}–${Math.min(filtered.length, current * PAGE_SIZE + PAGE_SIZE)} of ${filtered.length}`}
                 </span>
@@ -361,7 +361,7 @@ function ItemRow({ row, canEdit, storeLabel, onSaved }: { row: ConfigRow; canEdi
       <tr className={dirty ? 'bg-[#FFFAEB]' : ''}>
         <td className="py-2 px-3 align-top min-w-[200px]">
           <div className="font-mono font-semibold text-[#101828]">{sku}</div>
-          <div className="text-[11px] text-[#667085] truncate max-w-[260px]">{row.material_master?.description ?? '—'}{row.material_master?.base_uom ? ` · ${row.material_master.base_uom}` : ''}</div>
+          <div className="text-2xs text-[#667085] truncate max-w-[260px]">{row.material_master?.description ?? '—'}{row.material_master?.base_uom ? ` · ${row.material_master.base_uom}` : ''}</div>
         </td>
         {NUMERIC_COLUMNS.map((c) => (
           <td key={c.field} className="py-2 px-3 text-end align-top">

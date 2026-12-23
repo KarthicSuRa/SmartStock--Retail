@@ -19,7 +19,7 @@ import { ErrorBanner } from '@/components/ui/Live';
 import { useI18n } from '@/lib/i18n';
 
 const LEVEL_STYLE: Record<AccessLevel, string> = {
-  none: 'bg-[#F2F4F7] text-[#98A2B3]',
+  none: 'bg-[#F2F4F7] text-[#667085]',
   view: 'bg-[#EFF8FF] text-[#175CD3]',
   edit: 'bg-[#FEF6EE] text-[#B54708]',
   approve: 'bg-[#EDFDF5] text-[#027A48]',
@@ -103,7 +103,7 @@ function RolesInner() {
               <Badge status="neutral" size="sm">{r.scope}</Badge>
             </div>
             <p className="text-xs text-[#475467]">{r.description}</p>
-            <div className="text-[10px] font-mono text-[#667085]">
+            <div className="text-2xs font-mono text-[#667085]">
               {usersIn(r.key)} users · {MODULES.filter((m) => levelFor(matrix, r.key, m.key) !== 'none').length}/{MODULES.length} modules
             </div>
           </div>
@@ -114,12 +114,12 @@ function RolesInner() {
       <div className="op-card bg-white overflow-hidden">
         <div className="p-4 border-b border-[#EAECF0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-xs font-semibold text-[#101828] uppercase tracking-wider">Authorization matrix</h2>
-            <p className="text-[11px] text-[#667085]">
+            <h2 className="text-xs font-semibold text-[#101828] ">Authorization matrix</h2>
+            <p className="text-2xs text-[#667085]">
               {canEdit ? 'Click a cell to cycle: — none → V view → E edit → A approve.' : 'Read-only.'}
             </p>
           </div>
-          <div className="flex items-center gap-2 text-[10px]">
+          <div className="flex items-center gap-2 text-2xs">
             {ACCESS_ORDER.map((l) => (
               <span key={l} className={`px-1.5 py-0.5 rounded font-bold ${LEVEL_STYLE[l]}`}>{LEVEL_SYMBOL[l]} {l}</span>
             ))}

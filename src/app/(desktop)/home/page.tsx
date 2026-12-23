@@ -109,7 +109,7 @@ export default function HomePage() {
 
       {loading ? <Loading /> : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
             <Stat label="Critical actions" value={critical} tone={critical ? 'critical' : 'good'} hint={`${cases.length} open in total`} />
             <Stat label="Items at risk" value={(byStatus.CRITICAL_RISK ?? 0) + (byStatus.STOCKOUT_IMMINENT ?? 0)} tone={(byStatus.CRITICAL_RISK ?? 0) ? 'critical' : 'neutral'} hint={`${byStatus.REPLENISHMENT_NEEDED ?? 0} below reorder point · ${data.planning.length} items tracked`} />
             <Stat label="Low-confidence items" value={lowConfidence} tone={lowConfidence ? 'warning' : 'good'} hint="Confidence score below 70" />
@@ -130,13 +130,13 @@ export default function HomePage() {
                           <div className="flex items-center gap-2">
                             <Badge status={c.severity === 'CRITICAL' ? 'critical' : c.severity === 'HIGH' ? 'warning' : 'neutral'} size="sm">{c.severity}</Badge>
                             <span className="text-xs font-semibold text-[#101828]">{CASE_TYPE_LABEL[c.case_type] ?? humanize(c.case_type)}</span>
-                            {c.sku && <span className="font-mono text-[11px] text-[#667085]">{c.sku}</span>}
+                            {c.sku && <span className="font-mono text-2xs text-[#667085]">{c.sku}</span>}
                           </div>
-                          <p className="text-[11px] text-[#667085] truncate">{c.recommended_action?.reason ?? humanize(c.recommended_action?.action) ?? ''}</p>
+                          <p className="text-2xs text-[#667085] truncate">{c.recommended_action?.reason ?? humanize(c.recommended_action?.action) ?? ''}</p>
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-xs font-mono text-[#101828]">{eur(c.financial_exposure)}</p>
-                          <p className={`text-[10px] ${due?.startsWith('overdue') ? 'text-[#D92D20]' : 'text-[#667085]'}`}>{due ?? 'no due date'}</p>
+                          <p className={`text-2xs first-letter:uppercase ${due?.startsWith('overdue') ? 'text-[#D92D20]' : 'text-[#667085]'}`}>{due ?? 'no due date'}</p>
                         </div>
                       </li>
                     );
@@ -154,11 +154,11 @@ export default function HomePage() {
                     <li key={r.material_id} className="py-2.5 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-[#101828] truncate">{r.description ?? r.sku}</p>
-                        <p className="text-[11px] text-[#667085] font-mono">{r.sku}</p>
+                        <p className="text-2xs text-[#667085] font-mono">{r.sku}</p>
                       </div>
                       <div className="text-right shrink-0 space-y-0.5">
                         <Badge status={STOCK_STATUS_BADGE[r.stock_status] ?? 'neutral'} size="sm">{STOCK_STATUS_LABEL[r.stock_status] ?? r.stock_status}</Badge>
-                        <p className="text-[11px] text-[#667085]">
+                        <p className="text-2xs text-[#667085]">
                           {qty(r.available_qty, r.uom)} · {r.runout_days != null ? `${r.runout_days.toFixed(1)} days left` : 'no sales rate'}
                         </p>
                       </div>

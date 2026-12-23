@@ -156,7 +156,7 @@ export function ProcurementCenter() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
         <Stat label="Awaiting approval" value={by('awaiting').length} hint={eur(value(by('awaiting')))} tone={by('awaiting').length ? 'warning' : 'neutral'} />
         <Stat label={mode === 'SAP_REQUISITIONS' ? 'Approved, not yet in SAP' : 'Approved, to raise in SAP'} value={approvedForSap.length} hint={approvedForSap.length ? eur(value(approvedForSap)) : (mode === 'SAP_REQUISITIONS' ? 'Batch is empty' : 'Nothing to raise')} />
         <Stat label={mode === 'SAP_REQUISITIONS' ? 'In SAP' : 'Raised in SAP'} value={by('sent').length} hint={eur(value(by('sent')))} />
@@ -168,7 +168,7 @@ export function ProcurementCenter() {
           <div className="flex flex-wrap gap-1.5">
             {(Object.keys(TAB_LABEL) as Tab[]).map((t) => (
               <button key={t} onClick={() => { setTab(t); setSelected(new Set()); }}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${tab === t ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}>
+                className={`px-2.5 py-1 rounded-full text-2xs font-semibold border ${tab === t ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}>
                 {TAB_LABEL[t]} ({by(t).length})
               </button>
             ))}
@@ -201,7 +201,7 @@ export function ProcurementCenter() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-[11px] uppercase text-[#667085] border-b border-[#EAECF0]">
+                <tr className="text-left text-2xs text-[#667085] border-b border-[#EAECF0]">
                   {canApprove && tab === 'awaiting' && (
                     <th className="py-2 pr-2 w-6">
                       <input type="checkbox" aria-label="Select all" checked={selectedRows.length === rows.length}
@@ -226,7 +226,7 @@ export function ProcurementCenter() {
                     )}
                     <td className="py-2 pr-3">
                       <p className="font-semibold text-[#101828]">{p.description ?? p.sku}</p>
-                      <p className="text-[11px] text-[#667085]"><span className="font-mono">{p.sku}</span>{p.urgency_reason ? ` · ${humanize(p.urgency_reason)}` : ''}</p>
+                      <p className="text-2xs text-[#667085]"><span className="font-mono">{p.sku}</span>{p.urgency_reason ? ` · ${humanize(p.urgency_reason)}` : ''}</p>
                     </td>
                     {scope === 'all' && <td className="py-2 pr-3">{p.stores?.name ?? '—'}</td>}
                     <td className="py-2 pr-3 text-right font-mono">{qty(p.qty_rounded ?? p.qty_requested, p.uom)}</td>
@@ -239,10 +239,10 @@ export function ProcurementCenter() {
                     <td className="py-2 pr-3 text-right font-mono">{p.estimated_total_price != null ? eur(p.estimated_total_price) : '—'}</td>
                     <td className="py-2 pr-3">
                       <span>{prStatusLabel(p)}</span>
-                      {p.status === 'erp_rejected' && p.erp_document_status && <p className="text-[11px] text-[#B42318]">{p.erp_document_status}</p>}
-                      {p.status === 'rejected' && p.erp_document_status && <p className="text-[11px] text-[#667085]">{p.erp_document_status.replace(/^REJECTED: /, '')}</p>}
+                      {p.status === 'erp_rejected' && p.erp_document_status && <p className="text-2xs text-[#B42318]">{p.erp_document_status}</p>}
+                      {p.status === 'rejected' && p.erp_document_status && <p className="text-2xs text-[#667085]">{p.erp_document_status.replace(/^REJECTED: /, '')}</p>}
                     </td>
-                    <td className="py-2 pr-3 font-mono text-[11px]">
+                    <td className="py-2 pr-3 font-mono text-2xs">
                       {p.status === 'raised_in_sap'
                         ? (p.sap_reference ? `SAP ${p.sap_reference}` : 'No SAP number given')
                         : p.erp_po_number ? `PO ${p.erp_po_number}` : p.erp_pr_number ? `PR ${p.erp_pr_number}` : '—'}
@@ -250,7 +250,7 @@ export function ProcurementCenter() {
                         <span className="block font-sans text-[#667085]">Raised {formatAgo(p.raised_at)}{p.raised_by ? ` by ${names.get(p.raised_by) ?? 'a colleague'}` : ''}</span>
                       )}
                     </td>
-                    <td className="py-2 text-[11px] text-[#667085]">
+                    <td className="py-2 text-2xs text-[#667085]">
                       {formatAgo(p.created_at)}
                       {canApprove && tab === 'approved' && mode === 'SAP_REQUISITIONS' && p.status === 'approved' && p.fulfillment_method !== 'STO'
                         && settings.data?.changed_at && (!p.approved_at || p.approved_at < settings.data.changed_at) && (
@@ -287,7 +287,7 @@ export function ProcurementCenter() {
               <li key={b.id} className="py-2 flex items-center justify-between gap-2">
                 <span>{humanize(b.batch_type)} · {formatAgo(b.started_at ?? b.created_at)}</span>
                 <span className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] text-[#667085]">{b.items_success ?? 0}/{b.items_total ?? 0} created{b.items_failed ? `, ${b.items_failed} failed` : ''}</span>
+                  <span className="font-mono text-2xs text-[#667085]">{b.items_success ?? 0}/{b.items_total ?? 0} created{b.items_failed ? `, ${b.items_failed} failed` : ''}</span>
                   <Badge status={b.status === 'success' ? 'completed' : b.status === 'failed' ? 'critical' : b.status === 'partial_success' ? 'warning' : 'processing'} size="sm">{humanize(b.status)}</Badge>
                 </span>
               </li>

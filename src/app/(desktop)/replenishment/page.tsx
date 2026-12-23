@@ -127,7 +127,7 @@ export default function ReplenishmentOptionsPage() {
                       <span className="text-xs font-semibold text-[#101828] truncate">{a.material_master?.description ?? a.material_master?.sku}</span>
                       <Badge status={SEV_BADGE[a.severity] ?? 'neutral'} size="sm">{a.severity}</Badge>
                     </div>
-                    <p className="text-[11px] text-[#667085]">
+                    <p className="text-2xs text-[#667085]">
                       <span className="font-mono">{a.material_master?.sku}</span> · {qty(a.current_stock, a.uom)} left · {a.runout_days != null ? `${a.runout_days.toFixed(1)} days` : 'no sales rate'}
                     </p>
                   </button>
@@ -157,7 +157,7 @@ export default function ReplenishmentOptionsPage() {
                   <div><dt className="text-[#667085]">Runs out in</dt><dd className="font-mono">{alert.runout_days != null ? `${alert.runout_days.toFixed(1)} d` : '—'}</dd></div>
                   <div><dt className="text-[#667085]">Engine suggests</dt><dd className="font-mono">{qty(alert.recommended_qty, alert.uom)}</dd></div>
                 </dl>
-                {alert.blocked_reason && <p className="text-[11px] text-[#B54708] mt-2">{alert.blocked_reason}</p>}
+                {alert.blocked_reason && <p className="text-2xs text-[#B54708] mt-2">{alert.blocked_reason}</p>}
               </Card>
               <ErrorBanner error={opts.error} onRetry={opts.refresh} />
 
@@ -173,11 +173,11 @@ export default function ReplenishmentOptionsPage() {
                         <select value={donorId} onChange={(e) => setDonorId(e.target.value)} className="text-xs border border-[#D0D5DD] rounded-[6px] px-2 py-1.5">
                           {opts.data.donors.map((d) => <option key={d.store_id} value={d.store_id}>{d.store_name} · can spare {d.spare}</option>)}
                         </select>
-                        <label className="text-[11px] text-[#667085]">Quantity
+                        <label className="text-2xs text-[#667085]">Quantity
                           <input type="number" min={1} max={donor?.spare} value={transferQty} onChange={(e) => setTransferQty(e.target.value)}
                             className="mt-0.5 w-full text-xs font-mono border border-[#D0D5DD] rounded-[6px] px-2 py-1" />
                         </label>
-                        <p className="text-[11px] text-[#667085] flex-1">
+                        <p className="text-2xs text-[#667085] flex-1">
                           No purchase cost. {donor?.store_name} keeps {qty((donor?.available_qty ?? 0) - Number(transferQty || 0))} after sending.
                           A manager approves; pick and receive tasks go to both stores. The stock transport is booked in SAP by your SAP team (not posted automatically).
                         </p>
@@ -207,16 +207,16 @@ export default function ReplenishmentOptionsPage() {
                     ) : (
                       <>
                         <p className="text-xs">{v.vendor_name} <span className="font-mono text-[#667085]">({v.vendor_code})</span></p>
-                        <label className="text-[11px] text-[#667085]">Quantity
+                        <label className="text-2xs text-[#667085]">Quantity
                           <input type="number" min={1} value={orderQty} onChange={(e) => setOrderQty(e.target.value)}
                             className="mt-0.5 w-full text-xs font-mono border border-[#D0D5DD] rounded-[6px] px-2 py-1" />
                         </label>
-                        <dl className="text-[11px] grid grid-cols-2 gap-1 flex-1">
+                        <dl className="text-2xs grid grid-cols-2 gap-1 flex-1">
                           <dt className="text-[#667085]">Ordered (MOQ {v.min_order_qty ?? '—'}, pack {v.rounding_value ?? '—'})</dt><dd className="font-mono text-right">{rounded ?? '—'}</dd>
                           <dt className="text-[#667085]">Cost</dt><dd className="font-mono text-right">{rounded != null && v.contract_net_price != null ? eur(rounded * v.contract_net_price) : 'no contract price'}</dd>
                           <dt className="text-[#667085]">Delivery</dt><dd className="font-mono text-right">{v.planned_delivery_days != null ? `${v.planned_delivery_days} d` : '—'}</dd>
                         </dl>
-                        {vendorInTime === false && <p className="text-[11px] text-[#B42318]">Arrives after the item runs out.</p>}
+                        {vendorInTime === false && <p className="text-2xs text-[#B42318]">Arrives after the item runs out.</p>}
                         <Button
                           size="sm" variant="secondary" disabled={!canPlan || Boolean(busy) || !(requested > 0)} isLoading={busy === 'stage'}
                           onClick={async () => {
@@ -235,14 +235,14 @@ export default function ReplenishmentOptionsPage() {
                   {/* 3. Urgent requisition */}
                   <div className="op-card p-4 bg-white border border-[#E4E7EC] rounded-[8px] space-y-2 flex flex-col">
                     <h3 className="text-sm font-semibold flex items-center gap-1.5"><Zap className="w-4 h-4 text-[#B54708]" /> Urgent requisition now</h3>
-                    <p className="text-[11px] text-[#667085] flex-1">
+                    <p className="text-2xs text-[#667085] flex-1">
                       Approves the requisition as urgent, outside the daily batch, with the same vendor, quantity and price. In level 2 it is sent to SAP
                       now as a purchase requisition; in level 1 you raise it in SAP. Needs a manager and a written justification.
                     </p>
                     <Button size="sm" variant="danger" disabled={!canApprove || !v || Boolean(busy) || !(requested > 0)} onClick={() => setEmergencyOpen(true)}>
                       Create urgent requisition
                     </Button>
-                    {!canApprove && <p className="text-[11px] text-[#667085]">Managers only.</p>}
+                    {!canApprove && <p className="text-2xs text-[#667085]">Managers only.</p>}
                   </div>
                 </div>
               )}

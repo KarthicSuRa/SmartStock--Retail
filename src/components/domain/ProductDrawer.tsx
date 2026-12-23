@@ -65,7 +65,7 @@ export function ProductDrawer({ row, onClose }: { row: PlanningRow | null; onClo
     >
       <div className="space-y-5">
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold uppercase text-[#667085]">Stock position</h4>
+          <h4 className="text-xs font-semibold text-[#667085]">Stock position</h4>
           <InventoryPosition
             sellable={row.available_qty ?? 0}
             onHand={row.on_hand_qty ?? 0}
@@ -87,7 +87,7 @@ export function ProductDrawer({ row, onClose }: { row: PlanningRow | null; onClo
         </section>
 
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold uppercase text-[#667085]">Confidence</h4>
+          <h4 className="text-xs font-semibold text-[#667085]">Confidence</h4>
           {row.confidence_score != null ? (
             <InventoryConfidenceBar score={Math.round(row.confidence_score)} />
           ) : (
@@ -102,7 +102,7 @@ export function ProductDrawer({ row, onClose }: { row: PlanningRow | null; onClo
 
         {data.cases.length > 0 && (
           <section className="space-y-2">
-            <h4 className="text-xs font-semibold uppercase text-[#667085]">Open actions</h4>
+            <h4 className="text-xs font-semibold text-[#667085]">Open actions</h4>
             <ul className="text-xs space-y-1">
               {data.cases.map((c) => (
                 <li key={c.id} className="flex items-center gap-2">
@@ -118,7 +118,7 @@ export function ProductDrawer({ row, onClose }: { row: PlanningRow | null; onClo
         <NetworkPositionMatrix materialId={row.material_id} sku={row.sku} productName={row.description ?? row.sku} currentStoreId={row.store_id} />
 
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold uppercase text-[#667085]">Latest stock events</h4>
+          <h4 className="text-xs font-semibold text-[#667085]">Latest stock events</h4>
           {loading ? <p className="text-xs text-[#667085]">Loading…</p> : error ? (
             <p className="text-xs text-[#B42318]">Could not load: {error}</p>
           ) : data.events.length === 0 ? (
@@ -131,12 +131,12 @@ export function ProductDrawer({ row, onClose }: { row: PlanningRow | null; onClo
                   <li key={e.id} className="py-1.5 flex items-center justify-between gap-2">
                     <span>
                       {EVENT_LABEL[e.event_type] ?? humanize(e.event_type)}
-                      <span className="text-[#98A2B3]"> · {e.source_system}</span>
+                      <span className="text-[#667085]"> · {e.source_system}</span>
                       {e.sequence_status !== 'IN_ORDER' && <span className="text-[#B54708]"> · {humanize(e.sequence_status)}</span>}
                     </span>
                     <span className="font-mono">
                       {d == null ? '' : ['SAP_CHECKPOINT', 'PHYSICAL_COUNT'].includes(e.event_type) ? `= ${d}` : d > 0 ? `+${d}` : d}
-                      <span className="text-[#98A2B3] ml-2">{formatAgo(e.business_timestamp)}</span>
+                      <span className="text-[#667085] ml-2">{formatAgo(e.business_timestamp)}</span>
                     </span>
                   </li>
                 );

@@ -80,14 +80,14 @@ export default function CompatibilityPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="op-card bg-white p-4 space-y-2">
-          <h2 className="text-xs font-semibold text-[#101828] uppercase tracking-wider flex items-center gap-1.5"><MonitorSmartphone className="w-3.5 h-3.5" /> This device</h2>
+          <h2 className="text-xs font-semibold text-[#101828] flex items-center gap-1.5"><MonitorSmartphone className="w-3.5 h-3.5" /> This device</h2>
           {info ? (
             <dl className="text-xs divide-y divide-[#EAECF0]">
               {Object.entries(info).map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3 py-1.5">
                   <dt className="text-[#667085]">{k}</dt>
                   <dd className="font-mono text-end text-[#101828]">
-                    {typeof v === 'boolean' ? (v ? <span className="text-[#027A48]">✓ yes</span> : <span className="text-[#98A2B3]">✕ no</span>) : v}
+                    {typeof v === 'boolean' ? (v ? <span className="text-[#027A48]">✓ yes</span> : <span className="text-[#667085]">✕ no</span>) : v}
                   </dd>
                 </div>
               ))}
@@ -98,7 +98,7 @@ export default function CompatibilityPage() {
         </div>
 
         <div className="op-card bg-white overflow-hidden lg:col-span-2">
-          <div className="p-4 border-b border-[#EAECF0]"><h2 className="text-xs font-semibold text-[#101828] uppercase tracking-wider">Device / OS support matrix</h2></div>
+          <div className="p-4 border-b border-[#EAECF0]"><h2 className="text-xs font-semibold text-[#101828] ">Device / OS support matrix</h2></div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs min-w-[760px]">
               <thead>
@@ -113,16 +113,16 @@ export default function CompatibilityPage() {
                   <tr key={m.device}>
                     <td className="py-2 px-3">
                       <div className="font-semibold text-[#101828]">{m.device}</div>
-                      {m.note && <div className="text-[10px] text-[#667085] max-w-[220px]">{m.note}</div>}
+                      {m.note && <div className="text-2xs text-[#667085] max-w-[220px]">{m.note}</div>}
                     </td>
-                    <td className="py-2 px-3 text-[#475467]"><div>{m.os}</div><div className="text-[10px] text-[#98A2B3]">{m.browsers}</div></td>
+                    <td className="py-2 px-3 text-[#475467]"><div>{m.os}</div><div className="text-2xs text-[#667085]">{m.browsers}</div></td>
                     {m.support.map((s, i) => <td key={i} className="py-2 px-1 text-center"><Icon s={s} /></td>)}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="p-3 text-[11px] text-[#667085] flex gap-4 border-t border-[#EAECF0]">
+          <div className="p-3 text-2xs text-[#667085] flex gap-4 border-t border-[#EAECF0]">
             <span className="inline-flex items-center gap-1"><Check className="w-3 h-3 text-[#027A48]" /> Supported</span>
             <span className="inline-flex items-center gap-1"><Minus className="w-3 h-3 text-[#B54708]" /> Partial</span>
             <span className="inline-flex items-center gap-1"><X className="w-3 h-3 text-[#B42318]" /> Not supported</span>
@@ -132,8 +132,8 @@ export default function CompatibilityPage() {
 
       <div className="op-card bg-white overflow-hidden">
         <div className="p-4 border-b border-[#EAECF0] flex items-center justify-between">
-          <h2 className="text-xs font-semibold text-[#101828] uppercase tracking-wider flex items-center gap-1.5"><Globe2 className="w-3.5 h-3.5" /> {t('Language')} support</h2>
-          <span className="text-[11px] text-[#667085]">Current: <b>{LANGUAGES.find((l) => l.code === lang)?.native}</b> · direction {dir.toUpperCase()}</span>
+          <h2 className="text-xs font-semibold text-[#101828] flex items-center gap-1.5"><Globe2 className="w-3.5 h-3.5" /> {t('Language')} support</h2>
+          <span className="text-2xs text-[#667085]">Current: <b>{LANGUAGES.find((l) => l.code === lang)?.native}</b> · direction {dir.toUpperCase()}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs min-w-[760px]">
@@ -152,7 +152,7 @@ export default function CompatibilityPage() {
                 const pct = coverage.find((c) => c.code === l.code)?.pct ?? 0;
                 return (
                   <tr key={l.code} className={lang === l.code ? 'bg-[#E8F4F3]' : ''}>
-                    <td className="py-2 px-3"><div className="font-semibold text-[#101828]">{l.native}</div><div className="text-[10px] text-[#667085]">{l.label} · {l.locale}{l.dir === 'rtl' ? ' · RTL' : ''}</div></td>
+                    <td className="py-2 px-3"><div className="font-semibold text-[#101828]">{l.native}</div><div className="text-2xs text-[#667085]">{l.label} · {l.locale}{l.dir === 'rtl' ? ' · RTL' : ''}</div></td>
                     <td className="py-2 px-3" dir={l.dir}>{translate(l.code, 'Daily Tasks')} · {translate(l.code, 'Reports')}</td>
                     <td className="py-2 px-3 font-mono" dir={l.dir}>{new Intl.NumberFormat(l.locale, { style: 'currency', currency: l.locale.endsWith('IN') ? 'INR' : l.locale === 'ar-AE' ? 'AED' : 'EUR' }).format(1234567.89)}</td>
                     <td className="py-2 px-3 font-mono" dir={l.dir}>{new Intl.DateTimeFormat(l.locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(sampleDate)}</td>
@@ -171,7 +171,7 @@ export default function CompatibilityPage() {
             </tbody>
           </table>
         </div>
-        <p className="p-3 text-[11px] text-[#667085] border-t border-[#EAECF0]">
+        <p className="p-3 text-2xs text-[#667085] border-t border-[#EAECF0]">
           Navigation, common actions and new modules are translated; untranslated text falls back to English. Exports are UTF-8 so Hindi, Tamil and Arabic open correctly in Excel. Add languages in <span className="font-mono">src/lib/i18n.tsx</span>.
         </p>
       </div>

@@ -58,14 +58,14 @@ export const SyncStatusBar: React.FC<{ className?: string }> = ({ className = ''
         {isOnline ? <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} /> : <CloudOff className="w-4 h-4 text-[#DC6803]" />}
         <div>
           <p className="font-semibold leading-tight">{isOnline ? 'Sending saved actions' : 'Offline'}</p>
-          <p className="text-[11px]">
+          <p className="text-2xs">
             {pendingCount > 0 ? `${pendingCount} action${pendingCount === 1 ? '' : 's'} saved on this device.` : 'New actions are saved on this device.'}
             {isOnline ? '' : ' They are sent when the connection returns.'}
           </p>
         </div>
       </div>
       {isOnline && pendingCount > 0 && (
-        <button onClick={() => flush()} disabled={isSyncing} className="px-2 py-0.5 rounded bg-white font-semibold text-[11px] border border-[#FEDF89]">Send now</button>
+        <button onClick={() => flush()} disabled={isSyncing} className="px-2 py-0.5 rounded bg-white font-semibold text-2xs border border-[#FEDF89]">Send now</button>
       )}
     </div>
   );

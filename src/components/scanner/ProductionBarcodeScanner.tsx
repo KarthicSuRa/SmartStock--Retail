@@ -131,15 +131,15 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
     <div className="flex flex-col h-full bg-[#0B0F19] text-white p-4 space-y-4 overflow-y-auto">
       
       {/* ── CAMERA HEADER ── */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+            <h2 className="text-xs font-bold text-slate-300">
               {cameraError ? 'Barcode Scanner Console' : 'Live Camera Active'}
             </h2>
           </div>
-          <span className="text-[10px] font-mono bg-slate-800 text-emerald-400 px-2 py-0.5 rounded border border-slate-700">
+          <span className="text-2xs font-mono bg-slate-800 text-emerald-400 px-2 py-0.5 rounded border border-slate-700">
             {activeStoreName ?? 'No store selected'}
           </span>
         </div>
@@ -154,17 +154,17 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
           <button type="submit" disabled={!manual.trim() || isResolving} className="px-3 py-2 rounded-xl bg-[#14706B] text-xs font-bold disabled:opacity-40">Look up</button>
         </form>
         {cameraError && (
-          <div className="flex items-center justify-between gap-2 text-[11px] text-amber-300">
+          <div className="flex items-center justify-between gap-2 text-2xs text-amber-300">
             <span>Camera unavailable: {cameraError}</span>
             <button onClick={initScanner} className="underline">Retry camera</button>
           </div>
         )}
-        {lookupError && <p className="text-[11px] text-rose-300">{lookupError}</p>}
+        {lookupError && <p className="text-2xs text-rose-300">{lookupError}</p>}
       </div>
 
       {/* Camera Preview Box (when hardware camera is active) */}
       {!cameraError && (
-        <div className="relative rounded-2xl overflow-hidden border border-slate-800 bg-black min-h-[160px]">
+        <div className="relative rounded-xl overflow-hidden border border-slate-800 bg-black min-h-[160px]">
           <div id="scanner-container" className="w-full h-full" />
         </div>
       )}
@@ -179,12 +179,12 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
 
       {/* ── SCANNED PRODUCT RESULT DISPLAY ── */}
       {lastScan ? (
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+        <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4 shadow-xl">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <span
-                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded uppercase ${
+                  className={`text-2xs font-mono font-bold px-2 py-0.5 rounded ${
                     lastScan.isUnknown
                       ? 'bg-rose-950 text-rose-300 border border-rose-800'
                       : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
@@ -197,17 +197,17 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
               <h3 className="text-base font-black text-white">{lastScan.description}</h3>
               <p className="text-xs font-mono text-slate-400">Raw: {lastScan.rawBarcode}</p>
               {lastScan.isUnknown && (
-                reported ? <p className="text-[11px] text-amber-300">{reported}</p> : (
-                  <button onClick={() => report(lastScan)} className="mt-1 px-3 py-1.5 rounded-lg bg-rose-900 border border-rose-700 text-[11px] font-bold text-rose-100">Report to back office</button>
+                reported ? <p className="text-2xs text-amber-300">{reported}</p> : (
+                  <button onClick={() => report(lastScan)} className="mt-1 px-3 py-1.5 rounded-lg bg-rose-900 border border-rose-700 text-2xs font-bold text-rose-100">Report to back office</button>
                 )
               )}
             </div>
 
             {!lastScan.isUnknown && (
               <div className="text-right p-2.5 bg-slate-800 rounded-xl border border-slate-700">
-                <span className="text-[10px] text-slate-400 font-mono uppercase block">Available here</span>
+                <span className="text-2xs text-slate-400 font-mono block">Available here</span>
                 <span className="text-lg font-black text-white font-mono">{lastScan.systemStock ?? '—'}</span>
-                <span className="text-[10px] text-slate-400 block">{lastScan.uom ?? 'units'}</span>
+                <span className="text-2xs text-slate-400 block">{lastScan.uom ?? 'units'}</span>
               </div>
             )}
           </div>
@@ -216,19 +216,19 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800 text-xs font-mono">
             {lastScan.isVariableWeight && (
               <div className="bg-slate-800/80 p-2 rounded-lg border border-slate-700">
-                <span className="text-[10px] text-slate-400 block">Extracted Weight:</span>
+                <span className="text-2xs text-slate-400 block">Extracted Weight:</span>
                 <span className="text-emerald-400 font-bold">{lastScan.extractedWeight} kg</span>
               </div>
             )}
             {lastScan.lot && (
               <div className="bg-slate-800/80 p-2 rounded-lg border border-slate-700">
-                <span className="text-[10px] text-slate-400 block">Batch Lot:</span>
+                <span className="text-2xs text-slate-400 block">Batch Lot:</span>
                 <span className="text-teal-300 font-bold">{lastScan.lot}</span>
               </div>
             )}
             {lastScan.expiry && (
               <div className="bg-slate-800/80 p-2 rounded-lg border border-slate-700">
-                <span className="text-[10px] text-slate-400 block">Expiry Date:</span>
+                <span className="text-2xs text-slate-400 block">Expiry Date:</span>
                 <span className="text-amber-400 font-bold">{lastScan.expiry}</span>
               </div>
             )}
@@ -237,7 +237,7 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
           {/* Quantity Stepper */}
           {!lastScan.isUnknown && (
             <div className="space-y-2 pt-2">
-              <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+              <label className="text-2xs font-bold text-slate-400 block">
                 Quantity Multiplier:
               </label>
               <div className="flex items-center gap-3">
@@ -274,10 +274,10 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
           )}
         </div>
       ) : (
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-8 text-center text-slate-500 space-y-2">
+        <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-8 text-center text-slate-500 space-y-2">
           <ScanBarcode className="w-10 h-10 text-slate-600 mx-auto" />
           <p className="text-xs font-semibold text-slate-400">Point the camera at a barcode, or type it above</p>
-          <p className="text-[10px] text-slate-600">Supports EAN-13, GS1-128, UPC-A, and Variable Weight Barcodes</p>
+          <p className="text-2xs text-slate-600">Supports EAN-13, GS1-128, UPC-A, and Variable Weight Barcodes</p>
         </div>
       )}
     </div>

@@ -110,7 +110,7 @@ export function MasterTable({ title, description, table, columns, canEdit, modul
   const input = (c: MasterColumn) => {
     const v = editing!.values[c.key];
     const set = (val: any) => setEditing((e) => e && { ...e, values: { ...e.values, [c.key]: val } });
-    if (c.generated) return <span className="font-mono text-[#98A2B3]">{v ? String(v).slice(0, 8) : 'auto'}</span>;
+    if (c.generated) return <span className="font-mono text-[#667085]">{v ? String(v).slice(0, 8) : 'auto'}</span>;
     const locked = Boolean(c.pk && editing!.original);
     const cls = 'w-full px-2 py-1 border border-[#D0D5DD] rounded text-xs bg-white disabled:bg-[#F9FAFB]';
     if (c.type === 'bool') return <input type="checkbox" checked={Boolean(v)} onChange={(e) => set(e.target.checked)} />;
@@ -129,8 +129,8 @@ export function MasterTable({ title, description, table, columns, canEdit, modul
     <div className="op-card bg-white overflow-hidden">
       <div className="p-3 border-b border-[#EAECF0] flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-xs font-semibold text-[#101828] uppercase tracking-wider">{title} <span className="font-mono text-[#667085] normal-case">({rows.data.length})</span></h3>
-          {description && <p className="text-[11px] text-[#667085]">{description}</p>}
+          <h3 className="text-xs font-semibold text-[#101828] ">{title} <span className="font-mono text-[#667085] normal-case">({rows.data.length})</span></h3>
+          {description && <p className="text-2xs text-[#667085]">{description}</p>}
         </div>
         {canEdit && !editing && (
           <button onClick={() => { setError(null); setEditing({ original: null, values: Object.fromEntries(columns.map((c) => [c.key, c.type === 'bool' ? true : ''])) }); }}

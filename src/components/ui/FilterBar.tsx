@@ -42,7 +42,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             <span>{opt.label}</span>
             {opt.count !== undefined && (
               <span
-                className={`px-1.5 py-0.2 rounded-[4px] text-[10px] font-mono ${
+                className={`px-1.5 py-0.2 rounded-[4px] text-2xs font-mono ${
                   isActive ? 'bg-white/20 text-white' : 'bg-[#F2F4F7] text-[#344054]'
                 }`}
               >

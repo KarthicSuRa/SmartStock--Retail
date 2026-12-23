@@ -60,9 +60,9 @@ export const NetworkPositionMatrix: React.FC<NetworkPositionMatrixProps> = ({
       <div className="flex items-center justify-between border-b border-[#EAECF0] pb-2">
         <div>
           <h4 className="text-xs font-semibold text-[#101828]">Stock across stores</h4>
-          <p className="text-[11px] text-[#667085]">{productName} ({sku})</p>
+          <p className="text-2xs text-[#667085]">{productName} ({sku})</p>
         </div>
-        <span className="text-[10px] font-mono text-[#667085]">{nodes.length} store{nodes.length === 1 ? '' : 's'}</span>
+        <span className="text-2xs font-mono text-[#667085]">{nodes.length} store{nodes.length === 1 ? '' : 's'}</span>
       </div>
 
       {loading ? (
@@ -79,9 +79,9 @@ export const NetworkPositionMatrix: React.FC<NetworkPositionMatrixProps> = ({
               <div key={node.store_id} className="py-2 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-medium text-[#101828] truncate">{node.store_name ?? node.store_id}</span>
-                  {node.store_id === currentStoreId && <span className="text-[10px] text-[#667085]">(this store)</span>}
+                  {node.store_id === currentStoreId && <span className="text-2xs text-[#667085]">(this store)</span>}
                   {node.store_id !== currentStoreId && spare != null && spare > 0 && (
-                    <span className="text-[10px] font-semibold px-1.5 rounded bg-[#E8F4F3] text-[#14706B]">
+                    <span className="text-2xs font-semibold px-1.5 rounded bg-[#E8F4F3] text-[#14706B]">
                       can spare {spare}
                     </span>
                   )}

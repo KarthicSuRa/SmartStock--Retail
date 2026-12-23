@@ -36,16 +36,16 @@ export function AlertCard({ alert, canAct, onChanged }: Props) {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[#101828] truncate">{alert.material_master?.description ?? alert.material_master?.sku}</p>
-          <p className="text-[11px] text-[#667085]"><span className="font-mono">{alert.material_master?.sku}</span> · {ALERT_TYPE_LABEL[alert.alert_type] ?? humanize(alert.alert_type)}</p>
+          <p className="text-2xs text-[#667085]"><span className="font-mono">{alert.material_master?.sku}</span> · {ALERT_TYPE_LABEL[alert.alert_type] ?? humanize(alert.alert_type)}</p>
         </div>
         <Badge status={SEV[alert.severity] ?? 'neutral'} size="sm">{alert.severity}</Badge>
       </div>
-      <div className="grid grid-cols-3 gap-2 text-[11px]">
+      <div className="grid grid-cols-3 gap-2 text-2xs">
         <div><p className="text-[#667085]">In stock</p><p className="font-mono">{qty(alert.current_stock, alert.uom)}</p></div>
         <div><p className="text-[#667085]">Reorder point</p><p className="font-mono">{qty(alert.reorder_point)}</p></div>
         <div><p className="text-[#667085]">Runs out</p><p className="font-mono">{alert.runout_days != null ? `${alert.runout_days.toFixed(1)} d` : '—'}</p></div>
       </div>
-      {alert.blocked_reason && <p className="text-[11px] text-[#B54708]">{alert.blocked_reason}</p>}
+      {alert.blocked_reason && <p className="text-2xs text-[#B54708]">{alert.blocked_reason}</p>}
       {!active ? (
         <Badge status="pending" size="sm">Requisition staged</Badge>
       ) : canAct ? (

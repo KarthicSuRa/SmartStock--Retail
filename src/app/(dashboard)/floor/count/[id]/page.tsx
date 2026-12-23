@@ -113,7 +113,7 @@ export default function CountExecutionPage() {
           </div>
 
           <div className="op-card p-5 bg-white border border-[#E4E7EC] rounded-[8px] space-y-4 text-center">
-            <span className="text-xs font-semibold uppercase text-[#667085] block">Units counted in the whole store (shelf, back room, displays)</span>
+            <span className="text-xs font-semibold text-[#667085] block">Units counted in the whole store (shelf, back room, displays)</span>
             <div className="flex items-center justify-center gap-4">
               <button
                 onClick={() => setCount((c) => Math.max(0, c - 1))}
@@ -142,7 +142,7 @@ export default function CountExecutionPage() {
           </div>
 
           <div className="op-card p-4 bg-white border border-[#E4E7EC] rounded-[8px] space-y-3">
-            <span className="text-xs font-semibold uppercase text-[#667085] block">How did the count go?</span>
+            <span className="text-xs font-semibold text-[#667085] block">How did the count go?</span>
             <div className="space-y-2 text-xs">
               {OUTCOMES.map((opt) => (
                 <label

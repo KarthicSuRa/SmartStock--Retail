@@ -109,24 +109,24 @@ export default function InventoryTimeline({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
+    <div className="bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
       {/* Header */}
-      <div className="p-5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between">
+      <div className="p-5 bg-white text-[#101828] border-b border-[#E4E7EC] flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-white/10 text-slate-200 font-mono text-xs font-bold border border-white/10">
+            <span className="px-2 py-0.5 rounded bg-white/10 text-[#475467] font-mono text-xs font-bold border border-white/10">
               {sku}
             </span>
             <h2 className="text-base font-bold tracking-tight">{productName}</h2>
           </div>
-          <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-blue-400" /> Operational Event Ledger &amp; Digital Twin Audit Trail
+          <p className="text-xs text-[#475467] mt-1 flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-[#344054]" /> Operational Event Ledger &amp; Digital Twin Audit Trail
           </p>
         </div>
         {onClose && (
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition"
+            className="p-1.5 rounded-lg hover:bg-white/10 text-[#475467] hover:text-white transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -136,21 +136,21 @@ export default function InventoryTimeline({
       {/* Snapshot Bar */}
       <div className="grid grid-cols-4 gap-3 p-4 bg-slate-50 border-b border-slate-200 text-xs">
         <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-xs">
-          <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Operational Estimate</span>
+          <span className="text-slate-400 block text-2xs font-bold">Operational Estimate</span>
           <span className="text-xl font-extrabold text-blue-600 font-mono">{currentStock}</span>
         </div>
         <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-xs">
-          <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">SAP Checkpoint</span>
+          <span className="text-slate-400 block text-2xs font-bold">SAP Checkpoint</span>
           <span className="text-xl font-bold text-slate-800 font-mono">{checkpointQty}</span>
         </div>
         <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-xs">
-          <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Confidence Score</span>
+          <span className="text-slate-400 block text-2xs font-bold">Confidence Score</span>
           <span className={`text-xl font-bold font-mono ${confidenceScore >= 80 ? 'text-emerald-600' : 'text-amber-600'}`}>
             {confidenceScore}%
           </span>
         </div>
         <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-xs">
-          <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Event Integrity</span>
+          <span className="text-slate-400 block text-2xs font-bold">Event Integrity</span>
           <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-xs mt-1">
             <CheckCircle2 className="w-3.5 h-3.5" /> Replay Verified
           </span>
@@ -159,7 +159,7 @@ export default function InventoryTimeline({
 
       {/* Events Stream */}
       <div className="p-5 overflow-y-auto space-y-4 flex-1">
-        <div className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 mb-2">
+        <div className="text-2xs font-extrabold text-slate-400 mb-2">
           Chronological Event Ledger
         </div>
 
@@ -177,14 +177,14 @@ export default function InventoryTimeline({
                 <div className="bg-slate-50 hover:bg-slate-100/80 p-3.5 rounded-xl border border-slate-200/80 transition flex items-center justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${getEventBadge(evt.event_type)}`}>
+                      <span className={`px-2 py-0.5 rounded text-2xs font-bold border ${getEventBadge(evt.event_type)}`}>
                         {evt.event_type}
                       </span>
                       <span className="text-xs font-semibold text-slate-700 font-mono">
                         {evt.source_system} • {evt.source_event_id}
                       </span>
                     </div>
-                    <div className="text-[11px] text-slate-400 flex items-center gap-2">
+                    <div className="text-2xs text-slate-400 flex items-center gap-2">
                       <span>{new Date(evt.business_timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       <span>•</span>
                       <span>{new Date(evt.business_timestamp).toLocaleDateString()}</span>
@@ -203,7 +203,7 @@ export default function InventoryTimeline({
                     }`}>
                       {formatDelta(evt.quantity_delta, evt.event_type)}
                     </span>
-                    <span className="text-[10px] text-slate-400 block font-mono uppercase">{evt.unit_of_measure}</span>
+                    <span className="text-2xs text-slate-400 block font-mono ">{evt.unit_of_measure}</span>
                   </div>
                 </div>
               </div>

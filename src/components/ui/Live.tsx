@@ -60,9 +60,9 @@ export function Stat({
   const color = { neutral: 'text-[#101828]', critical: 'text-[#D92D20]', warning: 'text-[#B54708]', good: 'text-[#067647]' }[tone];
   return (
     <div className="op-card p-4 bg-white border border-[#E4E7EC] rounded-[8px]">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#667085]">{label}</p>
+      <p className="text-2xs font-semibold text-[#667085]">{label}</p>
       <p className={`text-2xl font-semibold font-mono mt-1 ${color}`}>{value}</p>
-      {hint && <p className="text-[11px] text-[#667085] mt-1">{hint}</p>}
+      {hint && <p className="text-2xs text-[#667085] mt-1">{hint}</p>}
     </div>
   );
 }
@@ -126,7 +126,7 @@ export function ReasonDialog({
           {description && <div className="text-xs text-[#667085] mt-1">{description}</div>}
         </div>
         <div className="p-4 space-y-2">
-          <label className="text-[11px] font-semibold uppercase text-[#667085]">{label}</label>
+          <label className="text-2xs font-semibold text-[#667085]">{label}</label>
           <textarea
             autoFocus
             value={text}

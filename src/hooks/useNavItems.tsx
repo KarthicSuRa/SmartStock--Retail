@@ -37,25 +37,27 @@ export interface NavItem {
   icon: any;
   badge?: string | number;
   badgeType?: 'critical' | 'neutral' | 'healthy';
+  /** Draw a divider above this item. */
+  startsGroup?: boolean;
 }
 
 export function useNavItems(role: string): NavItem[] {
   // Base operational items available to store managers and executives
   const coreOperationalItems: NavItem[] = [
-    { label: 'Intelligent Radar', href: '/dashboard', icon: Activity, badge: 'LIVE', badgeType: 'healthy' },
+    { label: 'Intelligent Radar', href: '/dashboard', icon: Activity },
     { label: 'Operations Home', href: '/home', icon: Home },
     { label: 'Actions Matrix', href: '/actions', icon: AlertCircle },
-    { label: 'Inventory Ledger', href: '/ledger', icon: Boxes },
+    { label: 'Inventory Ledger', href: '/ledger', icon: Boxes, startsGroup: true },
     { label: 'Back-Store Mapping', href: '/backstore', icon: Warehouse },
     { label: 'Daily Tasks', href: '/tasks', icon: ListChecks },
     { label: 'Cycle Counts', href: '/counts', icon: CheckCircle2 },
     { label: 'FEFO Expiry', href: '/fefo', icon: Clock },
     { label: 'Shelf Health Vision', href: '/shelf-health', icon: Eye },
     { label: 'Floor Staff PWA', href: '/floor', icon: Smartphone },
-    { label: 'Procurement Hub', href: '/procurement', icon: Truck },
+    { label: 'Procurement Hub', href: '/procurement', icon: Truck, startsGroup: true },
     { label: 'Executive Analytics', href: '/insights', icon: BarChart2 },
     { label: 'Reports', href: '/reports', icon: FileBarChart },
-    { label: 'Glossary', href: '/glossary', icon: BookOpen },
+    { label: 'Glossary', href: '/glossary', icon: BookOpen, startsGroup: true },
     { label: 'Admin Hub', href: '/admin', icon: Settings },
   ];
 
@@ -75,7 +77,7 @@ export function useNavItems(role: string): NavItem[] {
 
     case 'warehouse_staff':
       return [
-        { label: 'Back-Store Mapping', href: '/backstore', icon: Warehouse, badge: 'BINS', badgeType: 'neutral' },
+        { label: 'Back-Store Mapping', href: '/backstore', icon: Warehouse },
         { label: 'Daily Tasks', href: '/tasks', icon: ListChecks },
         { label: 'Barcode Scanner', href: '/floor/scan', icon: Package },
         { label: 'Guided Cycle Count', href: '/floor/count', icon: CheckCircle2 },
@@ -106,7 +108,7 @@ export function useNavItems(role: string): NavItem[] {
 
     case 'regional_manager':
       return [
-        { label: 'Intelligent Radar', href: '/dashboard', icon: Activity, badge: 'LIVE', badgeType: 'healthy' },
+        { label: 'Intelligent Radar', href: '/dashboard', icon: Activity },
         { label: 'Overview', href: '/home', icon: Home },
         { label: 'Actions Matrix', href: '/actions', icon: AlertCircle },
         { label: 'Multi-Store Ledger', href: '/ledger', icon: Boxes },

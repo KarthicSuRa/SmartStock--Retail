@@ -81,20 +81,20 @@ export default function PerfDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 text-white rounded-3xl p-6 shadow-xl">
-        <Link href="/admin/integrations" className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white mb-3">
+      <div className="op-card p-5 text-[#101828]">
+        <Link href="/admin/integrations" className="inline-flex items-center gap-1 text-xs text-[#475467] hover:text-white mb-3">
           <ArrowLeft className="w-3 h-3" /> Back to control tower
         </Link>
         <div className="flex items-center gap-2">
-          <Bolt className="w-5 h-5 text-violet-400" />
-          <span className="text-xs font-extrabold uppercase tracking-wider text-violet-300">App performance hillclimb</span>
+          <Bolt className="w-5 h-5 text-[#344054]" />
+          <span className="text-xs font-semibold text-[#344054]">App performance hillclimb</span>
         </div>
-        <h1 className="text-2xl font-black tracking-tight mt-2">Performance Dashboard</h1>
-        <p className="text-xs text-slate-400 mt-1">
+        <h1 className="text-2xl font-semibold tracking-tight mt-2">Performance Dashboard</h1>
+        <p className="text-xs text-[#475467] mt-1">
           Track latency, bytes transferred and overall lag — trends are only actionable when they trend down.
         </p>
-        <div className="flex items-center gap-2 mt-2 text-[10px] text-slate-400">
-          <GitCompareArrows className="w-3 h-3" /> SLO targets come from the latest review; see <code className="text-violet-300">docs/LOAD_TEST_RESULTS.md</code>.
+        <div className="flex items-center gap-2 mt-2 text-2xs text-[#475467]">
+          <GitCompareArrows className="w-3 h-3" /> SLO targets come from the latest review; see <code className="text-[#344054]">docs/LOAD_TEST_RESULTS.md</code>.
         </div>
       </div>
 
@@ -111,8 +111,8 @@ export default function PerfDashboard() {
         <SummaryCard label="Lag p95 (ms)" value={summary.lagMs.p95} hint="perceived responsiveness" />
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-        <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">Trend window</h2>
+      <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h2 className="text-sm font-black text-slate-800">Trend window</h2>
         <div className="flex gap-2">
           {WINDOW_DAYS.map((d) => (
             <button
@@ -125,17 +125,17 @@ export default function PerfDashboard() {
               Last {d} {d === 1 ? 'day' : 'days'}
             </button>
           ))}
-          <span className="ml-2 text-[10px] text-slate-400 self-center">
+          <span className="ml-2 text-2xs text-slate-400 self-center">
             telemetry source: <code className="text-violet-600">app_performance_metrics</code> (client via /api/perf)
           </span>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-        <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">Slope of p95 latency by route</h2>
+      <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+        <h2 className="text-sm font-black text-slate-800">Slope of p95 latency by route</h2>
         <table className="w-full text-xs font-mono">
           <thead>
-            <tr className="text-[10px] uppercase text-slate-500 border-b">
+            <tr className="text-2xs text-slate-500 border-b">
               <th className="py-2 pr-4 text-left">Route</th>
               <th className="py-2 pr-4 text-right">Samples</th>
               <th className="py-2 pr-4 text-right">P50 (ms)</th>
@@ -156,7 +156,7 @@ export default function PerfDashboard() {
             )}
           </tbody>
         </table>
-        <div className="text-[10px] text-slate-400 mt-2">
+        <div className="text-2xs text-slate-400 mt-2">
           Route rows are ordered by P95 descending — focus on the top few outliers first.
         </div>
       </div>
@@ -172,7 +172,7 @@ export default function PerfDashboard() {
         </div>
       ) : null}
 
-      <div className="text-[10px] text-slate-400 bg-slate-50 rounded-lg p-3 font-mono">
+      <div className="text-2xs text-slate-400 bg-slate-50 rounded-lg p-3 font-mono">
         {loading ? 'Loading metrics…' : `${rows.length} samples in ${windowDays}d window. Fixing the highest P95 row first has the biggest hillclimb.`}
       </div>
     </div>
@@ -181,10 +181,10 @@ export default function PerfDashboard() {
 
 function SummaryCard({ label, value, hint }: { label: string; value: number; hint: string }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-1">
-      <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">{label}</div>
+    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-1">
+      <div className="text-2xs font-bold text-slate-400">{label}</div>
       <div className="text-2xl font-black text-violet-700">{toFixed2(value)}</div>
-      <div className="text-[11px] text-slate-500">{hint}</div>
+      <div className="text-2xs text-slate-500">{hint}</div>
     </div>
   );
 }

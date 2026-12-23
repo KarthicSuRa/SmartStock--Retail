@@ -289,17 +289,17 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
   const method = SAP_METHOD_BY_ID[form.auth_method];
 
   return (
-    <form onSubmit={(e) => void save(e)} className="bg-white rounded-2xl border border-blue-200 p-6 space-y-5 shadow-sm">
+    <form onSubmit={(e) => void save(e)} className="bg-white rounded-xl border border-blue-200 p-6 space-y-5 shadow-sm">
       <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
         <div>
-          <h2 className="text-sm font-black uppercase tracking-wider text-slate-900">SAP S/4HANA / ECC Connection Settings</h2>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <h2 className="text-sm font-black text-slate-900">SAP S/4HANA / ECC Connection Settings</h2>
+          <p className="text-2xs text-slate-500 mt-0.5">
             Saved to <span className="font-mono">erp_configurations</span> by the admin-only{' '}
             <span className="font-mono">erp-config</span> function. Secrets are write-only and never shown again.
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          {loading && <span className="text-xs text-slate-400 font-mono">Loading…</span>}
+          {loading && <span className="text-xs text-slate-500 font-mono">Loading…</span>}
           <Link
             href="/admin/integrations/sap-guide"
             className="text-xs font-bold text-blue-700 hover:text-blue-900 flex items-center gap-1"
@@ -322,7 +322,7 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
 
       {/* 1. System */}
       <fieldset className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <legend className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">1 · SAP system</legend>
+        <legend className="text-2xs font-black text-slate-500 mb-2">1 · SAP system</legend>
         <label className="space-y-1">
           <span className="font-semibold text-slate-700">Connection name</span>
           <input type="text" required value={form.erp_name} onChange={(e) => set('erp_name', e.target.value)} className={input} />
@@ -355,7 +355,7 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
             type="url" required value={form.base_url} onChange={(e) => set('base_url', e.target.value)}
             placeholder="https://sap.example.com:44300" className={mono}
           />
-          <span className="text-[10px] text-slate-400">
+          <span className="text-2xs text-slate-500">
             Public HTTPS address of the Gateway or Web Dispatcher, without /sap/opu/odata. Must be reachable from Supabase.
           </span>
         </label>
@@ -365,7 +365,7 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
             type="text" inputMode="numeric" maxLength={3} value={form.sap_client}
             onChange={(e) => set('sap_client', e.target.value.replace(/\D/g, ''))} placeholder="100" className={mono}
           />
-          <span className="text-[10px] text-slate-400">Leave empty for the sandbox or when the URL fixes the client.</span>
+          <span className="text-2xs text-slate-500">Leave empty for the sandbox or when the URL fixes the client.</span>
         </label>
         <label className="space-y-1">
           <span className="font-semibold text-slate-700">SAP system time zone (IANA)</span>
@@ -375,7 +375,7 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
 
       {/* 2. Connection method */}
       <fieldset className="space-y-3 text-xs">
-        <legend className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">2 · How SmartStock logs on</legend>
+        <legend className="text-2xs font-black text-slate-500 mb-2">2 · How SmartStock logs on</legend>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           {SAP_METHODS.map((m) => (
             <button
@@ -385,12 +385,12 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
               }`}
             >
               <span className={`block font-bold ${form.auth_method === m.id ? 'text-blue-800' : 'text-slate-800'}`}>{m.short}</span>
-              <span className="block text-[10px] text-slate-500 leading-snug mt-0.5">{m.bestFor.split('.')[0]}.</span>
+              <span className="block text-2xs text-slate-500 leading-snug mt-0.5">{m.bestFor.split('.')[0]}.</span>
             </button>
           ))}
         </div>
         {method.caveat && (
-          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{method.caveat}</p>
+          <p className="text-2xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{method.caveat}</p>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -426,7 +426,7 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
                 <label className="space-y-1">
                   <span className="font-semibold text-slate-700">Cloud Connector URL (legacy)</span>
                   <input type="url" value={form.cloud_connector_url} onChange={(e) => set('cloud_connector_url', e.target.value)} className={mono} />
-                  <span className="text-[10px] text-amber-700">Clear this and use Token URL; see the guide, “Network”.</span>
+                  <span className="text-2xs text-amber-700">Clear this and use Token URL; see the guide, “Network”.</span>
                 </label>
               )}
             </>
@@ -487,7 +487,7 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
                 <label className="space-y-1 md:col-span-3">
                   <span className="font-semibold text-slate-700">
                     Edge secret name *{' '}
-                    <span className="font-normal text-slate-400">
+                    <span className="font-normal text-slate-500">
                       (run{' '}
                       <code className="font-mono bg-slate-100 px-1 rounded">
                         npx supabase secrets set {form.secret_env || 'SAP_SECRET'}=&quot;…&quot;
@@ -510,7 +510,7 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
                     onChange={(e) => set('secret_value', e.target.value)} autoComplete="new-password"
                     placeholder={form.has_inline_secret ? '•••••••••••• (saved, write-only)' : ''} className={mono}
                   />
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-2xs text-slate-500">
                     Stored server-side and never readable from the browser. An Edge secret is still preferred for production.
                   </span>
                 </label>
@@ -524,14 +524,14 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
               type="text" value={form.ca_cert_env} onChange={(e) => set('ca_cert_env', e.target.value.toUpperCase())}
               placeholder="SAP_CA_CERT" className={mono}
             />
-            <span className="text-[10px] text-slate-400">Only if SAP&apos;s certificate is from a private CA.</span>
+            <span className="text-2xs text-slate-500">Only if SAP&apos;s certificate is from a private CA.</span>
           </label>
         </div>
       </fieldset>
 
       {/* 3. Organisation */}
       <fieldset className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-        <legend className="text-[11px] font-black uppercase tracking-wider text-slate-500 mb-2">
+        <legend className="text-2xs font-black text-slate-500 mb-2">
           3 · Organisation (needed for purchase requisitions)
         </legend>
         <label className="space-y-1">

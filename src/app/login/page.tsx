@@ -94,7 +94,7 @@ export default function LoginPage() {
         },
       });
       if (magicError) throw magicError;
-      setSuccessMsg('✉️ Magic sign-in link sent! Check your inbox to log in immediately.');
+      setSuccessMsg('Magic sign-in link sent! Check your inbox to log in immediately.');
     } catch (err: any) {
       setError(err.message || 'Could not send magic link.');
     } finally {
@@ -113,7 +113,7 @@ export default function LoginPage() {
         redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
       });
       if (resetError) throw resetError;
-      setSuccessMsg('🔒 Password reset instructions sent to your email.');
+      setSuccessMsg('Password reset instructions sent to your email.');
     } catch (err: any) {
       setError(err.message || 'Could not initiate password reset.');
     } finally {
@@ -122,48 +122,47 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-white flex flex-col justify-between p-4 sm:p-6 selection:bg-[#14706B]">
+    <div className="min-h-screen bg-[#F7F8FA] text-[#101828] flex flex-col justify-between p-4 sm:p-6 selection:bg-[#14706B]">
       {/* Top bar back link */}
       <div className="max-w-md mx-auto w-full flex justify-between items-center py-2">
-        <Link href="/" className="text-xs text-slate-400 hover:text-white flex items-center gap-1.5 transition-colors">
+        <Link href="/" className="text-xs text-[#475467] hover:text-[#101828] flex items-center gap-1.5 transition-colors">
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Landing Page</span>
         </Link>
-        <span className="text-[11px] font-mono text-emerald-400">● Cloud Connected</span>
       </div>
 
       <div className="w-full max-w-sm mx-auto space-y-5 my-auto py-4">
         {/* Branding */}
         <div className="text-center">
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-[#14706B] via-[#0E5652] to-emerald-500 flex items-center justify-center text-white font-extrabold text-xl shadow-xl shadow-emerald-950/50 mx-auto mb-3 border border-emerald-400/30">
+          <div className="w-12 h-12 rounded-lg bg-[#14706B] flex items-center justify-center text-white font-semibold text-base mx-auto mb-3">
             SS
           </div>
-          <h1 className="text-2xl font-black text-white tracking-tight">SmartStock LiveRetail</h1>
-          <p className="text-slate-400 text-xs mt-1">Enterprise Inventory Intelligence & POS Hub</p>
+          <h1 className="text-2xl font-semibold text-[#101828]">SmartStock LiveRetail</h1>
+          <p className="text-[#475467] text-xs mt-1">Enterprise Inventory Intelligence & POS Hub</p>
         </div>
 
         {/* View Switcher Tabs */}
-        <div className="flex bg-slate-900/90 p-1 rounded-xl border border-slate-800 text-[11px]">
+        <div className="flex bg-[#EAECF0] p-1 rounded-lg text-xs">
           <button
             onClick={() => { setView('signin'); setError(null); setSuccessMsg(null); }}
-            className={`flex-1 py-2 rounded-lg font-bold transition-all ${
-              view === 'signin' ? 'bg-[#14706B] text-white shadow' : 'text-slate-400 hover:text-white'
+            className={`flex-1 py-2 rounded-md font-semibold ${
+              view === 'signin' ? 'bg-white text-[#101828] shadow-sm' : 'text-[#475467] hover:text-[#101828]'
             }`}
           >
             Sign In
           </button>
           <button
             onClick={() => { setView('signup'); setError(null); setSuccessMsg(null); }}
-            className={`flex-1 py-2 rounded-lg font-bold transition-all ${
-              view === 'signup' ? 'bg-[#14706B] text-white shadow' : 'text-slate-400 hover:text-white'
+            className={`flex-1 py-2 rounded-md font-semibold ${
+              view === 'signup' ? 'bg-white text-[#101828] shadow-sm' : 'text-[#475467] hover:text-[#101828]'
             }`}
           >
             Create Account
           </button>
           <button
             onClick={() => { setView('magic'); setError(null); setSuccessMsg(null); }}
-            className={`flex-1 py-2 rounded-lg font-bold transition-all ${
-              view === 'magic' ? 'bg-[#14706B] text-white shadow' : 'text-slate-400 hover:text-white'
+            className={`flex-1 py-2 rounded-md font-semibold ${
+              view === 'magic' ? 'bg-white text-[#101828] shadow-sm' : 'text-[#475467] hover:text-[#101828]'
             }`}
           >
             Magic Link
@@ -172,13 +171,13 @@ export default function LoginPage() {
 
         {/* Feedback alerts */}
         {error && (
-          <div className="bg-rose-950/60 border border-rose-800 rounded-xl p-3.5 text-rose-300 text-xs font-semibold">
-            ⚠️ {error}
+          <div className="bg-[#FEF3F2] border border-[#FECDCA] rounded-lg p-3.5 text-[#B42318] text-xs font-semibold">
+            {error}
           </div>
         )}
 
         {successMsg && (
-          <div className="bg-emerald-950/60 border border-emerald-700 rounded-xl p-3.5 text-emerald-300 text-xs font-semibold">
+          <div className="bg-[#EDFDF5] border border-[#A6F4C5] rounded-lg p-3.5 text-[#027A48] text-xs font-semibold">
             {successMsg}
           </div>
         )}
@@ -187,23 +186,23 @@ export default function LoginPage() {
         {view === 'signin' && (
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Work Email</label>
+              <label className="block text-xs font-semibold text-[#344054] mb-1.5">Work Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
-                placeholder="bkarthic98@gmail.com"
-                className="w-full px-4 py-3 bg-slate-900 border border-slate-700 text-white rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                placeholder="you@retailco.com"
+                className="w-full px-4 py-3 bg-white border border-[#98A2B3] text-[#101828] rounded-md text-sm placeholder-[#667085] focus:outline-none focus:ring-2 focus:ring-[#14706B] focus:border-[#14706B]"
               />
             </div>
             <div>
               <div className="flex justify-between items-center mb-1.5">
-                <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Password</label>
+                <label className="text-xs font-semibold text-[#344054] ">Password</label>
                 <button
                   type="button"
                   onClick={() => setView('forgot')}
-                  className="text-xs text-emerald-400 hover:underline"
+                  className="text-xs text-[#14706B] hover:underline"
                 >
                   Forgot?
                 </button>
@@ -214,14 +213,14 @@ export default function LoginPage() {
                 onChange={e => setPassword(e.target.value)}
                 required
                 placeholder="••••••••"
-                className="w-full px-4 py-3 bg-slate-900 border border-slate-700 text-white rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                className="w-full px-4 py-3 bg-white border border-[#98A2B3] text-[#101828] rounded-md text-sm placeholder-[#667085] focus:outline-none focus:ring-2 focus:ring-[#14706B] focus:border-[#14706B]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 bg-gradient-to-r from-[#14706B] to-emerald-600 hover:from-[#0E5652] hover:to-emerald-500 disabled:opacity-50 text-white font-bold rounded-xl text-sm transition-all shadow-lg shadow-emerald-950/50"
+              className="w-full py-3.5 bg-[#14706B] hover:bg-[#0E5652] disabled:opacity-50 text-white font-semibold rounded-md text-sm"
             >
               {loading ? 'Authenticating...' : 'Sign In'}
             </button>
@@ -230,9 +229,9 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => { setView('signup'); setError(null); setSuccessMsg(null); }}
-                className="text-xs text-slate-400 hover:text-emerald-400"
+                className="text-xs text-[#344054] hover:text-[#0E5652]"
               >
-                Don't have an account? <strong className="text-emerald-400">Create Account</strong>
+                Don't have an account? <strong className="text-[#14706B]">Create Account</strong>
               </button>
             </div>
           </form>
@@ -242,31 +241,31 @@ export default function LoginPage() {
         {view === 'signup' && (
           <form onSubmit={handleSignUp} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Full Name</label>
+              <label className="block text-xs font-semibold text-[#344054] mb-1">Full Name</label>
               <input
                 type="text"
                 value={fullName}
                 onChange={e => setFullName(e.target.value)}
                 required
-                placeholder="Karthic B"
-                className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 text-white rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="Alex Smith"
+                className="w-full px-3.5 py-2.5 bg-white border border-[#98A2B3] text-[#101828] rounded-md text-sm placeholder-[#667085] focus:outline-none focus:ring-2 focus:ring-[#14706B]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Work Email</label>
+              <label className="block text-xs font-semibold text-[#344054] mb-1">Work Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
                 placeholder="you@retailco.com"
-                className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 text-white rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3.5 py-2.5 bg-white border border-[#98A2B3] text-[#101828] rounded-md text-sm placeholder-[#667085] focus:outline-none focus:ring-2 focus:ring-[#14706B]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Password (6+ characters)</label>
+              <label className="block text-xs font-semibold text-[#344054] mb-1">Password (6+ characters)</label>
               <input
                 type="password"
                 value={password}
@@ -274,18 +273,18 @@ export default function LoginPage() {
                 required
                 minLength={6}
                 placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 bg-slate-900 border border-slate-700 text-white rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full px-3.5 py-2.5 bg-white border border-[#98A2B3] text-[#101828] rounded-md text-sm placeholder-[#667085] focus:outline-none focus:ring-2 focus:ring-[#14706B]"
               />
             </div>
 
-            <p className="text-[11px] text-slate-400 leading-relaxed">
+            <p className="text-2xs text-[#344054] leading-relaxed">
               Your role and store access are assigned by your SmartStock administrator after registration.
             </p>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 bg-gradient-to-r from-[#14706B] to-emerald-600 hover:from-[#0E5652] hover:to-emerald-500 disabled:opacity-50 text-white font-bold rounded-xl text-sm transition-all shadow-lg flex items-center justify-center gap-2"
+              className="w-full py-3 bg-[#14706B] hover:bg-[#0E5652] disabled:opacity-50 text-white font-semibold rounded-md text-sm flex items-center justify-center gap-2"
             >
               <UserPlus className="w-4 h-4" />
               <span>{loading ? 'Creating account...' : 'Create New Account'}</span>
@@ -295,9 +294,9 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => { setView('signin'); setError(null); setSuccessMsg(null); }}
-                className="text-xs text-slate-400 hover:text-emerald-400"
+                className="text-xs text-[#344054] hover:text-[#0E5652]"
               >
-                Already have an account? <strong className="text-emerald-400">Sign In</strong>
+                Already have an account? <strong className="text-[#14706B]">Sign In</strong>
               </button>
             </div>
           </form>
@@ -307,21 +306,21 @@ export default function LoginPage() {
         {view === 'magic' && (
           <form onSubmit={handleMagicLink} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Work Email</label>
+              <label className="block text-xs font-semibold text-[#344054] mb-1.5">Work Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
-                placeholder="bkarthic98@gmail.com"
-                className="w-full px-4 py-3 bg-slate-900 border border-slate-700 text-white rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="you@retailco.com"
+                className="w-full px-4 py-3 bg-white border border-[#98A2B3] text-[#101828] rounded-md text-sm placeholder-[#667085] focus:outline-none focus:ring-2 focus:ring-[#14706B]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold rounded-xl text-sm transition-all shadow-lg flex items-center justify-center gap-2"
+              className="w-full py-3.5 bg-[#14706B] hover:bg-[#0E5652] disabled:opacity-50 text-white font-semibold rounded-md text-sm flex items-center justify-center gap-2"
             >
               <Mail className="w-4 h-4" />
               <span>{loading ? 'Sending link...' : 'Send Magic Sign-In Link'}</span>
@@ -333,16 +332,16 @@ export default function LoginPage() {
         {view === 'forgot' && (
           <form onSubmit={handleForgotPassword} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Account Email</label>
+              <label className="block text-xs font-semibold text-[#344054] mb-1.5">Account Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
-                placeholder="bkarthic98@gmail.com"
-                className="w-full px-4 py-3 bg-slate-900 border border-slate-700 text-white rounded-xl text-sm placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder="you@retailco.com"
+                className="w-full px-4 py-3 bg-white border border-[#98A2B3] text-[#101828] rounded-md text-sm placeholder-[#667085] focus:outline-none focus:ring-2 focus:ring-[#14706B]"
               />
-              <p className="text-[11px] text-slate-400 mt-1.5">
+              <p className="text-2xs text-[#344054] mt-1.5">
                 We will email you a secure link to reset your password.
               </p>
             </div>
@@ -350,41 +349,16 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold rounded-xl text-sm transition-all shadow-lg flex items-center justify-center gap-2"
+              className="w-full py-3.5 bg-[#14706B] hover:bg-[#0E5652] disabled:opacity-50 text-white font-semibold rounded-md text-sm flex items-center justify-center gap-2"
             >
               <KeyRound className="w-4 h-4" />
               <span>{loading ? 'Sending...' : 'Send Reset Link'}</span>
             </button>
           </form>
         )}
-
-        {/* Direct Access Section */}
-        <div className="border-t border-slate-800/80 pt-4 space-y-2.5">
-          <p className="text-[11px] text-slate-500 text-center font-mono uppercase tracking-wider">Direct Role Portals</p>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <Link
-              href="/dashboard"
-              className="py-2.5 px-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-emerald-400 text-xs font-bold rounded-xl transition-all"
-            >
-              📊 Radar
-            </Link>
-            <Link
-              href="/floor"
-              className="py-2.5 px-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-teal-300 text-xs font-bold rounded-xl transition-all"
-            >
-              📱 Floor PWA
-            </Link>
-            <Link
-              href="/admin"
-              className="py-2.5 px-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold rounded-xl transition-all"
-            >
-              ⚙️ Admin
-            </Link>
-          </div>
-        </div>
       </div>
 
-      <div className="text-center text-xs text-slate-600 py-2">
+      <div className="text-center text-xs text-[#667085] py-2">
         Secured by Supabase Auth · Built on released SAP S/4HANA OData APIs
       </div>
     </div>

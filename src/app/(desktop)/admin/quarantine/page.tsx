@@ -110,7 +110,7 @@ export default function QuarantinePage() {
             <tbody className="divide-y divide-[#EAECF0]">
               {items.map((it) => (
                 <tr key={it.id}>
-                  <td className="py-2.5 px-3"><div className="font-mono font-semibold text-[#101828]">{it.external_id}</div><div className="text-[10px] text-[#667085]">{it.source_system}{it.suggested_target_id ? ` · suggestion: ${it.suggested_target_id}` : ''}</div></td>
+                  <td className="py-2.5 px-3"><div className="font-mono font-semibold text-[#101828]">{it.external_id}</div><div className="text-2xs text-[#667085]">{it.source_system}{it.suggested_target_id ? ` · suggestion: ${it.suggested_target_id}` : ''}</div></td>
                   <td className="py-2.5 px-3">{TYPE_LABEL[it.quarantine_type] ?? it.quarantine_type}</td>
                   <td className="py-2.5 px-3 text-[#475467]">{configName(it.pos_config_id)}</td>
                   <td className="py-2.5 px-3 text-end font-mono">{it.occurrence_count}×</td>
@@ -134,7 +134,7 @@ export default function QuarantinePage() {
           </table>
         </div>
       )}
-      {!canEdit && <p className="text-[11px] text-[#667085]">Only administrators can add mappings and replay transactions.</p>}
+      {!canEdit && <p className="text-2xs text-[#667085]">Only administrators can add mappings and replay transactions.</p>}
 
       <UnknownBarcodes canEdit={canEdit} stores={stores} />
 
@@ -201,7 +201,7 @@ function MapDialog({ item, stores, tenantId, onCancel, onMapped }: {
         {needsMaterial && (
           <div className="space-y-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-[#98A2B3]" />
+              <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-[#667085]" />
               <input value={query} onChange={(e) => { setQuery(e.target.value); setMaterial(null); }} placeholder="Search SKU, description or EAN" className="ps-8 pe-3 py-2 w-full border border-[#D0D5DD] rounded-lg text-xs" />
             </div>
             {material ? <p className="text-xs text-[#067647] font-semibold">{material.sku} · {material.description}</p> : (
@@ -266,7 +266,7 @@ function UnknownBarcodes({ canEdit, stores }: { canEdit: boolean; stores: { id: 
 
   return (
     <div className="space-y-2">
-      <h2 className="text-xs font-semibold uppercase tracking-wider text-[#475467]">Unknown barcodes scanned on the floor ({grouped.length})</h2>
+      <h2 className="text-xs font-semibold text-[#475467]">Unknown barcodes scanned on the floor ({grouped.length})</h2>
       <ErrorBanner error={rows.error} onRetry={rows.refresh} />
       <div className="op-card bg-white overflow-x-auto">
         <table className="w-full text-xs min-w-[640px]">
@@ -282,7 +282,7 @@ function UnknownBarcodes({ canEdit, stores }: { canEdit: boolean; stores: { id: 
           <tbody className="divide-y divide-[#EAECF0]">
             {grouped.map(([code, list]) => (
               <tr key={code}>
-                <td className="py-2 px-3 font-mono font-semibold">{code}<div className="text-[10px] font-sans font-normal text-[#667085]">{list[0].scanned_barcode_type ?? ''}</div></td>
+                <td className="py-2 px-3 font-mono font-semibold">{code}<div className="text-2xs font-sans font-normal text-[#667085]">{list[0].scanned_barcode_type ?? ''}</div></td>
                 <td className="py-2 px-3 text-[#475467]">{Array.from(new Set(list.map((r: any) => stores.find((s) => s.id === r.store_id)?.name ?? '—'))).join(', ')}</td>
                 <td className="py-2 px-3 text-end font-mono">{list.length}</td>
                 <td className="py-2 px-3 text-[#667085]">{formatAgo(list[0].scanned_at)}</td>

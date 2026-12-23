@@ -497,7 +497,7 @@ export default function ActionsPage() {
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold text-[#101828] tracking-tight">Operational Actions</h1>
             {loadedAt && (
-              <span className="text-[11px] font-mono text-[#667085]">Updated {formatAgo(new Date(loadedAt).toISOString())}</span>
+              <span className="text-2xs font-mono text-[#667085]">Updated {formatAgo(new Date(loadedAt).toISOString())}</span>
             )}
           </div>
           <p className="text-xs text-[#475467] mt-0.5">
@@ -685,7 +685,7 @@ export default function ActionsPage() {
             <div className="p-4 rounded-[6px] bg-[#F9FAFB] border border-[#EAECF0] space-y-2.5">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-semibold text-[#101828]">Why this priority?</h4>
-                <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-[#FEF3F2] text-[#D92D20]">
+                <span className="text-2xs font-mono font-semibold px-1.5 py-0.5 rounded bg-[#FEF3F2] text-[#D92D20]">
                   Score {sel.priorityScore} / 100
                 </span>
               </div>
@@ -713,7 +713,7 @@ export default function ActionsPage() {
 
             {/* ── POSITION ── */}
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase text-[#667085]">Inventory position</h4>
+              <h4 className="text-xs font-semibold text-[#667085]">Inventory position</h4>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 {[
                   ['SmartStock on hand', sel.expectedQty],
@@ -722,23 +722,23 @@ export default function ActionsPage() {
                   ['In transit', sel.inTransitQty],
                 ].map(([label, value]) => (
                   <div key={label as string} className="p-2.5 rounded-[6px] border border-[#EAECF0] bg-white">
-                    <span className="text-[10px] text-[#667085] block">{label}</span>
+                    <span className="text-2xs text-[#667085] block">{label}</span>
                     <span className="font-mono font-semibold text-[#101828]">{value == null ? '—' : String(value)}</span>
                   </div>
                 ))}
               </div>
               {sel.unitPrice == null && (
-                <p className="text-[11px] text-[#667085]">No unit price from SAP for this material; values are not estimated.</p>
+                <p className="text-2xs text-[#667085]">No unit price from SAP for this material; values are not estimated.</p>
               )}
             </div>
 
             {/* ── RECOMMENDATION ── */}
             <div className="space-y-2 p-4 rounded-[6px] bg-[#E8F4F3] border border-[#14706B]/20">
-              <h4 className="text-xs font-semibold text-[#14706B] uppercase tracking-wider">Recommended action</h4>
+              <h4 className="text-xs font-semibold text-[#14706B] ">Recommended action</h4>
               <p className="text-sm font-semibold text-[#101828]">{sel.recommendedAction}</p>
               <p className="text-xs text-[#475467]">{sel.recommendationReason}</p>
               {canAcceptSap && (
-                <p className="text-[11px] text-[#475467]">
+                <p className="text-2xs text-[#475467]">
                   If you trust SAP for this item, “Accept SAP quantity” sets SmartStock to the SAP figure without a count.
                 </p>
               )}
@@ -752,7 +752,7 @@ export default function ActionsPage() {
 
             {/* ── CASE TIMELINE ── */}
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase text-[#667085]">Case history</h4>
+              <h4 className="text-xs font-semibold text-[#667085]">Case history</h4>
               {timeline.length === 0 ? (
                 <p className="text-xs text-[#667085]">Loading…</p>
               ) : (
@@ -762,12 +762,12 @@ export default function ActionsPage() {
                       <span className="absolute -left-[5px] top-1 w-2.5 h-2.5 rounded-full bg-[#14706B]" />
                       <p className="font-semibold text-[#101828]">{e.title}</p>
                       {e.detail && <p className="text-[#475467]">{e.detail}</p>}
-                      <p className="text-[10px] font-mono text-[#98A2B3]">{new Date(e.at).toLocaleString()}</p>
+                      <p className="text-2xs font-mono text-[#667085]">{new Date(e.at).toLocaleString()}</p>
                     </li>
                   ))}
                 </ol>
               )}
-              <p className="text-[10px] font-mono text-[#98A2B3]">Case {sel.id}</p>
+              <p className="text-2xs font-mono text-[#667085]">Case {sel.id}</p>
             </div>
           </div>
         </Drawer>

@@ -48,7 +48,7 @@ export const CaseTimeline: React.FC<CaseTimelineProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#EAECF0] pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono font-semibold uppercase text-[#667085]">
+            <span className="text-2xs font-mono font-semibold text-[#667085]">
               Case Lifecycle Trace
             </span>
             <span className="font-mono text-xs font-semibold text-[#14706B]">{caseId}</span>
@@ -77,10 +77,10 @@ export const CaseTimeline: React.FC<CaseTimelineProps> = ({
 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono text-[#667085]">{step.timestamp}</span>
+                <span className="text-2xs font-mono text-[#667085]">{step.timestamp}</span>
                 <span className="text-xs font-semibold text-[#101828]">{step.title}</span>
               </div>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#F2F4F7] text-[#475467]">
+              <span className="text-2xs font-mono px-1.5 py-0.2 rounded bg-[#F2F4F7] text-[#475467]">
                 {step.actor}
               </span>
             </div>
@@ -89,8 +89,8 @@ export const CaseTimeline: React.FC<CaseTimelineProps> = ({
 
             {/* Technical Diagnostics Block */}
             {showTechnical && step.technicalDetails && (
-              <div className="mt-2 p-2.5 rounded-[4px] bg-[#0C111D] text-[#A6F4C5] font-mono text-[10px] space-y-1 overflow-x-auto">
-                <div className="flex justify-between text-[#98A2B3]">
+              <div className="mt-2 p-2.5 rounded-[4px] bg-[#0C111D] text-[#A6F4C5] font-mono text-2xs space-y-1 overflow-x-auto">
+                <div className="flex justify-between text-[#667085]">
                   <span>Event: {step.technicalDetails.eventType}</span>
                   {step.technicalDetails.latencyMs && <span>Latency: {step.technicalDetails.latencyMs}ms</span>}
                 </div>
@@ -101,7 +101,7 @@ export const CaseTimeline: React.FC<CaseTimelineProps> = ({
                   <div className="text-[#FEDF89]">SAP Document: {step.technicalDetails.sapDocNumber}</div>
                 )}
                 {step.technicalDetails.payloadSnippet && (
-                  <div className="text-[#98A2B3] truncate">{step.technicalDetails.payloadSnippet}</div>
+                  <div className="text-[#667085] truncate">{step.technicalDetails.payloadSnippet}</div>
                 )}
               </div>
             )}

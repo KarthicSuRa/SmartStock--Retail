@@ -65,7 +65,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({ action, onReview, classN
           )}
           {action.dueIn && (
             <span className={`text-xs ${action.dueIn.startsWith('overdue') ? 'text-[#D92D20] font-semibold' : 'text-[#667085]'}`}>
-              · Due {action.dueIn.startsWith('overdue') ? action.dueIn : `in ${action.dueIn}`}
+              · {action.dueIn.startsWith('overdue') ? `O${action.dueIn.slice(1)}` : `Due in ${action.dueIn}`}
             </span>
           )}
         </div>
@@ -77,7 +77,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({ action, onReview, classN
       <div className="flex items-center gap-4 flex-shrink-0 w-full sm:w-auto justify-between sm:justify-end border-t sm:border-t-0 pt-2 sm:pt-0 border-[#F2F4F7]">
         {action.exposure != null && action.exposure > 0 && (
           <div className="text-left sm:text-right">
-            <span className="text-[10px] uppercase font-medium text-[#667085] block">Exposure</span>
+            <span className="text-2xs font-medium text-[#667085] block">Exposure</span>
             <span className="text-xs font-semibold font-mono text-[#D92D20]">
               €{action.exposure.toLocaleString()}
             </span>

@@ -40,10 +40,10 @@ export const Timeline: React.FC<TimelineProps> = ({ events, className = '' }) =>
 
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono text-[#667085]">{event.time}</span>
+                <span className="text-2xs font-mono text-[#667085]">{event.time}</span>
                 <span className="text-xs font-semibold text-[#101828]">{event.title}</span>
                 {event.actor && (
-                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#F2F4F7] text-[#475467]">
+                  <span className="text-2xs font-mono px-1.5 py-0.2 rounded bg-[#F2F4F7] text-[#475467]">
                     {event.actor}
                   </span>
                 )}

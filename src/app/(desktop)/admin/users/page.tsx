@@ -103,10 +103,10 @@ function UsersInner() {
       <div className="op-card bg-white overflow-hidden">
         <div className="p-3 border-b border-[#EAECF0] flex items-center justify-between gap-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-[#98A2B3]" />
+            <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-[#667085]" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email, role…" className="ps-8 pe-3 py-2 border border-[#D0D5DD] rounded-lg text-xs w-64" />
           </div>
-          <span className="text-[11px] text-[#667085]">{rows.length} of {users.data.length}</span>
+          <span className="text-2xs text-[#667085]">{rows.length} of {users.data.length}</span>
         </div>
         {users.loading && users.data.length === 0 ? <Loading /> : (
           <div className="overflow-x-auto">
@@ -124,10 +124,10 @@ function UsersInner() {
               <tbody className="divide-y divide-[#EAECF0]">
                 {rows.map((u) => (
                   <tr key={u.user_id} className={u.is_active ? '' : 'opacity-60'}>
-                    <td className="py-2.5 px-3"><div className="font-semibold text-[#101828]">{u.display_name}{u.user_id === userId ? ' (you)' : ''}</div><div className="text-[11px] text-[#667085]">{u.email}</div></td>
+                    <td className="py-2.5 px-3"><div className="font-semibold text-[#101828]">{u.display_name}{u.user_id === userId ? ' (you)' : ''}</div><div className="text-2xs text-[#667085]">{u.email}</div></td>
                     <td className="py-2.5 px-3 font-semibold text-[#344054]">
                       {u.role ? roleLabel(u.role) : '—'}
-                      {u.claims_role && u.role && u.claims_role !== u.role && <div className="text-[10px] font-normal text-[#B54708]">Signed in as {roleLabel(u.claims_role)} until refresh</div>}
+                      {u.claims_role && u.role && u.claims_role !== u.role && <div className="text-2xs font-normal text-[#B54708]">Signed in as {roleLabel(u.claims_role)} until refresh</div>}
                     </td>
                     <td className="py-2.5 px-3 text-[#475467]">{u.stores.length === 0 ? <span className="text-[#667085]">None assigned</span> : u.stores.map((s) => `${storeName(s.store_id)} (${s.access_level})`).join(', ')}</td>
                     <td className="py-2.5 px-3 font-mono text-[#667085]">{u.last_sign_in_at ? formatAgo(u.last_sign_in_at) : u.confirmed ? 'never' : 'invite pending'}</td>
@@ -143,7 +143,7 @@ function UsersInner() {
           </div>
         )}
       </div>
-      <p className="text-[11px] text-[#667085]">&ldquo;Not managed&rdquo; users have access from an older setup without a membership record; saving them once makes them managed here.</p>
+      <p className="text-2xs text-[#667085]">&ldquo;Not managed&rdquo; users have access from an older setup without a membership record; saving them once makes them managed here.</p>
 
       {editing && (
         <AccessDialog
@@ -216,7 +216,7 @@ function AccessDialog({ title, invite, initialRole, initialStores, initialActive
           <select value={role} onChange={(e) => setRole(e.target.value)} disabled={self} className="mt-1 w-full px-2 py-2 border border-[#D0D5DD] rounded-lg text-xs bg-white disabled:bg-[#F9FAFB]">
             {ASSIGNABLE.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}
           </select>
-          {self && <span className="block mt-1 font-normal text-[11px] text-[#667085]">You cannot change your own role.</span>}
+          {self && <span className="block mt-1 font-normal text-2xs text-[#667085]">You cannot change your own role.</span>}
         </label>
         <div>
           <p className="text-xs font-semibold text-[#344054] mb-1">Stores</p>

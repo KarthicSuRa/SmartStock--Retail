@@ -17,7 +17,7 @@ const ProductionBarcodeScanner = lazy(() =>
 
 function ScannerSkeleton() {
   return (
-    <div className="flex items-center justify-center h-full gap-2 text-slate-400 text-sm">
+    <div className="flex items-center justify-center h-full gap-2 text-slate-500 text-sm">
       <Loader2 className="w-4 h-4 animate-spin" />
       Loading scanner…
     </div>
@@ -67,7 +67,7 @@ export default function ScanPage() {
           </button>
         </div>
         {pendingCount > 0 && (
-          <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2 py-1 rounded-full">
+          <span className="bg-amber-100 text-amber-800 text-2xs font-bold px-2 py-1 rounded-full">
             {pendingCount} queued
           </span>
         )}
@@ -92,7 +92,7 @@ export default function ScanPage() {
           })}
           <button
             onClick={() => router.push('/floor/damage')}
-            className="text-[11px] font-semibold text-teal-700 underline"
+            className="text-2xs font-semibold text-teal-700 underline"
           >
             Log damage for a scanned item
           </button>

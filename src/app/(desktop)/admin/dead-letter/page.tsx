@@ -39,7 +39,7 @@ function DetailList({ details }: { details: Record<string, unknown> }) {
   const entries = Object.entries(details).filter(([, v]) => typeof v === 'number' || typeof v === 'string');
   if (entries.length === 0) return null;
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11px]">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-2xs">
       {entries.map(([k, v]) => (
         <React.Fragment key={k}>
           <dt className="font-mono text-[#667085]">{k}</dt>
@@ -94,24 +94,24 @@ export default function DeadLetterConsolePage() {
         badge={<Badge status={outbox.length + dlq.length ? 'critical' : 'healthy'} size="sm">{outbox.length + dlq.length} open</Badge>}
       />
       <ErrorBanner error={data.error} onRetry={data.refresh} />
-      {!canAct && <p className="text-[11px] text-[#667085]">Only administrators can re-queue or close items.</p>}
+      {!canAct && <p className="text-2xs text-[#667085]">Only administrators can re-queue or close items.</p>}
       {data.loading && outbox.length + dlq.length === 0 ? <Loading /> : (
         <>
           <section className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#475467]">SAP postings ({outbox.length})</h2>
+            <h2 className="text-xs font-semibold text-[#475467]">SAP postings ({outbox.length})</h2>
             {outbox.length === 0 && <div className="op-card bg-white p-5 text-xs text-[#667085] flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#067647]" /> No failed postings.</div>}
             {outbox.map((r) => (
               <div key={r.id} className="op-card bg-white p-4 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge status={r.status === 'OUTCOME_UNKNOWN' ? 'warning' : 'critical'} size="sm">{r.status}</Badge>
                   <span className="text-xs font-semibold text-[#101828]">{r.operation_type} · {r.aggregate_type}</span>
-                  <span className="text-[11px] font-mono text-[#667085]">{r.aggregate_id}</span>
-                  <span className="text-[11px] text-[#667085] ms-auto">{formatAgo(r.created_at)} · {r.attempts}/{r.max_attempts} attempts · {r.destination}</span>
+                  <span className="text-2xs font-mono text-[#667085]">{r.aggregate_id}</span>
+                  <span className="text-2xs text-[#667085] ms-auto">{formatAgo(r.created_at)} · {r.attempts}/{r.max_attempts} attempts · {r.destination}</span>
                 </div>
                 <p className="text-xs text-[#B42318] flex gap-1.5"><AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {r.last_error_code ?? 'Error'}: {String(r.last_error_details?.error ?? 'no detail recorded')}</p>
-                <p className="text-[11px] text-[#475467]">{STATUS_HELP[r.status]}</p>
+                <p className="text-2xs text-[#475467]">{STATUS_HELP[r.status]}</p>
                 {r.status === 'MANUAL_REVIEW' && r.last_error_details && <DetailList details={r.last_error_details} />}
-                {r.idempotency_key && <p className="text-[11px] text-[#667085]">Reference to search in SAP: <span className="font-mono">{r.idempotency_key}</span></p>}
+                {r.idempotency_key && <p className="text-2xs text-[#667085]">Reference to search in SAP: <span className="font-mono">{r.idempotency_key}</span></p>}
                 {canAct && (
                   <div className="flex gap-2">
                     {r.status === 'DEAD_LETTER' && <button onClick={() => retry(r)} className="inline-flex items-center gap-1 px-3 h-8 rounded-lg border border-[#D0D5DD] text-xs font-semibold"><RotateCcw className="w-3.5 h-3.5" /> Re-queue</button>}
@@ -124,18 +124,18 @@ export default function DeadLetterConsolePage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#475467]">Requisitions not created ({dlq.length})</h2>
+            <h2 className="text-xs font-semibold text-[#475467]">Requisitions not created ({dlq.length})</h2>
             {dlq.length === 0 && <div className="op-card bg-white p-5 text-xs text-[#667085] flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-[#067647]" /> No failed requisitions.</div>}
             {dlq.map((r) => (
               <div key={r.id} className="op-card bg-white p-4 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge status="critical" size="sm">{r.error_category ?? 'FAILED'}</Badge>
                   <span className="text-xs font-semibold text-[#101828]">{r.erp_entity_type}</span>
-                  {r.original_staged_pr_id && <span className="text-[11px] font-mono text-[#667085]">requisition {r.original_staged_pr_id.slice(0, 8)}</span>}
-                  <span className="text-[11px] text-[#667085] ms-auto">{formatAgo(r.failed_at ?? r.created_at)}</span>
+                  {r.original_staged_pr_id && <span className="text-2xs font-mono text-[#667085]">requisition {r.original_staged_pr_id.slice(0, 8)}</span>}
+                  <span className="text-2xs text-[#667085] ms-auto">{formatAgo(r.failed_at ?? r.created_at)}</span>
                 </div>
                 <p className="text-xs text-[#B42318]">{r.final_error}</p>
-                <p className="text-[11px] text-[#475467]">The requisition was marked rejected. Raise it again from Procurement once the cause is fixed, then close this item.</p>
+                <p className="text-2xs text-[#475467]">The requisition was marked rejected. Raise it again from Procurement once the cause is fixed, then close this item.</p>
                 {canAct && <button onClick={() => setClosing({ source: 'dlq', id: r.id, status: r.status, label: r.erp_entity_type })} className="px-3 h-8 rounded-lg border border-[#D0D5DD] text-xs font-semibold">Close</button>}
               </div>
             ))}

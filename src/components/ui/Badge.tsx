@@ -39,7 +39,7 @@ export const Badge: React.FC<BadgeProps> = ({
   ...props
 }) => {
   const sizeStyles = {
-    sm: 'text-[11px] px-1.5 py-0.5 gap-1 font-medium',
+    sm: 'text-2xs px-1.5 py-0.5 gap-1 font-medium',
     md: 'text-xs px-2 py-0.5 gap-1.5 font-medium',
   };
 
@@ -68,7 +68,7 @@ export const Badge: React.FC<BadgeProps> = ({
       className={`inline-flex items-center rounded-[4px] border ${config.bg} ${config.text} ${config.border} ${sizeStyles[size]} ${className}`}
       {...props}
     >
-      {showIcon && <span className="text-[9px] font-mono leading-none">{config.symbol}</span>}
+      {showIcon && <span className="text-2xs font-mono leading-none">{config.symbol}</span>}
       <span>{children}</span>
     </span>
   );

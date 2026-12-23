@@ -116,7 +116,7 @@ export function VoiceCountInput({ knownSkus, onCount }: Props) {
   };
 
   return (
-    <div className="space-y-4 p-4 bg-slate-50 border rounded-2xl">
+    <div className="space-y-4 p-4 bg-slate-50 border rounded-xl">
       <div className="flex items-center justify-center">
         <button
           onClick={isListening ? stopListening : startListening}

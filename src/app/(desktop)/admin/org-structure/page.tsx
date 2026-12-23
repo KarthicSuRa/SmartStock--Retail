@@ -60,7 +60,7 @@ function OrgInner() {
         badge={<Badge status="neutral" size="sm">{r.plants.length} store plants</Badge>}
       />
       <ReadOnlyBanner module="org" />
-      {!canEdit && matrixEdit && <p className="text-[11px] text-[#667085]">Only administrators can change the org structure.</p>}
+      {!canEdit && matrixEdit && <p className="text-2xs text-[#667085]">Only administrators can change the org structure.</p>}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <MasterTable title="Company codes" table="company_codes" module="org" canEdit={canEdit} onChanged={bump}

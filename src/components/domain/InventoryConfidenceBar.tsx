@@ -39,7 +39,7 @@ export const InventoryConfidenceBar: React.FC<InventoryConfidenceBarProps> = ({
         <span className="text-[#475467] font-medium">Inventory Confidence</span>
         <div className="flex items-center gap-1.5">
           <span className="font-mono font-semibold text-[#101828]">{score}%</span>
-          <span className={`text-[10px] font-semibold ${textColor}`}>{level}</span>
+          <span className={`text-2xs font-semibold ${textColor}`}>{level}</span>
         </div>
       </div>
 
@@ -53,7 +53,7 @@ export const InventoryConfidenceBar: React.FC<InventoryConfidenceBarProps> = ({
 
       {/* Dimensional Breakdown (Why?) */}
       {showBreakdown && dimensions.length > 0 && (
-        <div className="pt-2 space-y-1.5 text-[11px] border-t border-[#F2F4F7]">
+        <div className="pt-2 space-y-1.5 text-2xs border-t border-[#F2F4F7]">
           {dimensions.map((d, i) => (
             <div key={i} className="flex items-center justify-between text-[#475467]">
               <span className="flex items-center gap-1.5">
@@ -68,7 +68,7 @@ export const InventoryConfidenceBar: React.FC<InventoryConfidenceBarProps> = ({
                 />
                 <span>{d.label}</span>
               </span>
-              <span className="text-[#667085] text-[10px]">{d.detail}</span>
+              <span className="text-[#667085] text-2xs">{d.detail}</span>
             </div>
           ))}
         </div>

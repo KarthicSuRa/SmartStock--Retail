@@ -54,7 +54,7 @@ export default function FloorTasksPage() {
       {tenantId && <FloorStoreTasks />}
 
       <div className="space-y-3">
-        {tenantId && tasks.length > 0 && <h2 className="text-xs font-semibold uppercase text-[#667085]">Stock checks</h2>}
+        {tenantId && tasks.length > 0 && <h2 className="text-xs font-semibold text-[#667085]">Stock checks</h2>}
         {!tenantId ? (
           <EmptyState
             title="Your account is not assigned to a store yet"
@@ -79,7 +79,7 @@ export default function FloorTasksPage() {
                     <Badge status={overdue ? 'critical' : 'warning'} size="sm">
                       {overdue ? 'OVERDUE' : due ? `DUE IN ${due.toUpperCase()}` : 'OPEN'}
                     </Badge>
-                    {d.sku && <span className="font-mono text-[11px] text-[#667085]">{d.sku}</span>}
+                    {d.sku && <span className="font-mono text-2xs text-[#667085]">{d.sku}</span>}
                   </div>
                   <h3 className="text-sm font-semibold text-[#101828]">
                     {TASK_TITLE[task.task_type] ?? task.task_type.replace(/_/g, ' ').toLowerCase()} {d.product_name ?? d.sku ?? ''}
@@ -95,7 +95,7 @@ export default function FloorTasksPage() {
                     </Button>
                   </Link>
                 ) : (
-                  <p className="text-[11px] text-[#667085]">Completed from the Actions inbox on the desktop.</p>
+                  <p className="text-2xs text-[#667085]">Completed from the Actions inbox on the desktop.</p>
                 )}
               </div>
             );

@@ -47,7 +47,7 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
       <div className="flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono font-semibold uppercase text-[#667085]">
+            <span className="text-2xs font-mono font-semibold text-[#667085]">
               {option.sourceType.replace(/_/g, ' ')}
             </span>
             {option.isRecommended && (
@@ -69,15 +69,15 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
       {/* Metrics Row */}
       <div className="grid grid-cols-3 gap-2 py-2 border-y border-[#EAECF0] text-center text-xs font-mono">
         <div>
-          <span className="text-[10px] text-[#667085] font-sans block">Arrival</span>
+          <span className="text-2xs text-[#667085] font-sans block">Arrival</span>
           <span className="font-semibold text-[#101828]">{option.estimatedArrival}</span>
         </div>
         <div>
-          <span className="text-[10px] text-[#667085] font-sans block">Transfer Cost</span>
+          <span className="text-2xs text-[#667085] font-sans block">Transfer Cost</span>
           <span className="font-semibold text-[#101828]">€{option.transferCost}</span>
         </div>
         <div>
-          <span className="text-[10px] text-[#667085] font-sans block">
+          <span className="text-2xs text-[#667085] font-sans block">
             {option.sourceRemainingDOS ? 'Source DOS' : 'MOQ'}
           </span>
           <span className="font-semibold text-[#101828]">

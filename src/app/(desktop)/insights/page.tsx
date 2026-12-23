@@ -118,7 +118,7 @@ export default function InsightsPage() {
             </ul>
           </Card>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
             <Stat label="Items tracked" value={totals.items} hint={`${totals.atRisk} need attention`} />
             <Stat label="Critical items" value={totals.critical} tone={totals.critical ? 'critical' : 'good'} />
             <Stat label="Alerts acted on (30 d)" value={repl?.actionRatePct != null ? pct(repl.actionRatePct) : '—'} hint={repl ? `${repl.alerts} raised` : undefined} />
@@ -130,7 +130,7 @@ export default function InsightsPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="text-left text-[11px] uppercase text-[#667085] border-b border-[#EAECF0]">
+                    <tr className="text-left text-2xs text-[#667085] border-b border-[#EAECF0]">
                       <th className="py-2 pr-3">Store</th>
                       <th className="py-2 pr-3 text-right">Items</th>
                       <th className="py-2 pr-3 text-right">Critical</th>
@@ -153,7 +153,7 @@ export default function InsightsPage() {
                           <td className="py-2 pr-3 text-right font-mono">{s.atRisk}</td>
                           <td className="py-2 pr-3 text-right font-mono">{s.lowConfidence}</td>
                           <td className={`py-2 pr-3 text-right font-mono ${m && m.matchPct < 95 ? 'text-[#B54708]' : ''}`}>{m ? `${pct(m.matchPct)} of ${m.checks}` : '—'}</td>
-                          <td className="py-2 pr-3 text-right font-mono">{eur(s.stockValue)}{s.unpriced ? <span className="text-[#98A2B3]"> +{s.unpriced}?</span> : null}</td>
+                          <td className="py-2 pr-3 text-right font-mono">{eur(s.stockValue)}{s.unpriced ? <span className="text-[#667085]"> +{s.unpriced}?</span> : null}</td>
                           <td className="py-2 pr-3 text-right font-mono">{s.openCases}</td>
                           <td className="py-2 text-right font-mono">{s.awaitingApproval ? `${s.awaitingApproval} · ${eur(s.awaitingApprovalValue)}` : '—'}</td>
                         </tr>
@@ -161,7 +161,7 @@ export default function InsightsPage() {
                     })}
                   </tbody>
                 </table>
-                {data.stores.some((s) => s.unpriced) && <p className="text-[11px] text-[#667085] pt-2">“+n?” = items without a SAP standard price, not in the value.</p>}
+                {data.stores.some((s) => s.unpriced) && <p className="text-2xs text-[#667085] pt-2">“+n?” = items without a SAP standard price, not in the value.</p>}
               </div>
             )}
           </Card>
@@ -187,7 +187,7 @@ export default function InsightsPage() {
                 <ul className="divide-y divide-[#F2F4F7] text-xs">
                   {data.vendors.slice(0, 15).map((v) => (
                     <li key={v.vendor_id} className="py-2 flex justify-between gap-2">
-                      <span>{v.vendor_name} <span className="font-mono text-[#98A2B3]">{v.vendor_code}</span></span>
+                      <span>{v.vendor_name} <span className="font-mono text-[#667085]">{v.vendor_code}</span></span>
                       <span className="font-mono">
                         <span className={v.onTimePct != null && v.onTimePct < 85 ? 'text-[#B42318]' : ''}>{v.onTimePct != null ? pct(v.onTimePct) : '—'}</span>
                         <span className="text-[#667085]"> · {v.avgDriftDays != null ? `${v.avgDriftDays > 0 ? '+' : ''}${v.avgDriftDays.toFixed(1)} d` : '—'} · {v.deliveries}</span>
@@ -203,7 +203,7 @@ export default function InsightsPage() {
             {!forecast?.measured ? (
               <p className="text-xs text-[#667085]">No forecast has matured yet. forecast-evaluation compares each forecast with actual sales once its period has passed.</p>
             ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
                 <Stat label="Measured" value={forecast.measured} />
                 <Stat label="Median error (WAPE)" value={pct(forecast.medianWapePct)} />
                 <Stat label="Average bias" value={forecast.meanBiasPct != null ? `${forecast.meanBiasPct > 0 ? '+' : ''}${pct(forecast.meanBiasPct)}` : '—'} hint="+ forecast too high" />

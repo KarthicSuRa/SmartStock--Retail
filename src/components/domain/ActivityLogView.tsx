@@ -108,7 +108,7 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-[11px] text-[#667085]">Last {DAYS} days · {entries.length.toLocaleString()} entries{entries.length >= 5000 ? ' (newest 5,000)' : ''}. <button className="text-[#14706B] font-semibold" onClick={live.refresh}>Refresh</button></p>
+      <p className="text-2xs text-[#667085]">Last {DAYS} days · {entries.length.toLocaleString()} entries{entries.length >= 5000 ? ' (newest 5,000)' : ''}. <button className="text-[#14706B] font-semibold" onClick={live.refresh}>Refresh</button></p>
       <div className="grid grid-cols-3 gap-3">
         <SummaryTile icon={CheckCircle2} label={t('Success')} value={totals.success} tone="text-[#027A48]" onClick={() => setStatus(status === 'success' ? 'all' : 'success')} active={status === 'success'} />
         <SummaryTile icon={XCircle} label={t('Error')} value={totals.error} tone="text-[#B42318]" onClick={() => setStatus(status === 'error' ? 'all' : 'error')} active={status === 'error'} />
@@ -118,7 +118,7 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
       {mode === 'transactions' && (
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
           <div className="op-card bg-white p-4 lg:col-span-3">
-            <h3 className="text-xs font-semibold text-[#101828] uppercase tracking-wider mb-2">Outcomes by module (last 30 days)</h3>
+            <h3 className="text-xs font-semibold text-[#101828] mb-2">Outcomes by module (last 30 days)</h3>
             <BarChart
               ariaLabel="Success, error and warning counts by module"
               labels={summaryModules.map((m) => m.label)}
@@ -165,7 +165,7 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
         <div className="p-3 border-b border-[#EAECF0] flex flex-col xl:flex-row xl:items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-[#98A2B3]" />
+              <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-[#667085]" />
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search action, entity, ref, message…" className="ps-8 pe-3 py-2 border border-[#D0D5DD] rounded-lg text-xs w-full sm:w-60" />
             </div>
             <select value={module} onChange={(e) => setModule(e.target.value)} className={sel} aria-label="Module">
@@ -216,24 +216,24 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
                     <td className="py-2.5 px-3 font-mono text-[#667085] whitespace-nowrap">{formatTs(e.ts)}</td>
                     <td className="py-2.5 px-3">
                       <div className="font-semibold text-[#101828]">{e.actor}</div>
-                      <div className="text-[10px] text-[#667085]">{e.role === 'system' ? 'System' : e.role ? roleLabel(e.role) : ''}</div>
+                      <div className="text-2xs text-[#667085]">{e.role === 'system' ? 'System' : e.role ? roleLabel(e.role) : ''}</div>
                     </td>
                     <td className="py-2.5 px-3 text-[#475467]">{moduleLabel(e.module)}</td>
                     <td className="py-2.5 px-3 text-[#344054]">
                       <div className="font-medium">{e.action}</div>
-                      {mode === 'transactions' && <div className="text-[10px] text-[#667085]">{e.entity}</div>}
+                      {mode === 'transactions' && <div className="text-2xs text-[#667085]">{e.entity}</div>}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[#475467]">{mode === 'audit' ? e.entity : e.ref ?? '—'}</td>
                     <td className="py-2.5 px-3"><Badge status={STATUS_BADGE[e.status]} size="sm">{e.status}</Badge></td>
                   </tr>
                   {expanded === e.id && (
                     <tr className="bg-[#F9FAFB]">
-                      <td colSpan={6} className="px-3 py-2.5 text-[11px] text-[#475467] space-y-0.5">
+                      <td colSpan={6} className="px-3 py-2.5 text-2xs text-[#475467] space-y-0.5">
                         <div><b>Entity:</b> {e.entity}</div>
                         {e.ref && <div><b>Reference:</b> <span className="font-mono">{e.ref}</span></div>}
                         {e.durationMs != null && <div><b>Duration:</b> <span className="font-mono">{e.durationMs} ms</span></div>}
                         <div><b>Message:</b> {e.message ?? '—'}</div>
-                        <div className="font-mono text-[10px] text-[#98A2B3]">id {e.id} · source {e.source}</div>
+                        <div className="font-mono text-2xs text-[#667085]">id {e.id} · source {e.source}</div>
                       </td>
                     </tr>
                   )}
@@ -253,7 +253,7 @@ export function ActivityLogView({ mode }: { mode: 'audit' | 'transactions' }) {
 function SummaryTile({ icon: Icon, label, value, tone, onClick, active }: { icon: React.ElementType; label: string; value: number; tone: string; onClick: () => void; active: boolean }) {
   return (
     <button onClick={onClick} aria-pressed={active} className={`op-card bg-white p-3 text-start transition-all ${active ? 'ring-2 ring-[#14706B]/30 border-[#14706B]' : ''}`}>
-      <div className={`text-[11px] font-semibold flex items-center gap-1.5 ${tone}`}><Icon className="w-3.5 h-3.5" /> {label}</div>
+      <div className={`text-2xs font-semibold flex items-center gap-1.5 ${tone}`}><Icon className="w-3.5 h-3.5" /> {label}</div>
       <div className="text-2xl font-bold text-[#101828]">{value}</div>
     </button>
   );

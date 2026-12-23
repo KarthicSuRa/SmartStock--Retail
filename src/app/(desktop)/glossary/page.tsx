@@ -103,12 +103,12 @@ export default function GlossaryPage() {
 
       <div className="op-card bg-white p-3 flex flex-col md:flex-row gap-2">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-[#98A2B3]" />
+          <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-[#667085]" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`${t('Search')} — term, abbreviation, SAP code…`} className="ps-8 pe-3 py-2 border border-[#D0D5DD] rounded-lg text-xs w-full" />
         </div>
         <div className="flex gap-1 overflow-x-auto">
           {(['all', ...DOMAINS] as const).map((d) => (
-            <button key={d} onClick={() => setDomain(d)} className={`px-2.5 py-1.5 rounded-md text-[11px] font-semibold whitespace-nowrap ${domain === d ? 'bg-[#14706B] text-white' : 'bg-[#F2F4F7] text-[#475467]'}`}>
+            <button key={d} onClick={() => setDomain(d)} className={`px-2.5 py-1.5 rounded-md text-2xs font-semibold whitespace-nowrap ${domain === d ? 'bg-[#14706B] text-white' : 'bg-[#F2F4F7] text-[#475467]'}`}>
               {d === 'all' ? t('All') : d}
             </button>
           ))}
@@ -124,12 +124,12 @@ export default function GlossaryPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <BookOpen className="w-3.5 h-3.5 text-[#14706B]" />
                   <h3 className="text-sm font-bold text-[#101828]">{r.term}</h3>
-                  {r.abbr && <span className="text-[11px] font-mono text-[#475467]">({r.abbr})</span>}
-                  {r.sap && <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#E8F4F3] text-[#14706B] font-bold">SAP {r.sap}</span>}
+                  {r.abbr && <span className="text-2xs font-mono text-[#475467]">({r.abbr})</span>}
+                  {r.sap && <span className="text-2xs font-mono px-1.5 py-0.5 rounded bg-[#E8F4F3] text-[#14706B] font-bold">SAP {r.sap}</span>}
                   <Badge status="neutral" size="sm" showIcon={false}>{r.domain}</Badge>
                 </div>
                 <p className="text-xs text-[#475467] leading-relaxed">{r.definition}</p>
-                {r.seeAlso && <p className="text-[11px] text-[#667085]">See also: {r.seeAlso.join(', ')}</p>}
+                {r.seeAlso && <p className="text-2xs text-[#667085]">See also: {r.seeAlso.join(', ')}</p>}
               </article>
             ))}
           </div>
