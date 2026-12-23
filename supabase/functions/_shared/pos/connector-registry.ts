@@ -9,6 +9,7 @@ import { GenericPOSMapper } from './connectors/generic/generic-mapper.ts';
 import { ShopifyPOSConnector } from './connectors/shopify/shopify-connector.ts';
 import { SquarePOSConnector } from './connectors/square/square-connector.ts';
 import { LightspeedPOSConnector } from './connectors/lightspeed/lightspeed-connector.ts';
+import { MplusPOSConnector } from './connectors/mplus/mplus-connector.ts';
 
 export class GenericPOSConnector implements IPOSConnector {
   getCapabilities(): POSCapabilities {
@@ -33,6 +34,7 @@ export class POSConnectorRegistry {
       this.registry.set('shopify', new ShopifyPOSConnector());
       this.registry.set('square', new SquarePOSConnector());
       this.registry.set('lightspeed', new LightspeedPOSConnector());
+      this.registry.set('mplus', new MplusPOSConnector());
     }
   }
 

@@ -13,6 +13,8 @@ import { IPOSCanonicalMapper, POSMapperContext, RawPOSEnvelope } from '../../con
 import { CanonicalPOSTransaction, CanonicalPOSLine, POSTransactionStatus } from '../../canonical-schema.ts';
 
 function orderStatus(order: Record<string, unknown>): POSTransactionStatus {
+  // A test order sold nothing.
+  if (order.test === true) return 'OPEN';
   const financial = String(order.financial_status ?? '');
 
   // A paid order that is later cancelled is reversed by the refund flow.

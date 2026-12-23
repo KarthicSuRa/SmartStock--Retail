@@ -207,3 +207,36 @@ export function verifyCloverWebhook(
     ? { ok: true }
     : { ok: false, reason: "invalid_signature" };
 }
+
+// ===========================================================================
+// Mplus KASSA
+// ===========================================================================
+//
+//   base64(HMAC-SHA256(body, base64-decoded secret)), header X-Mplus-Signature.
+//   Replies to Mplus carry the same header.
+//
+export async function mplusSignature(body: string, secretBase64: string): Promise<string> {
+  const keyBytes = Uint8Array.from(atob(secretBase64.trim()), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signed = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
+  return bytesToBase64(new Uint8Array(signed));
+}
+
+export async function verifyMplusWebhook(
+  rawBody: string,
+  headers: Headers,
+  secret?: string | null,
+): Promise<SignatureResult> {
+  if (!secret) return { ok: false, reason: "missing_secret" };
+  const header = headers.get("x-mplus-signature");
+  if (!header) return { ok: false, reason: "missing_signature" };
+  let expected: string;
+  try {
+    expected = await mplusSignature(rawBody, secret);
+  } catch {
+    return { ok: false, reason: "invalid_signature" }; // secret is not base64
+  }
+  return timingSafeEqual(expected, header.trim())
+    ? { ok: true }
+    : { ok: false, reason: "invalid_signature" };
+}

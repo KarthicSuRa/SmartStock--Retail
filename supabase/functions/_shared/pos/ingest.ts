@@ -39,6 +39,7 @@ import {
   providerFor,
   verifyProviderWebhook,
 } from './provider-webhooks.ts';
+import { mplusSignature } from './webhook-security.ts';
 import { hasHeldEvents } from './held-events.ts';
 
 export const POS_CORS_HEADERS = {
@@ -82,8 +83,22 @@ function resolveConfigId(req: Request): string | null {
   const header = req.headers.get('x-pos-config-id')?.trim();
   if (header) return header;
 
-  const fromQuery = new URL(req.url).searchParams.get('config')?.trim();
-  return fromQuery || null;
+  const url = new URL(req.url);
+  const fromQuery = url.searchParams.get('config')?.trim();
+  if (fromQuery) return fromQuery.split('/')[0];
+
+  // Mplus appends the event name to the address, so its id is in the path:
+  // .../pos-webhook/<id>/completeSession
+  return url.pathname.split('/').find((part) => UUID_RE.test(part)) ?? null;
+}
+
+/** Mplus expects 200 or 400, and a signature on the reply. */
+async function mplusReply(secret: string, ok: boolean, message?: string): Promise<Response> {
+  const body = ok ? '' : JSON.stringify({ error: { code: 'NOT_PROCESSED', message: message ?? 'not processed' } });
+  return new Response(body, {
+    status: ok ? 200 : 400,
+    headers: { 'Content-Type': 'application/json', 'X-Mplus-Signature': await mplusSignature(body, secret) },
+  });
 }
 
 export async function loadPosConfig(
@@ -160,9 +175,21 @@ export async function handlePosIngestion(
     return json(401, { error: 'invalid_signature', reason: signature.reason });
   }
 
+  // Only finished and credited sessions move stock; other Mplus events are
+  // acknowledged so the till does not treat them as errors.
+  let headers = req.headers;
+  if (provider === 'mplus') {
+    const event = new URL(req.url).pathname.split('/').filter(Boolean).pop() ?? '';
+    if (event !== 'completeSession' && event !== 'creditSession') {
+      return await mplusReply(config.webhook_secret!, true);
+    }
+    headers = new Headers(req.headers);
+    headers.set('x-mplus-event', event);
+  }
+
   let envelope;
   try {
-    envelope = await parseProviderPayload(provider, rawBody, req.headers, config);
+    envelope = await parseProviderPayload(provider, rawBody, headers, config);
   } catch (error) {
     if (error instanceof POSPayloadError) {
       const status = error.kind === 'upstream' ? 503 : error.kind === 'misconfigured' ? 501 : 400;
@@ -194,6 +221,10 @@ export async function handlePosIngestion(
     rawPayload: envelope.payload,
   });
 
+  if (provider === 'mplus') {
+    // A held or quarantined sale is stored; asking Mplus to resend adds nothing.
+    return await mplusReply(config.webhook_secret!, result.status < 300, String(result.body.error ?? ''));
+  }
   return json(result.status, result.body);
 }
 

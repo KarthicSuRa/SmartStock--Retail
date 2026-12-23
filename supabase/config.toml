@@ -143,3 +143,6 @@ verify_jwt = false
 
 [functions.sap-extractor]
 verify_jwt = false
+
+[functions.pos-poll]
+verify_jwt = false
