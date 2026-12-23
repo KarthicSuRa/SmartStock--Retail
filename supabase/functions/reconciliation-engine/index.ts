@@ -13,7 +13,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts";
+import { canAccessStore, STORE_REFUSAL, requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts";
 import { persistReconciliations } from "../_shared/reconciliation/persist.ts";
 
 const corsHeaders = {
@@ -68,6 +68,7 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (storeErr) throw storeErr;
     if (!store) return json({ error: "location_id is not a store of this tenant" }, 404);
+    if (!canAccessStore(auth.ctx, store.id)) return json({ error: STORE_REFUSAL }, 403);
 
     const [{ data: position, error: posErr }, { data: material, error: matErr }] = await Promise.all([
       supabase

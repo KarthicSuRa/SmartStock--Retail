@@ -35,7 +35,7 @@ import {
   normalizeTimestamp,
   classifyTimestamp,
 } from "../_shared/event-model/validator.ts";
-import { requireAuth } from "../_shared/security/require-auth.ts";
+import { isAdmin, requireAuth } from "../_shared/security/require-auth.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -78,6 +78,12 @@ async function authenticateSource(
       tenant_id: "",
       error: "Unauthorized: no tenant context. Service callers must assert x-tenant-id; user tokens must carry a tenant claim.",
     };
+  }
+
+  // Staff record stock changes through the screens' own functions, which check
+  // their role and store. Writing raw events directly is for the server.
+  if (!isAdmin(outcome.ctx)) {
+    return { valid: false, source_system: sourceSystem, tenant_id: "", error: "Forbidden: only the system or an administrator can submit stock events" };
   }
 
   // A user must actually belong to the tenant they are writing for. Without

@@ -29,6 +29,8 @@ export default function LoginPage() {
       const role = data.user?.app_metadata?.live_retail_claims?.role ?? data.user?.app_metadata?.role;
       if (role === 'floor_staff' || role === 'floor_worker') {
         router.push('/floor');
+      } else if (role === 'integration_admin') {
+        router.push('/admin/integrations');
       } else {
         router.push('/dashboard');
       }

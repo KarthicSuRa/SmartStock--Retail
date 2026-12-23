@@ -13,7 +13,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts";
+import { STORE_REFUSAL, canAccessStore, requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts";
 import { eventWasRecorded } from "../_shared/pos/held-events.ts";
 
 const corsHeaders = {
@@ -68,6 +68,13 @@ Deno.serve(async (req: Request) => {
       return new Response(
         JSON.stringify({ error: "Operational case not found" }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 404 }
+      );
+    }
+
+    if (!canAccessStore(auth.ctx, opCase.location_id)) {
+      return new Response(
+        JSON.stringify({ error: STORE_REFUSAL }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 403 }
       );
     }
 

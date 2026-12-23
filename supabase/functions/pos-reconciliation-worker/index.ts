@@ -14,7 +14,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { GenericPollingTransport } from "../_shared/pos/connectors/generic/polling-transport.ts";
-import { authFailureResponse, requireAuth } from "../_shared/security/require-auth.ts";
+import { systemOrAdminOnly, authFailureResponse, requireAuth } from "../_shared/security/require-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -50,6 +50,8 @@ Deno.serve(async (req) => {
   if (!auth.ok) {
     return authFailureResponse(auth, corsHeaders);
   }
+  const notAllowed = systemOrAdminOnly(auth.ctx, corsHeaders);
+  if (notAllowed) return notAllowed;
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,

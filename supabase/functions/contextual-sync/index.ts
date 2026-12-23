@@ -11,7 +11,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { systemOrAdminOnly, requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 import { ingestHolidays, ingestWeather } from "../_shared/context/ingest.ts"
 
 const corsHeaders = {
@@ -31,6 +31,8 @@ Deno.serve(async (req) => {
 
   const auth = await requireAuth(req, { allowService: true })
   if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const notAllowed = systemOrAdminOnly(auth.ctx, corsHeaders);
+  if (notAllowed) return notAllowed;
   const scope = resolveTenantScope(auth.ctx, req.headers.get('x-tenant-id'))
   if (!scope.ok) return authFailureResponse(scope, corsHeaders)
   const tenantId = scope.tenantId

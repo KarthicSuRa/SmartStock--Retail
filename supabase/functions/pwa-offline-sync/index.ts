@@ -15,7 +15,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { requireAuth, resolveTenantScope, authFailureResponse } from "../_shared/security/require-auth.ts"
+import { STORE_REFUSAL, canAccessStore, requireAuth, resolveTenantScope, authFailureResponse } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
   const scope = resolveTenantScope(auth.ctx, req.headers.get('x-tenant-id'))
   if (!scope.ok) return authFailureResponse(scope, corsHeaders)
   const tenantId = scope.tenantId
+  if (auth.ctx.role === 'auditor') return json({ error: 'Forbidden: the auditor role is read-only' }, 403)
 
   try {
     const supabase = createClient(
@@ -86,6 +87,7 @@ Deno.serve(async (req) => {
       const qty = Number(item?.quantity)
       const at = item?.scanned_at ?? item?.scannedAt
       if (!storeId || !storeIds.has(storeId)) return rejected.push({ index, reason: 'Unknown store for this tenant' })
+      if (!canAccessStore(auth.ctx, storeId)) return rejected.push({ index, reason: STORE_REFUSAL })
       if (!material) return rejected.push({ index, reason: `SKU ${item?.sku ?? '(none)'} is not in the material master` })
       if (!Number.isFinite(qty) || qty < 0 || (eventType === 'DAMAGE' && qty === 0)) {
         return rejected.push({ index, reason: 'Quantity must be a positive number' })
@@ -124,8 +126,7 @@ Deno.serve(async (req) => {
       const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/ingestion-gateway`, {
         method: 'POST',
         headers: {
-          Authorization: req.headers.get('Authorization') ?? '',
-          apikey: req.headers.get('apikey') ?? '',
+          Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
           'Content-Type': 'application/json',
           'x-source-system': 'PWA',
           'x-tenant-id': tenantId,

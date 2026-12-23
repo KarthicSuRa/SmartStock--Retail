@@ -5,7 +5,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { AdapterFactory } from "../_shared/erp-adapter/factory.ts"
 import { SyncOrchestrator, SyncJob } from "../_shared/sync-engine/sync-orchestrator.ts"
-import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { systemOrAdminOnly, requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -20,6 +20,8 @@ Deno.serve(async (req) => {
   // This function mutates master/stock data and calls SAP: never anonymous.
   const auth = await requireAuth(req, { allowService: true })
   if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const notAllowed = systemOrAdminOnly(auth.ctx, corsHeaders);
+  if (notAllowed) return notAllowed;
 
   try {
     const supabase = createClient(

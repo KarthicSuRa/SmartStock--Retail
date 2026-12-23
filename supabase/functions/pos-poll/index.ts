@@ -3,7 +3,7 @@
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { authFailureResponse, hasRole, MANAGER_ROLES, requireAuth, resolveTenantScope } from "../_shared/security/require-auth.ts";
+import { canAccessStore, authFailureResponse, hasRole, MANAGER_ROLES, requireAuth, resolveTenantScope } from "../_shared/security/require-auth.ts";
 import { POLLERS, PollingConfig, runPoll } from "../_shared/pos/polling/run.ts";
 
 const cors = {
@@ -39,6 +39,7 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 500);
 
   const results = [];
-  for (const config of (data ?? []) as PollingConfig[]) results.push(await runPoll(supabase, config));
+  const mine = ((data ?? []) as PollingConfig[]).filter((c) => canAccessStore(auth.ctx, c.store_id));
+  for (const config of mine) results.push(await runPoll(supabase, config));
   return json({ status: 'completed', connections: results.length, results });
 });

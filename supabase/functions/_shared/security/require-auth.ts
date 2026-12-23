@@ -30,6 +30,9 @@ export interface AuthContext {
   tenantId: string;
   /** Verified tenant role from app_metadata.live_retail_claims (when enriched). */
   role?: string;
+  /** Stores named in the claims, and whether the role covers all stores. */
+  storeIds?: string[];
+  allStores?: boolean;
 }
 
 export type AuthOutcome =
@@ -105,7 +108,9 @@ export async function requireAuth(
     // Server-controlled claims are the only source of truth for a user's
     // tenant. A user without one has not been provisioned and is refused.
     const appMeta = (data.user.app_metadata ?? {}) as Record<string, unknown>;
-    const claims = appMeta.live_retail_claims as { tenant_id?: string; role?: string } | undefined;
+    const claims = appMeta.live_retail_claims as
+      | { tenant_id?: string; role?: string; stores?: { store_id?: string }[]; global_perms?: { view_all?: boolean } }
+      | undefined;
     const verifiedTenant = claims?.tenant_id ?? (appMeta.tenant_id as string | undefined);
     if (!verifiedTenant) {
       return {
@@ -122,7 +127,14 @@ export async function requireAuth(
 
     const role = claims?.role ?? (appMeta.role as string | undefined);
 
-    return { ok: true, ctx: { kind: "user", userId: data.user.id, tenantId: verifiedTenant, role } };
+    return {
+      ok: true,
+      ctx: {
+        kind: "user", userId: data.user.id, tenantId: verifiedTenant, role,
+        storeIds: (claims?.stores ?? []).map((s) => String(s.store_id)),
+        allStores: claims?.global_perms?.view_all === true,
+      },
+    };
   } catch {
     return unauthorized("Unauthorized: token verification failed");
   }
@@ -217,4 +229,22 @@ export async function requireServiceCaller(req: Request): Promise<AuthOutcome> {
 /** True when the caller may perform tenant administration (users, GDPR, seeding). */
 export function isAdmin(ctx: AuthContext): boolean {
   return ctx.kind === "service" || (!!ctx.role && ADMIN_ROLES.has(ctx.role));
+}
+
+/** Service callers, administrators, network-wide roles, or staff of that store. */
+export function canAccessStore(ctx: AuthContext, storeId: string | null | undefined): boolean {
+  if (ctx.kind === "service" || isAdmin(ctx) || ctx.allStores) return true;
+  return !!storeId && (ctx.storeIds ?? []).includes(storeId);
+}
+
+export const STORE_REFUSAL = "Forbidden: you do not have access to this store";
+
+/**
+ * Guard for jobs the scheduler runs. An administrator may also start one by
+ * hand; other signed-in users may not.
+ */
+export function systemOrAdminOnly(ctx: AuthContext, corsHeaders: Record<string, string>): Response | null {
+  return isAdmin(ctx)
+    ? null
+    : authFailureResponse({ ok: false, status: 403, error: "Forbidden: only the system or an administrator can run this" }, corsHeaders);
 }

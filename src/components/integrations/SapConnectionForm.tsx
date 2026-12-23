@@ -7,6 +7,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useStoreContext } from '@/hooks/useStoreContext';
 import { AlertTriangle, BookOpen, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { SAP_METHODS, SAP_METHOD_BY_ID, type SapAuthMethod } from '@/lib/sap-connection';
@@ -108,6 +109,9 @@ function draftAuthConfig(f: SapFormState): Record<string, unknown> {
 }
 
 export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<void> }) {
+  // Only an administrator may read the connection settings (erp-config).
+  const { verifiedRole } = useStoreContext();
+  const canRead = ['system_admin', 'tenant_admin', 'admin', 'integration_admin'].includes(verifiedRole ?? '');
   const [form, setForm] = useState<SapFormState>(INITIAL);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -118,6 +122,7 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
     setForm((p) => ({ ...p, [key]: value }));
 
   useEffect(() => {
+    if (!canRead) return;
     let cancelled = false;
     (async () => {
       try {
@@ -166,7 +171,7 @@ export function SapConnectionForm({ onSaved }: { onSaved?: () => void | Promise<
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [canRead]);
 
   const chooseMethod = (method: SapAuthMethod) =>
     setForm((p) => ({

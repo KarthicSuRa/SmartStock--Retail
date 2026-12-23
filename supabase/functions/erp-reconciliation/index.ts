@@ -15,7 +15,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { AdapterFactory } from "../_shared/erp-adapter/factory.ts"
-import { requireAuth, authFailureResponse, resolveTenantScope, isAdmin } from "../_shared/security/require-auth.ts"
+import { canAccessStore, STORE_REFUSAL, requireAuth, authFailureResponse, resolveTenantScope, isAdmin } from "../_shared/security/require-auth.ts"
 import { classifyVariance, normalizeMaterialNumber } from "../_shared/reconciliation/classify.ts"
 import { persistReconciliations, type ReconciliationLine } from "../_shared/reconciliation/persist.ts"
 
@@ -83,6 +83,7 @@ Deno.serve(async (req) => {
     if (!store) {
       return json({ error: 'store_id is not a store of this tenant', store_id }, 404)
     }
+    if (!canAccessStore(auth.ctx, store.id)) return json({ error: STORE_REFUSAL }, 403)
 
     // SAP side: unrestricted-use stock per material at the store's plant.
     const adapter = await AdapterFactory.getAdapterForTenant(tenantId, db)

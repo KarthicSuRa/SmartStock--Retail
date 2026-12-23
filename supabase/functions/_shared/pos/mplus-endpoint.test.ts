@@ -6,7 +6,10 @@ const ID = "11111111-1111-4111-8111-111111111111";
 const SECRET = "eFc5HrxwLbONJ+EYXrbHB+a9HueYIQzotgKRLRVAfx0=";
 const config = { id: ID, tenant_id: "t", store_id: ID, pos_type: "mplus", webhook_secret: SECRET, config: {} };
 // deno-lint-ignore no-explicit-any
-const db = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: config }) }) }) }) } as any;
+const db = { from: () => ({
+  select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: config }) }) }),
+  update: () => ({ eq: () => Promise.resolve({ error: null }) }),
+}) } as any;
 
 const call = async (path: string, body: string, signature: string) =>
   handlePosIngestion(

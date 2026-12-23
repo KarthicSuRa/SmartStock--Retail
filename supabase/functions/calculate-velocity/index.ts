@@ -6,7 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { VelocityCalculator } from "../_shared/reorder-engine/velocity-calculator.ts"
 import { ContextMultipliers } from "../_shared/reorder-engine/context-multipliers.ts"
 import { runPlanningBatch } from '../_shared/planning/batch.ts'
-import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { systemOrAdminOnly, requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -20,6 +20,8 @@ Deno.serve(async (req) => {
 
   const auth = await requireAuth(req, { allowService: true })
   if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const notAllowed = systemOrAdminOnly(auth.ctx, corsHeaders);
+  if (notAllowed) return notAllowed;
   const scope = resolveTenantScope(auth.ctx, req.headers.get('x-tenant-id'))
   if (!scope.ok) return authFailureResponse(scope, corsHeaders)
   const tenantId = scope.tenantId
