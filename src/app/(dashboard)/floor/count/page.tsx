@@ -221,10 +221,6 @@ export default function FloorCountPage() {
                 <h4 className="font-bold text-slate-900 text-sm truncate">{task.description}</h4>
                 <p className="text-xs text-blue-600 font-medium mt-0.5">{task.reason}</p>
               </div>
-              <div className="text-right shrink-0">
-                <p className="text-2xs text-slate-400 font-semibold">System</p>
-                <p className="text-lg font-extrabold text-slate-900 font-mono">{task.current_stock}</p>
-              </div>
             </div>
 
             {activeCountSku === task.sku ? (
@@ -242,15 +238,6 @@ export default function FloorCountPage() {
                   <button onClick={() => setPhysicalQty(physicalQty + 1)}
                     className="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 text-xl font-bold">+</button>
                 </div>
-
-                {physicalQty !== task.current_stock && (
-                  <div className={`rounded-lg px-3 py-2 text-xs font-bold ${physicalQty < task.current_stock ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                    Variance: {physicalQty - task.current_stock > 0 ? '+' : ''}{physicalQty - task.current_stock} units
-                    {Math.abs(physicalQty - task.current_stock) > task.current_stock * 0.1 && (
-                      <span className="ml-2 text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded">⚠ Large variance</span>
-                    )}
-                  </div>
-                )}
 
                 <div className="flex gap-2">
                   <button onClick={handleSubmitCount} disabled={submitting}

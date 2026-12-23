@@ -18,7 +18,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { AdapterFactory } from "../_shared/erp-adapter/factory.ts"
 import { resolvePurchasingMode, sendUrgentRequisition } from "../_shared/procurement/urgent-requisition.ts"
 import { loadControls } from "../_shared/automation.ts"
-import { requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES } from "../_shared/security/require-auth.ts"
+import { canAccessStore, STORE_REFUSAL, requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -69,6 +69,7 @@ Deno.serve(async (req) => {
       .eq('tenant_id', tenantId)
       .maybeSingle()
     if (prError || !staged) return json({ error: 'Staged PR record not found' }, 404)
+    if (!canAccessStore(auth.ctx, staged.store_id)) return json({ error: STORE_REFUSAL }, 403)
 
     if (staged.fulfillment_method === 'STO') {
       return json({ error: 'This is a transfer between stores, not a purchase. Approve it as a transfer instead.' }, 409)

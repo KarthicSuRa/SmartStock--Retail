@@ -28,7 +28,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { ProcurementGenerator } from "../_shared/reorder-engine/procurement-generator.ts"
 import { loadPurchasingSettings, approvalNote } from "../_shared/purchasing-mode.ts"
-import {
+import { STORE_REFUSAL, canAccessStore,
   requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES, PLANNER_ROLES,
 } from "../_shared/security/require-auth.ts"
 
@@ -71,6 +71,7 @@ Deno.serve(async (req) => {
         .maybeSingle()
       if (error) throw error
       if (!alert) return json({ error: 'Alert not found' }, 404)
+      if (!canAccessStore(auth.ctx, alert.store_id)) return json({ error: STORE_REFUSAL }, 403)
       if (!ACTIVE_ALERT.includes(alert.status)) return json({ error: `This alert is already ${alert.status}` }, 409)
 
       if (action === 'acknowledge_alert') {
@@ -172,10 +173,11 @@ Deno.serve(async (req) => {
       const reference = String(body.sap_reference ?? '').trim()
       if (reference.length > 50) return json({ error: 'The SAP reference is at most 50 characters' }, 400)
       const { data: pr, error } = await supabase
-        .from('staged_prs').select('id, status, fulfillment_method')
+        .from('staged_prs').select('id, status, fulfillment_method, store_id')
         .eq('id', body.staged_pr_id ?? '').eq('tenant_id', tenantId).maybeSingle()
       if (error) throw error
       if (!pr) return json({ error: 'Requisition not found' }, 404)
+      if (!canAccessStore(auth.ctx, pr.store_id)) return json({ error: STORE_REFUSAL }, 403)
       if (pr.status !== 'approved') return json({ error: `Only an approved requisition can be marked raised in SAP (this one is ${pr.status})` }, 409)
       if (pr.fulfillment_method === 'STO') return json({ error: 'A transfer is not a purchase requisition; book the stock transport in SAP' }, 409)
       const { data: updated, error: updErr } = await supabase.from('staged_prs')
@@ -209,10 +211,11 @@ Deno.serve(async (req) => {
       const settings = await loadPurchasingSettings(supabase, tenantId)
       if (settings.mode !== 'SAP_REQUISITIONS') return json({ error: 'Purchasing is in Recommend mode: raise the requisition in SAP and mark it Raised in SAP' }, 409)
       const { data: pr, error } = await supabase
-        .from('staged_prs').select('id, status, approved_at, fulfillment_method')
+        .from('staged_prs').select('id, status, approved_at, fulfillment_method, store_id')
         .eq('id', body.staged_pr_id ?? '').eq('tenant_id', tenantId).maybeSingle()
       if (error) throw error
       if (!pr) return json({ error: 'Requisition not found' }, 404)
+      if (!canAccessStore(auth.ctx, pr.store_id)) return json({ error: STORE_REFUSAL }, 403)
       if (pr.status !== 'approved') return json({ error: `Only an approved requisition can be released (this one is ${pr.status})` }, 409)
       if (pr.fulfillment_method === 'STO') return json({ error: 'A transfer is not a purchase requisition; book the stock transport in SAP' }, 409)
       const now = new Date().toISOString()
@@ -238,6 +241,7 @@ Deno.serve(async (req) => {
         .eq('id', body.staged_pr_id ?? '').eq('tenant_id', tenantId).maybeSingle()
       if (error) throw error
       if (!pr) return json({ error: 'Requisition not found' }, 404)
+      if (!canAccessStore(auth.ctx, pr.store_id)) return json({ error: STORE_REFUSAL }, 403)
       if (!['staged', 'manager_review'].includes(pr.status)) return json({ error: `This requisition is already ${pr.status}` }, 409)
 
       if (action === 'approve_pr') {

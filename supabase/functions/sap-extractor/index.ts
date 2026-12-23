@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { systemOrAdminOnly, requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -17,6 +17,8 @@ Deno.serve(async (req) => {
   // triggered by anyone who happens to know the URL.
   const auth = await requireAuth(req, { allowService: true })
   if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const notAllowed = systemOrAdminOnly(auth.ctx, corsHeaders);
+  if (notAllowed) return notAllowed;
 
   // Tenant is resolved from the verified claim only. A request body
   // `tenant_id` is ignored and an asserted header must match the claim.

@@ -26,7 +26,7 @@ import { IdempotencyStore } from "../_shared/execution/idempotency-store.ts"
 import { DeadLetterQueue } from "../_shared/execution/dead-letter-queue.ts"
 import { BatchExecutor } from "../_shared/execution/batch-executor.ts"
 import { isOutcomeUnknown } from "../_shared/erp-adapter/errors.ts"
-import { requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES } from "../_shared/security/require-auth.ts"
+import { isAdmin, requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES } from "../_shared/security/require-auth.ts"
 import { loadControls } from "../_shared/automation.ts"
 import { loadPurchasingSettings } from "../_shared/purchasing-mode.ts"
 
@@ -119,9 +119,11 @@ Deno.serve(async (req) => {
     // Fetch approved staged PRs. In SAP_REQUISITIONS mode only those approved
     // since the level was switched on; earlier approvals may already have been
     // raised by hand.
-    const approvedBase = () => supabase
-      .from('staged_prs')
-      .select('*')
+    // A manager without network-wide access sends only their own stores' orders.
+    const ownStores = auth.ctx.kind === 'service' || isAdmin(auth.ctx) || auth.ctx.allStores ? null : auth.ctx.storeIds ?? []
+    const approvedBase = () => (ownStores
+      ? supabase.from('staged_prs').select('*').in('store_id', ownStores)
+      : supabase.from('staged_prs').select('*'))
       .eq('tenant_id', tenantId)
       .eq('status', 'approved')
       .eq('execution_mode', 'BATCH')

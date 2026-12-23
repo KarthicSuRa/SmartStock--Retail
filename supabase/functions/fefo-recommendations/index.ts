@@ -4,7 +4,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { withResilienceHandler, corsHeaders } from '../_shared/middleware/resilience.ts'
-import { requireAuth, resolveTenantScope, authFailureResponse } from '../_shared/security/require-auth.ts'
+import { canAccessStore, STORE_REFUSAL, requireAuth, resolveTenantScope, authFailureResponse } from '../_shared/security/require-auth.ts'
 import { allocateFefo, FefoRow } from '../_shared/fefo/allocate.ts'
 
 const supabase = createClient(
@@ -22,6 +22,11 @@ Deno.serve((req) => withResilienceHandler(req, async (r) => {
   if (!store_id) {
     return new Response(JSON.stringify({ error: 'store_id is required' }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400,
+    });
+  }
+  if (!canAccessStore(auth.ctx, store_id)) {
+    return new Response(JSON.stringify({ error: STORE_REFUSAL }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403,
     });
   }
 

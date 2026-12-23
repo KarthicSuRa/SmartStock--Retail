@@ -174,6 +174,8 @@ export async function handlePosIngestion(
     console.warn(`[pos-ingest] rejected unverified ${provider} delivery: ${signature.reason}`);
     return json(401, { error: 'invalid_signature', reason: signature.reason });
   }
+  // The till reached us with a valid signature; the connections screen shows when.
+  await supabase.from('pos_configurations').update({ last_seen_at: new Date().toISOString() }).eq('id', config.id);
 
   // Only finished and credited sessions move stock; other Mplus events are
   // acknowledged so the till does not treat them as errors.

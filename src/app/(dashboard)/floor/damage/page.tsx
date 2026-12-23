@@ -83,7 +83,7 @@ export default function DamageLogPage() {
     const refusal = data?.rejected?.[0]?.reason as string | undefined;
     if (refusal) { setResult({ tone: 'error', text: `Not written off: ${refusal}` }); return; }
     if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
-    setResult({ tone: 'ok', text: data?.duplicates ? 'Already recorded.' : `Written off: ${qty} × ${product.description ?? product.sku}. Stock is lowered now.` });
+    setResult({ tone: 'ok', text: data?.duplicates ? 'Already recorded.' : `Written off: ${qty} × ${product.description ?? product.sku}. Stock figures update when SmartStock processes the change.` });
     reset();
   };
 

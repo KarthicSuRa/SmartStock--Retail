@@ -7,7 +7,7 @@ import { AdapterFactory } from "../_shared/erp-adapter/factory.ts"
 import { GoodsReceiptMatcher } from "../_shared/execution/gr-matcher.ts"
 import { parseSapDate } from "../_shared/batches/sap-date.ts"
 import { normalizeMaterialNumber } from "../_shared/reconciliation/classify.ts"
-import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { systemOrAdminOnly, requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -22,6 +22,8 @@ Deno.serve(async (req) => {
   // Inbound GR matching mutates PO/receipt state: never anonymous.
   const auth = await requireAuth(req, { allowService: true })
   if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const notAllowed = systemOrAdminOnly(auth.ctx, corsHeaders);
+  if (notAllowed) return notAllowed;
 
   try {
     const supabase = createClient(

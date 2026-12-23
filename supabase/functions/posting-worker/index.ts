@@ -16,7 +16,7 @@ import { AdapterFactory } from "../_shared/erp-adapter/factory.ts";
 import { PostingStatusResult } from "../_shared/erp-adapter/types.ts";
 import { isOutcomeUnknown, isNonRetryable, NonRetryableError, OutcomeUnknownError, SapWriteNotAllowedError } from "../_shared/erp-adapter/errors.ts";
 import { assertSapWriteAllowed, writeKindForOperation } from "../_shared/erp-adapter/write-policy.ts";
-import { requireAuth, authFailureResponse } from "../_shared/security/require-auth.ts";
+import { systemOrAdminOnly, requireAuth, authFailureResponse } from "../_shared/security/require-auth.ts";
 import { decideCountPosting } from "../_shared/reconciliation/count-posting.ts";
 
 const corsHeaders = {
@@ -38,6 +38,8 @@ Deno.serve(async (req: Request) => {
   // anyone drain the outbox into SAP.
   const auth = await requireAuth(req, { allowService: true });
   if (!auth.ok) return authFailureResponse(auth, corsHeaders);
+  const notAllowed = systemOrAdminOnly(auth.ctx, corsHeaders);
+  if (notAllowed) return notAllowed;
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,

@@ -24,7 +24,7 @@ import {
 } from "../_shared/reorder-engine/forecast-trust.ts"
 import { computeOnOrder, ON_ORDER_STATUSES, requisitionClock } from "../_shared/reorder-engine/on-order.ts"
 import { runPlanningBatch } from "../_shared/planning/batch.ts"
-import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { systemOrAdminOnly, requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 import { loadStoreTimeZone, localDate } from "../_shared/demand/sales-history.ts"
 import { loadControls } from "../_shared/automation.ts"
 
@@ -47,6 +47,8 @@ Deno.serve(async (req) => {
 
   const auth = await requireAuth(req, { allowService: true })
   if (!auth.ok) return authFailureResponse(auth, corsHeaders)
+  const notAllowed = systemOrAdminOnly(auth.ctx, corsHeaders);
+  if (notAllowed) return notAllowed;
   const scope = resolveTenantScope(auth.ctx, req.headers.get('x-tenant-id'))
   if (!scope.ok) return authFailureResponse(scope, corsHeaders)
   const tenantId = scope.tenantId

@@ -58,6 +58,7 @@ export function PerfTracker() {
         route: window.location.pathname,
         tenant_id: tenantId || undefined,
         browser: true,
+        duration_ms: Math.min(60000, performance.now()),
         ...extras,
       })
     }
