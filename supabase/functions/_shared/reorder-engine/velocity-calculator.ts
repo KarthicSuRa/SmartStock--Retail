@@ -8,6 +8,8 @@ import {
   computeVelocity,
   fetchDailySales,
   fetchStockoutDays,
+  lastCompleteDay,
+  loadStoreTimeZone,
 } from "../demand/sales-history.ts";
 
 export interface VelocityInput {
@@ -33,7 +35,7 @@ export interface VelocityResult {
   trendPct: number | null;
   /** True when the sales read hit the page limit (velocity understated). */
   truncated: boolean;
-  /** First and last calendar day (UTC, YYYY-MM-DD) of the window used. */
+  /** First and last calendar day (store-local, YYYY-MM-DD) of the window used. */
   periodStart: string;
   periodEnd: string;
 }
@@ -49,11 +51,11 @@ export class VelocityCalculator {
     const lookbackDays = Math.max(1, Math.floor(input.lookbackDays));
 
     // Complete days only: today is partial and would bias velocity down.
-    const now = new Date();
-    const until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 1);
+    const timeZone = await loadStoreTimeZone(this.supabase, tenantId, storeId);
+    const until = lastCompleteDay(timeZone);
     const since = new Date(until.getTime() + 1 - lookbackDays * DAY_MS);
 
-    const q = { tenantId, locationId: storeId, materialId, since };
+    const q = { tenantId, locationId: storeId, materialId, since, timeZone };
     const [{ byDate, truncated }, stockouts] = await Promise.all([
       fetchDailySales(this.supabase, { ...q, until }),
       fetchStockoutDays(this.supabase, q),

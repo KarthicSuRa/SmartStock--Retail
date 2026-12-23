@@ -5,7 +5,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { fetchPagedRows } from "../_shared/utils/pagination.ts"
-import { fetchDailySales } from "../_shared/demand/sales-history.ts"
+import { fetchDailySales, loadStoreTimeZone, localDate } from "../_shared/demand/sales-history.ts"
 import { GATE_WEEKS, judgeWeeks, type WeekOutcome } from "../_shared/forecast/lead-time-gate.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
@@ -179,8 +179,21 @@ Deno.serve(async (req) => {
     let insufficient = 0
     const summaries: any[] = []
 
-    for (const [key, rows] of Array.from(groups.entries()).slice(0, MAX_GROUPS)) {
+    const zoneByStore = new Map<string, string>()
+    for (const [key, allRows] of Array.from(groups.entries()).slice(0, MAX_GROUPS)) {
       const [storeId, materialId, modelVersion] = key.split('|')
+      // Only days that have ended in the store's own time zone.
+      let timeZone = zoneByStore.get(storeId)
+      if (!timeZone) {
+        timeZone = await loadStoreTimeZone(supabase, tenantId, storeId)
+        zoneByStore.set(storeId, timeZone)
+      }
+      const localToday = localDate(new Date(), timeZone)
+      const rows = allRows.filter((r) => r.forecast_date < localToday)
+      if (!rows.length) {
+        insufficient++
+        continue
+      }
       const sku = skuByMaterial.get(materialId)
       if (!sku) {
         insufficient++
@@ -195,6 +208,7 @@ Deno.serve(async (req) => {
         tenantId,
         locationId: storeId,
         materialId,
+        timeZone,
         since: new Date(`${firstDate}T00:00:00Z`),
         until: new Date(`${lastDate}T23:59:59.999Z`),
       })

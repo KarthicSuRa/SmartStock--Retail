@@ -135,6 +135,9 @@ verify_jwt = false
 [functions.reorder-engine]
 verify_jwt = false
 
+[functions.sales-history-import]
+verify_jwt = false
+
 [functions.sap-batch-sync]
 verify_jwt = false
 

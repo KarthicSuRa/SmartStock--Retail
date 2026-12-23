@@ -226,6 +226,20 @@ Jobs that create SAP documents (`erp-batch-execute`, `sap-batch-sync`) are delib
 
 ---
 
+## Loading sales history before go-live
+
+Forecasts need 16 weeks of sales. Load older sales with the `sales-history-import`
+function: one total per item and store-local day, as CSV
+`sku,date,units_sold,units_returned` (at most 10,000 rows per request). It never
+changes stock. Set each store's time zone first (Admin → Stores). Imported days on
+or after the store's first live sale are ignored.
+
+```bash
+node scripts/import-sales-history.mjs sales.csv <store-id> <tenant-id> --dry-run
+```
+
+---
+
 ## 5. Still open
 
 | Item | Why it is open | Effect on the demo |
