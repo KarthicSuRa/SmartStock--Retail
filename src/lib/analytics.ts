@@ -224,15 +224,22 @@ export interface ForecastQuality {
 /** From forecast-evaluation's comparison of matured forecasts with actual sales. */
 export async function fetchForecastQuality(days = 30): Promise<ForecastQuality> {
   const since = new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
-  const rows = await fetchAllRows<any>((from, to) => supabase.from('forecast_accuracy')
-    .select('wape, bias, status').gte('evaluation_date', since).in('status', ['MEASURED', 'DRIFT']).range(from, to) as any, 50_000);
+  const read = (column: 'live_status' | 'status') => fetchAllRows<any>((from, to) => supabase.from('forecast_accuracy')
+    .select(`wape, bias, ${column}`).gte('evaluation_date', since).in(column, ['MEASURED', 'DRIFT']).range(from, to) as any, 50_000)
+    .then((found) => found.map((r) => ({ ...r, verdict: r[column] })));
+  // The web app publishes on merge; the database is updated separately. Until
+  // migration 0980 is applied there is no live_status, so read the old column.
+  const rows = await read('live_status').catch((e) => {
+    if (!String(e?.message).includes('live_status')) throw e;
+    return read('status');
+  });
   const wapes = rows.map((r) => num(r.wape)).filter((v): v is number => v != null).sort((a, b) => a - b);
   const biases = rows.map((r) => num(r.bias)).filter((v): v is number => v != null);
   return {
     measured: rows.length,
     medianWapePct: wapes.length ? wapes[Math.floor(wapes.length / 2)] * 100 : null,
     meanBiasPct: biases.length ? (biases.reduce((s, v) => s + v, 0) / biases.length) * 100 : null,
-    drifted: rows.filter((r) => r.status === 'DRIFT').length,
+    drifted: rows.filter((r) => r.verdict === 'DRIFT').length,
   };
 }
 

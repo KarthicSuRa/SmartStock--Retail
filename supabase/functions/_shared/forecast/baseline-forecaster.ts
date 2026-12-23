@@ -130,16 +130,6 @@ function mean(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-/** Linear-interpolated quantile on an already sorted array. */
-function quantile(sorted: number[], q: number): number {
-  if (!sorted.length) return 0;
-  const position = clamp(q, 0, 1) * (sorted.length - 1);
-  const lower = Math.floor(position);
-  const upper = Math.ceil(position);
-  if (lower === upper) return sorted[lower];
-  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
-}
-
 function round3(value: number): number {
   return Number(value.toFixed(3));
 }
@@ -418,9 +408,14 @@ function fitModel(prepared: Prepared, featureMap: Map<string, ContextFeature>): 
 function normaliseOffsets(ratios: number[]): QuantileOffsets {
   if (ratios.length < 10) return FALLBACK_OFFSETS;
   const sorted = ratios.slice().sort((a, b) => a - b);
-  const p10 = clamp(quantile(sorted, 0.1), -0.95, -0.01);
-  const p90 = clamp(quantile(sorted, 0.9), 0.01, 2);
-  const p95 = clamp(quantile(sorted, 0.95), p90, 3);
+  // Split-conformal ranks: (n + 1)·q rather than n·q, so that a small sample
+  // does not understate the range.
+  const n = sorted.length;
+  const at = (rank: number) => sorted[clamp(rank, 1, n) - 1];
+  const upper = (q: number) => at(Math.ceil((n + 1) * q - 1e-9));
+  const p10 = clamp(at(Math.floor((n + 1) * 0.1 + 1e-9)), -0.95, -0.01);
+  const p90 = clamp(upper(0.9), 0.01, 2);
+  const p95 = clamp(upper(0.95), p90, 3);
   return { p10, p90, p95 };
 }
 
@@ -529,9 +524,6 @@ function rollingBacktest(prepared: Prepared, featureMap: Map<string, ContextFeat
   let intervalWidth = 0;
   let samples = 0;
   const maeTerms: number[] = [];
-  const seasonalTerms: number[] = [];
-
-  const actualByDate = new Map(prepared.usable.map((row) => [row.date, row.qty]));
 
   for (const point of evalPoints) {
     const actual = evalFold.actual.get(point.date);
@@ -550,9 +542,6 @@ function rollingBacktest(prepared: Prepared, featureMap: Map<string, ContextFeat
     ) / 3;
     intervalWidth += point.p90 - point.p10;
     maeTerms.push(Math.abs(actual - point.p50));
-
-    const lag = actualByDate.get(addDays(point.date, -7)) ?? actualByDate.get(addDays(point.date, -1));
-    if (lag !== undefined) seasonalTerms.push(Math.abs(actual - lag));
   }
 
   if (!samples) return { backtest: null, offsets, folds: folds.length };
@@ -568,7 +557,12 @@ function rollingBacktest(prepared: Prepared, featureMap: Map<string, ContextFeat
   const naiveTotal = Array.from(evalFold.actual.values()).reduce((sum, value) => sum + value, 0);
   const naiveWape = naiveTotal > 0 ? naiveError / naiveTotal : (naiveError > 0 ? 1 : 0);
 
-  const seasonalScale = mean(seasonalTerms);
+  // MASE scale: seasonal-naive (7-day) error within the training data.
+  const trained = new Map(evalFold.train.usable.map((row) => [row.date, row.qty]));
+  const seasonalScale = mean(evalFold.train.usable.flatMap((row) => {
+    const lag = trained.get(addDays(row.date, -7));
+    return lag === undefined ? [] : [Math.abs(row.qty - lag)];
+  }));
   const mae = mean(maeTerms);
   const mase = seasonalScale > 0 ? mae / seasonalScale : (mae > 0 ? mae : 0);
 

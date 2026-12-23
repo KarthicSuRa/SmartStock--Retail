@@ -38,6 +38,22 @@ function currencyOf(value: unknown, fallback: string | undefined): string {
   return typeof code === 'string' && code.length === 3 ? code : fallback || 'XXX';
 }
 
+const SQUARE_UNITS: Record<string, string> = {
+  METRIC_KILOGRAM: 'KG', METRIC_GRAM: 'G', METRIC_MILLIGRAM: 'MG',
+  IMPERIAL_POUND: 'LB', IMPERIAL_WEIGHT_OUNCE: 'OZ', IMPERIAL_STONE: 'STONE',
+  METRIC_LITER: 'L', METRIC_MILLILITER: 'ML', UNIT: 'EA',
+};
+
+/** Unit of a line's quantity; a line without `quantity_unit` is a count. */
+export function squareUom(line: Record<string, unknown>): string {
+  const unit = (line.quantity_unit as { measurement_unit?: Record<string, unknown> } | undefined)?.measurement_unit;
+  if (!unit) return 'EA';
+  const custom = unit.custom_unit as { abbreviation?: string; name?: string } | undefined;
+  const name = unit.weight_unit ?? unit.volume_unit ?? unit.generic_unit ?? unit.length_unit ?? unit.area_unit ??
+    custom?.abbreviation ?? custom?.name ?? 'EA';
+  return SQUARE_UNITS[String(name)] ?? String(name).toUpperCase();
+}
+
 export class SquarePOSMapper implements IPOSCanonicalMapper {
   async toCanonicalTransaction(
     raw: RawPOSEnvelope,
@@ -67,7 +83,7 @@ export class SquarePOSMapper implements IPOSCanonicalMapper {
         description: (line.name as string) || (line.variation_name as string) || undefined,
         quantity,
         source_quantity: quantity,
-        source_uom: 'EA',
+        source_uom: squareUom(line),
         base_quantity: quantity,
         base_uom: 'PC',
         uom_conversion_factor: 1.0,

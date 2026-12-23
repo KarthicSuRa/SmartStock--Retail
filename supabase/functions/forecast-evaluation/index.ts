@@ -5,8 +5,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { fetchPagedRows } from "../_shared/utils/pagination.ts"
-import { fetchDailySales, loadStoreTimeZone, localDate } from "../_shared/demand/sales-history.ts"
+import { fetchDailySales, fetchStockoutDays, loadStoreTimeZone, localDate } from "../_shared/demand/sales-history.ts"
 import { GATE_WEEKS, judgeWeeks, type WeekOutcome } from "../_shared/forecast/lead-time-gate.ts"
+import { runPlanningBatch } from '../_shared/planning/batch.ts'
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
@@ -17,6 +18,8 @@ const corsHeaders = {
 const MIN_WEEKS = 4
 const P90_COVERAGE_FLOOR = 0.80
 const MAX_GROUPS = 200
+/** Scheduled runs score the recent past; GATE_WEEKS is 12 weeks. */
+const BATCH_LOOKBACK_DAYS = 91
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -100,11 +103,13 @@ function measure(rows: ForecastRow[], actualByDate: Map<string, number>): Metric
 }
 
 /** Totals for complete 7-day blocks of matured forecasts, oldest first. */
-function weeklyTotals(rows: ForecastRow[], actualByDate: Map<string, number>): WeekOutcome[] {
+function weeklyTotals(rows: ForecastRow[], actualByDate: Map<string, number>, stockouts: Set<string>): WeekOutcome[] {
   const newestFirst = rows.slice().sort((a, b) => b.forecast_date.localeCompare(a.forecast_date))
   const weeks: WeekOutcome[] = []
   for (let i = 0; i + 7 <= newestFirst.length && weeks.length < GATE_WEEKS; i += 7) {
-    const block = newestFirst.slice(i, i + 7)
+    // Out-of-stock days say nothing about demand, as in the backtest.
+    const block = newestFirst.slice(i, i + 7).filter((r) => !stockouts.has(r.forecast_date))
+    if (!block.length) continue
     weeks.unshift({
       actual: block.reduce((s, r) => s + (actualByDate.get(r.forecast_date) ?? 0), 0),
       forecast: block.reduce((s, r) => s + Number(r.p50_qty), 0),
@@ -133,146 +138,174 @@ Deno.serve(async (req) => {
     )
     const today = new Date().toISOString().split('T')[0]
 
-    // Page the matured set: PostgREST caps a response (~1000 rows by default),
-    // so a single `.limit(5000)` silently evaluates only the first slice.
-    const maturedResult = await fetchPagedRows<ForecastRow>((from, to) =>
-      supabase
-        .from('demand_forecasts')
-        .select('store_id, material_id, forecast_date, model_version, p10_qty, p50_qty, p90_qty')
-        .eq('tenant_id', tenantId)
-        .lt('forecast_date', today)
-        .order('forecast_date', { ascending: true })
-        .order('store_id', { ascending: true })
-        .order('material_id', { ascending: true })
-        .order('model_version', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to)
-    )
-    const matured = maturedResult.rows
+    const payload = await req.json().catch(() => ({}))
 
-    const groups = new Map<string, ForecastRow[]>()
-    for (const row of matured) {
-      const key = `${row.store_id}|${row.material_id}|${row.model_version}`
-      const list = groups.get(key) ?? []
-      list.push(row)
-      groups.set(key, list)
+    /** Scores every matured forecast, or those of one store × item. */
+    const score = async (item?: { store_id: string; material_id: string }) => {
+      // Page the matured set: PostgREST caps a response (~1000 rows by default),
+      // so a single `.limit(5000)` silently evaluates only the first slice.
+      const since = item && new Date(Date.now() - BATCH_LOOKBACK_DAYS * 86400000).toISOString().split('T')[0]
+      const maturedResult = await fetchPagedRows<ForecastRow>((from, to) => {
+        const query = supabase
+          .from('demand_forecasts')
+          // The prediction as first made a week or less ahead (0980).
+          .select('store_id, material_id, forecast_date, model_version, p10_qty:scored_p10_qty, p50_qty:scored_p50_qty, p90_qty:scored_p90_qty')
+          .not('scored_p50_qty', 'is', null)
+          .eq('tenant_id', tenantId)
+          .lt('forecast_date', today)
+          .order('forecast_date', { ascending: true })
+          .order('store_id', { ascending: true })
+          .order('material_id', { ascending: true })
+          .order('model_version', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+        return item
+          ? query.eq('store_id', item.store_id).eq('material_id', item.material_id).gte('forecast_date', since)
+          : query
+      })
+      const matured = maturedResult.rows
+
+      const groups = new Map<string, ForecastRow[]>()
+      for (const row of matured) {
+        const key = `${row.store_id}|${row.material_id}|${row.model_version}`
+        const list = groups.get(key) ?? []
+        list.push(row)
+        groups.set(key, list)
+      }
+
+      const materialIds = Array.from(new Set(
+        Array.from(groups.values()).flatMap((rows) => rows.map((r) => r.material_id)),
+      ))
+      const skuByMaterial = new Map<string, string>()
+      // `.in()` accepts a bounded list; chunk instead of slicing, otherwise
+      // materials beyond 500 are silently treated as "insufficient data".
+      for (let i = 0; i < materialIds.length; i += 500) {
+        const chunk = materialIds.slice(i, i + 500)
+        const { data: materials } = await supabase
+          .from('material_master')
+          .select('id, sku')
+          .eq('tenant_id', tenantId)
+          .in('id', chunk)
+        for (const m of materials ?? []) skuByMaterial.set(m.id, m.sku)
+      }
+
+      let evaluated = 0
+      let drifted = 0
+      let insufficient = 0
+      const summaries: any[] = []
+
+      const zoneByStore = new Map<string, string>()
+      for (const [key, allRows] of Array.from(groups.entries()).slice(0, MAX_GROUPS)) {
+        const [storeId, materialId, modelVersion] = key.split('|')
+        // Only days that have ended in the store's own time zone.
+        let timeZone = zoneByStore.get(storeId)
+        if (!timeZone) {
+          timeZone = await loadStoreTimeZone(supabase, tenantId, storeId)
+          zoneByStore.set(storeId, timeZone)
+        }
+        const localToday = localDate(new Date(), timeZone)
+        const rows = allRows.filter((r) => r.forecast_date < localToday)
+        if (!rows.length) {
+          insufficient++
+          continue
+        }
+        const sku = skuByMaterial.get(materialId)
+        if (!sku) {
+          insufficient++
+          continue
+        }
+
+        const firstDate = rows.reduce((a, r) => (r.forecast_date < a ? r.forecast_date : a), rows[0].forecast_date)
+        const lastDate = rows.reduce((a, r) => (r.forecast_date > a ? r.forecast_date : a), rows[0].forecast_date)
+        // Actuals from inventory_events (SALE minus SALE_REVERSAL). Days with no
+        // sale are real zeros: measure() treats missing dates as 0.
+        const { byDate: actualByDate, truncated } = await fetchDailySales(supabase, {
+          tenantId,
+          locationId: storeId,
+          materialId,
+          timeZone,
+          since: new Date(`${firstDate}T00:00:00Z`),
+          until: new Date(`${lastDate}T23:59:59.999Z`),
+        })
+        if (truncated) console.warn(`[forecast-evaluation] actuals truncated for ${storeId}/${materialId}`)
+        if (!actualByDate.size) {
+          insufficient++
+          continue
+        }
+
+        const stockouts = await fetchStockoutDays(supabase, {
+          tenantId, locationId: storeId, materialId, timeZone, since: new Date(`${firstDate}T00:00:00Z`),
+        })
+        const inStock = rows.filter((r) => !stockouts.has(r.forecast_date))
+        const metrics = inStock.length ? measure(inStock, actualByDate) : null
+        if (!metrics) {
+          insufficient++
+          continue
+        }
+        // With too few weeks, write nothing: the backtest record stands.
+        const weeks = weeklyTotals(rows, actualByDate, stockouts)
+        if (weeks.length < MIN_WEEKS) {
+          insufficient++
+          continue
+        }
+        const verdict = judgeWeeks(weeks)
+        const drift = !verdict.passed || metrics.p90Coverage < P90_COVERAGE_FLOOR
+
+        const { error: upsertError } = await supabase.from('forecast_accuracy').upsert({
+          tenant_id: tenantId,
+          store_id: storeId,
+          material_id: materialId,
+          evaluation_date: today,
+          model_version: modelVersion,
+          live_sample_days: metrics.sampleDays,
+          wape: verdict.wape,
+          bias: metrics.bias,
+          p10_coverage: metrics.p10Coverage,
+          p50_coverage: metrics.p50Coverage,
+          p90_coverage: metrics.p90Coverage,
+          pinball_loss: metrics.pinballLoss,
+          interval_width: metrics.intervalWidth,
+          // `status` and `note` belong to the forecaster's backtest.
+          live_status: drift ? 'DRIFT' : 'MEASURED',
+          live_note: drift
+            ? `Weekly check: ${verdict.reason}; P90 coverage ${metrics.p90Coverage}.`
+            : 'Forecast within accuracy thresholds.',
+          measured_at: new Date().toISOString(),
+        }, {
+          onConflict: 'tenant_id,store_id,material_id,evaluation_date,model_version',
+        })
+        if (upsertError) throw upsertError
+        evaluated++
+        if (drift) drifted++
+        if (summaries.length < 10) summaries.push({
+          store_id: storeId, material_id: materialId, model_version: modelVersion, ...metrics, wape: verdict.wape, drift,
+        })
+      }
+
+      return {
+        groups_seen: groups.size,
+        groups_skipped: Math.max(0, groups.size - MAX_GROUPS),
+        history_truncated: maturedResult.truncated,
+        evaluated,
+        drifted,
+        insufficient_data: insufficient,
+        sample: summaries,
+      }
     }
 
-    const materialIds = Array.from(new Set(
-      Array.from(groups.values()).flatMap((rows) => rows.map((r) => r.material_id)),
-    ))
-    const skuByMaterial = new Map<string, string>()
-    // `.in()` accepts a bounded list; chunk instead of slicing, otherwise
-    // materials beyond 500 are silently treated as "insufficient data".
-    for (let i = 0; i < materialIds.length; i += 500) {
-      const chunk = materialIds.slice(i, i + 500)
-      const { data: materials } = await supabase
-        .from('material_master')
-        .select('id, sku')
-        .eq('tenant_id', tenantId)
-        .in('id', chunk)
-      for (const m of materials ?? []) skuByMaterial.set(m.id, m.sku)
+    if (payload.mode === 'batch') {
+      if (auth.ctx.kind !== 'service') return json({ error: 'Batch runs are for the scheduler only' }, 403)
+      return json(await runPlanningBatch(supabase, { tenantId, job: 'evaluate', limit: payload.limit }, async (item) => {
+        await score(item)
+      }))
     }
 
-    let evaluated = 0
-    let drifted = 0
-    let insufficient = 0
-    const summaries: any[] = []
-
-    const zoneByStore = new Map<string, string>()
-    for (const [key, allRows] of Array.from(groups.entries()).slice(0, MAX_GROUPS)) {
-      const [storeId, materialId, modelVersion] = key.split('|')
-      // Only days that have ended in the store's own time zone.
-      let timeZone = zoneByStore.get(storeId)
-      if (!timeZone) {
-        timeZone = await loadStoreTimeZone(supabase, tenantId, storeId)
-        zoneByStore.set(storeId, timeZone)
-      }
-      const localToday = localDate(new Date(), timeZone)
-      const rows = allRows.filter((r) => r.forecast_date < localToday)
-      if (!rows.length) {
-        insufficient++
-        continue
-      }
-      const sku = skuByMaterial.get(materialId)
-      if (!sku) {
-        insufficient++
-        continue
-      }
-
-      const firstDate = rows.reduce((a, r) => (r.forecast_date < a ? r.forecast_date : a), rows[0].forecast_date)
-      const lastDate = rows.reduce((a, r) => (r.forecast_date > a ? r.forecast_date : a), rows[0].forecast_date)
-      // Actuals from inventory_events (SALE minus SALE_REVERSAL). Days with no
-      // sale are real zeros: measure() treats missing dates as 0.
-      const { byDate: actualByDate, truncated } = await fetchDailySales(supabase, {
-        tenantId,
-        locationId: storeId,
-        materialId,
-        timeZone,
-        since: new Date(`${firstDate}T00:00:00Z`),
-        until: new Date(`${lastDate}T23:59:59.999Z`),
-      })
-      if (truncated) console.warn(`[forecast-evaluation] actuals truncated for ${storeId}/${materialId}`)
-      if (!actualByDate.size) {
-        insufficient++
-        continue
-      }
-
-      const metrics = measure(rows, actualByDate)
-      if (!metrics) {
-        insufficient++
-        continue
-      }
-      // With too few weeks, write nothing: the backtest record stands.
-      const weeks = weeklyTotals(rows, actualByDate)
-      if (weeks.length < MIN_WEEKS) {
-        insufficient++
-        continue
-      }
-      const verdict = judgeWeeks(weeks)
-      const drift = !verdict.passed || metrics.p90Coverage < P90_COVERAGE_FLOOR
-
-      const { error: upsertError } = await supabase.from('forecast_accuracy').upsert({
-        tenant_id: tenantId,
-        store_id: storeId,
-        material_id: materialId,
-        evaluation_date: today,
-        model_version: modelVersion,
-        sample_days: metrics.sampleDays,
-        wape: verdict.wape,
-        bias: metrics.bias,
-        p10_coverage: metrics.p10Coverage,
-        p50_coverage: metrics.p50Coverage,
-        p90_coverage: metrics.p90Coverage,
-        pinball_loss: metrics.pinballLoss,
-        interval_width: metrics.intervalWidth,
-        status: drift ? 'DRIFT' : 'MEASURED',
-        note: drift
-          ? `Weekly check: ${verdict.reason}; P90 coverage ${metrics.p90Coverage}.`
-          : 'Forecast within accuracy thresholds.',
-        measured_at: new Date().toISOString(),
-      }, {
-        onConflict: 'tenant_id,store_id,material_id,evaluation_date,model_version',
-      })
-      if (upsertError) throw upsertError
-      evaluated++
-      if (drift) drifted++
-      if (summaries.length < 10) summaries.push({
-        store_id: storeId, material_id: materialId, model_version: modelVersion, ...metrics, wape: verdict.wape, drift,
-      })
-    }
-
+    const outcome = await score()
     return json({
       status: 'completed',
       tenant_id: tenantId,
-      groups_seen: groups.size,
-      groups_skipped: Math.max(0, groups.size - MAX_GROUPS),
-      history_truncated: maturedResult.truncated,
-      evaluated,
-      drifted,
-      insufficient_data: insufficient,
+      ...outcome,
       thresholds: { minWeeks: MIN_WEEKS, p90Coverage: P90_COVERAGE_FLOOR },
-      sample: summaries,
     })
   } catch (err) {
     console.error('[forecast-evaluation] error:', err)

@@ -127,3 +127,13 @@ Deno.test("a forecast that no longer covers the lead time is not used", () => {
   assertEquals(result.trusted, false);
   assertEquals(result.reason, "forecast covers only 4 of the next 7 days");
 });
+
+Deno.test("a drifting live result overrides a passing backtest", () => {
+  const result = evaluateForecastTrust({
+    rows: [{ horizon_days: 1, model_version: "v", p50_qty: 1, p90_qty: 2, forecast_date: "2026-06-01" }],
+    accuracy: { status: "PENDING", backtest_wape: 0.1, backtest_p90_coverage: 0.9, live_status: "DRIFT" },
+    leadTimeDays: 1,
+    today: "2026-06-01",
+  });
+  assertEquals([result.trusted, result.drifted], [false, true]);
+});

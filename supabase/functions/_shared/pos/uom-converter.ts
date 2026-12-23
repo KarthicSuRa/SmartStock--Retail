@@ -8,6 +8,8 @@ export interface UOMConversionResult {
   base_uom: string;
   conversion_factor: number;
   is_fractional: boolean;
+  /** No pack size is configured: the quantity must not be booked. */
+  needs_rule?: boolean;
 }
 
 export class POSUOMConverter {
@@ -74,14 +76,24 @@ export class POSUOMConverter {
       }
     }
 
-    // 4. Fallback: Common heuristic conversions if not in DB
+    // 4. Fixed physical conversions (a tenant rule above takes priority)
+    const fixed: Record<string, [string, number]> = {
+      MG: ['KG', 0.000001], LB: ['KG', 0.45359237], OZ: ['KG', 0.028349523125],
+      STONE: ['KG', 6.35029318], ML: ['L', 0.001],
+    };
+    if (fixed[normSourceUOM]) {
+      const [base_uom, factor] = fixed[normSourceUOM];
+      return { base_quantity: sourceQuantity * factor, base_uom, conversion_factor: factor, is_fractional: true };
+    }
+
+    // A case can hold any number of pieces.
     if (normSourceUOM === 'CASE' || normSourceUOM === 'CS') {
-      // Default case pack factor 12 if unspecified
       return {
-        base_quantity: sourceQuantity * 12.0,
-        base_uom: 'PC',
-        conversion_factor: 12.0,
-        is_fractional: false,
+        base_quantity: sourceQuantity,
+        base_uom: normSourceUOM,
+        conversion_factor: 1.0,
+        is_fractional: isFractional,
+        needs_rule: true,
       };
     }
 

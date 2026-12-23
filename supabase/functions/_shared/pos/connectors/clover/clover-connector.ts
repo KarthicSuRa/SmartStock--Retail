@@ -25,8 +25,10 @@ export const CloverPOSConnector = defineConnector({
     };
   },
   mapTransaction: async (raw, context) => {
-    const o = raw.payload;
-    const items = (o.lineItems?.elements || o.items || []) as Array<Record<string, unknown>>;
+    // deno-lint-ignore no-explicit-any
+    const o = raw.payload as Record<string, any>;
+    // deno-lint-ignore no-explicit-any
+    const items = (o.lineItems?.elements || o.items || []) as Array<Record<string, any>>;
 
     return {
       schema_version: '1.1',
@@ -39,21 +41,29 @@ export const CloverPOSConnector = defineConnector({
       status: o.state === 'CANCELLED' ? 'CANCELLED' : 'COMPLETED',
       business_timestamp: o.createdTime ? new Date(Number(o.createdTime)).toISOString() : raw.received_at,
       received_timestamp: raw.received_at,
-      currency: o.currency || 'EUR',
-      lines: items.map((i, idx) => ({
+      currency: String(o.currency || 'EUR'),
+      lines: items.map((i, idx) => {
+        // Items priced per unit (weight, length) carry `unitQty` in thousandths;
+        // other items are one line each.
+        const measured = i.unitQty != null;
+        const quantity = measured ? Math.abs(Number(i.unitQty)) / 1000 : Math.abs(Number(i.quantity ?? 1));
+        const unit = String(i.unitName ?? i.item?.unitName ?? '').trim();
+        const uom = measured && unit ? unit.toUpperCase() : 'EA';
+        return {
         line_id: String(i.id || `line-${idx}`),
         sku: (i.item?.id as string) || (i.name as string) || 'UNKNOWN_SKU',
         source_sku: (i.item?.id as string) || (i.name as string),
         description: (i.name as string) || 'Clover Item',
-        quantity: Math.abs(Number(i.unitQty || i.quantity || 1)),
-        source_quantity: Math.abs(Number(i.unitQty || i.quantity || 1)),
-        source_uom: 'EA',
-        base_quantity: Math.abs(Number(i.unitQty || i.quantity || 1)),
+        quantity: quantity,
+        source_quantity: quantity,
+        source_uom: uom,
+        base_quantity: quantity,
         base_uom: 'PC',
         uom_conversion_factor: 1.0,
         unit_price: Number(i.price || 0) / 100.0,
         line_type: 'MERCHANDISE',
-      })),
+        };
+      }),
       metadata: {},
     };
   },
