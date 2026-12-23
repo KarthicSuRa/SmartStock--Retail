@@ -409,7 +409,7 @@ async function processEvent(
       };
     }
 
-    await enqueueProjection(supabase, {
+    if (!tsClassification.quarantine) await enqueueProjection(supabase, {
       event_id: stored.id,
       tenant_id: envelope.tenant_id,
       location_id: envelope.location_id,
@@ -424,7 +424,7 @@ async function processEvent(
   const eventId = atomicResult?.[0]?.event_id;
 
   // ---- 8. TRIGGER RECONCILIATION if this is a SAP checkpoint ----
-  if (RECONCILIATION_TRIGGER_EVENTS.includes(envelope.event_type)) {
+  if (!tsClassification.quarantine && RECONCILIATION_TRIGGER_EVENTS.includes(envelope.event_type)) {
     await triggerReconciliation(
       supabase,
       envelope.tenant_id,
