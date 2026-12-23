@@ -95,14 +95,14 @@ export default function ShelfHealthPage() {
       />
       <ErrorBanner error={error} onRetry={refresh} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="stat-strip grid grid-cols-2 lg:grid-cols-3">
         <Stat label="Probably empty on shelf" value={data.silent.length} tone={data.silent.length ? 'warning' : 'good'} hint={`of ${data.tracked} items tracked`} />
         <Stat label="Sales at risk per day" value={eur(lost)} hint="Usual daily sales × price" tone={lost ? 'warning' : 'neutral'} />
         <Stat label="Shelf refills due" value={data.refills.length} />
       </div>
 
       <Card title="Probably empty on the shelf">
-        <p className="text-[11px] text-[#667085] mb-3">
+        <p className="text-2xs text-[#667085] mb-3">
           SmartStock shows sellable stock, but no sale for at least {SILENCE_FACTOR}× the usual time between sales (and at least a day).
           Ask the floor to check the shelf; a count fixes the stock if it is not there.
         </p>
@@ -116,8 +116,8 @@ export default function ShelfHealthPage() {
                 <li key={key} className="py-2 flex flex-col md:flex-row md:items-center justify-between gap-2">
                   <span>
                     <span className="font-semibold">{s.row.description ?? s.row.sku}</span>
-                    <span className="font-mono text-[#98A2B3]"> {s.row.sku}</span>
-                    <span className="block text-[11px] text-[#667085]">
+                    <span className="font-mono text-[#667085]"> {s.row.sku}</span>
+                    <span className="block text-2xs text-[#667085]">
                       {qty(s.row.available_qty, s.row.uom)} in SmartStock · sells {s.row.forecast_velocity_daily!.toFixed(1)}/day ·
                       {s.lastSale ? ` last sale ${formatAgo(s.lastSale)}` : ' no sale in 14 days'}
                       {s.lostPerDay != null ? ` · ${eur(s.lostPerDay)}/day at risk` : ''}

@@ -37,7 +37,7 @@ export default function ManagerAnalyticsPage() {
       {loading && !repl ? <Loading /> : (
         <>
           <Card title="Replenishment, last 30 days">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="stat-strip grid grid-cols-2">
               <Stat label="Alerts raised" value={repl?.alerts ?? 0} />
               <Stat label="Acted on" value={repl?.actionRatePct != null ? pct(repl.actionRatePct) : '—'} hint={`${repl?.actedOn ?? 0} staged, ${repl?.dismissed ?? 0} dismissed`} />
               <Stat label="Median time to act" value={repl?.medianHoursToAction != null ? `${repl.medianHoursToAction.toFixed(1)} h` : '—'} />
@@ -52,7 +52,7 @@ export default function ManagerAnalyticsPage() {
               <ul className="divide-y divide-[#F2F4F7] text-xs">
                 {vendors.map((v) => (
                   <li key={v.vendor_id} className="py-2 flex justify-between gap-2">
-                    <span>{v.vendor_name} <span className="text-[#98A2B3] font-mono">{v.vendor_code}</span></span>
+                    <span>{v.vendor_name} <span className="text-[#667085] font-mono">{v.vendor_code}</span></span>
                     <span className="font-mono">
                       <span className={v.onTimePct != null && v.onTimePct < 90 ? 'text-[#B42318]' : ''}>{v.onTimePct != null ? pct(v.onTimePct) : '—'} on time</span>
                       <span className="text-[#667085]"> · {v.avgDriftDays != null ? `${v.avgDriftDays > 0 ? '+' : ''}${v.avgDriftDays.toFixed(1)} d` : '—'} · {v.deliveries}</span>
@@ -64,7 +64,7 @@ export default function ManagerAnalyticsPage() {
           </Card>
 
           <Card title="Counts this week">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="stat-strip grid grid-cols-2">
               <Stat label="Counts" value={counts?.counts ?? 0} hint={`${counts?.itemsCounted ?? 0} items`} />
               <Stat label="With a difference" value={counts?.variancePct != null ? pct(counts.variancePct) : '—'} tone={(counts?.variancePct ?? 0) > 10 ? 'warning' : 'neutral'} />
               <Stat label="Ghost stock found" value={counts?.ghostStock ?? 0} hint="System showed stock, shelf was empty" tone={counts?.ghostStock ? 'critical' : 'good'} />
@@ -73,11 +73,11 @@ export default function ManagerAnalyticsPage() {
           </Card>
 
           <Card title="Expiry">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="stat-strip grid grid-cols-2">
               <Stat label="Batches expiring in 7 days" value={expiry?.batchesExpiringWeek ?? 0} hint={eur(expiry?.valueExpiringWeek ?? 0)} tone={expiry?.batchesExpiringWeek ? 'warning' : 'good'} />
               <Stat label="Expired still on hand" value={expiry?.expiredOnHand ?? 0} hint={eur(expiry?.expiredValue ?? 0)} tone={expiry?.expiredOnHand ? 'critical' : 'good'} />
             </div>
-            {expiry?.unpriced ? <p className="text-[11px] text-[#667085] mt-2">{expiry.unpriced} batch{expiry.unpriced === 1 ? '' : 'es'} without a price are not in the value.</p> : null}
+            {expiry?.unpriced ? <p className="text-2xs text-[#667085] mt-2">{expiry.unpriced} batch{expiry.unpriced === 1 ? '' : 'es'} without a price are not in the value.</p> : null}
           </Card>
         </>
       )}

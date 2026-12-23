@@ -63,7 +63,7 @@ export const Drawer: React.FC<DrawerProps> = ({
             <div className="space-y-1 pr-2">
               <div className="flex items-center gap-2">
                 {badge}
-                <span className="text-[11px] font-mono text-[#667085]">SmartStock Detail</span>
+                <span className="text-2xs font-mono text-[#667085]">SmartStock Detail</span>
               </div>
               <h2 className="text-sm sm:text-base font-semibold text-[#101828] tracking-tight">{title}</h2>
               {subtitle && <p className="text-xs text-[#475467]">{subtitle}</p>}
@@ -71,7 +71,7 @@ export const Drawer: React.FC<DrawerProps> = ({
 
             <button
               onClick={onClose}
-              className="p-1.5 rounded-[6px] text-[#98A2B3] hover:text-[#344054] hover:bg-[#F2F4F7] transition-colors shrink-0"
+              className="p-1.5 rounded-[6px] text-[#667085] hover:text-[#344054] hover:bg-[#F2F4F7] transition-colors shrink-0"
               aria-label="Close drawer"
             >
               <X className="w-4 h-4" />

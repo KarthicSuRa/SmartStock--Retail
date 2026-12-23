@@ -139,17 +139,19 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
 
   const renderNavLinks = (onItemClick?: () => void) => (
     <nav className="space-y-0.5 pt-1">
-      {navItems.map(({ label, href, icon: Icon, badge, badgeType }) => {
+      {navItems.map(({ label, href, icon: Icon, badge, badgeType, startsGroup }) => {
         const active = pathname === href || (href !== '/home' && href !== '/' && pathname.startsWith(href));
 
         return (
+          <React.Fragment key={href}>
+          {startsGroup && <hr className="!my-2 mx-3 border-[#EAECF0]" />}
           <Link
-            key={href}
             href={href}
             onClick={onItemClick}
-            className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all ${
+            aria-current={active ? 'page' : undefined}
+            className={`flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium transition-colors ${
               active
-                ? 'bg-[#E8F4F3] text-[#14706B] font-bold border-l-3 border-[#14706B]'
+                ? 'bg-[#E8F4F3] text-[#14706B] font-semibold'
                 : 'text-[#475467] hover:bg-[#F9FAFB] hover:text-[#101828]'
             }`}
           >
@@ -160,7 +162,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
 
             {badge && (
               <span
-                className={`text-[9px] font-mono px-1.5 py-0.2 rounded font-bold uppercase shrink-0 ${
+                className={`text-2xs font-mono px-1.5 py-0.2 rounded font-bold shrink-0 ${
                   badgeType === 'critical'
                     ? 'bg-[#FEF3F2] text-[#D92D20] border border-[#FECDCA]'
                     : badgeType === 'healthy'
@@ -172,6 +174,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
               </span>
             )}
           </Link>
+          </React.Fragment>
         );
       })}
     </nav>
@@ -188,14 +191,14 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
             {/* Wordmark Header */}
             <Link href="/" className="px-2.5 py-1 flex items-center justify-between group">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#14706B] to-emerald-600 flex items-center justify-center text-white font-black text-xs shadow-xs">
+                <div className="w-7 h-7 rounded-lg bg-[#14706B] flex items-center justify-center text-white font-black text-xs ">
                   SS
                 </div>
                 <div>
                   <span className="text-sm font-bold tracking-tight text-[#101828] group-hover:text-[#14706B] transition-colors">
                     SmartStock
                   </span>
-                  <span className="text-[9px] block text-[#667085] font-mono uppercase">LiveRetail PRO</span>
+                  <span className="text-2xs block text-[#667085] font-mono ">LiveRetail PRO</span>
                 </div>
               </div>
             </Link>
@@ -206,20 +209,20 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
           </div>
 
           {/* Role Switcher */}
-          <div className="p-2.5 rounded-xl bg-[#F9FAFB] border border-[#EAECF0] space-y-2 text-[11px]">
+          <div className="p-2.5 rounded-xl bg-[#F9FAFB] border border-[#EAECF0] space-y-2 text-2xs">
             <div className="flex items-center justify-between text-[#667085]">
               <span className="font-semibold">{t('Role View')}</span>
               <select
                 value={role}
                 onChange={(e) => changeRole(e.target.value)}
-                className="bg-white border border-[#D0D5DD] text-[10px] font-bold rounded px-1.5 py-0.5 text-[#101828] cursor-pointer"
+                className="bg-white border border-[#D0D5DD] text-2xs font-bold rounded px-1.5 py-0.5 text-[#101828] cursor-pointer"
               >
                 {ROLES.filter((r) => canPreviewRoles || r.key === role).map((r) => (
                   <option key={r.key} value={r.key}>{r.label}</option>
                 ))}
               </select>
             </div>
-            <div className="flex items-center justify-between text-[#98A2B3] text-[10px] font-mono">
+            <div className="flex items-center justify-between text-[#667085] text-2xs font-mono">
               <span>Tenant</span>
               <span>{tenantId ? `${availableStores.length} store${availableStores.length === 1 ? '' : 's'}` : '(tenant not set)'}</span>
             </div>
@@ -240,14 +243,14 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
               <div className="space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-[#EAECF0]">
                   <Link href="/" onClick={() => setMobileNavOpen(false)} className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#14706B] to-emerald-600 flex items-center justify-center text-white font-black text-xs">
+                    <div className="w-7 h-7 rounded-lg bg-[#14706B] flex items-center justify-center text-white font-black text-xs">
                       SS
                     </div>
                     <span className="text-sm font-bold text-[#101828]">SmartStock</span>
                   </Link>
                   <button
                     onClick={() => setMobileNavOpen(false)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                    className="p-1.5 rounded-lg text-slate-500 hover:text-slate-600 hover:bg-slate-100"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -287,8 +290,8 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
         {/* ── MAIN CONTENT AREA ── */}
         <div className="flex-1 flex flex-col overflow-hidden bg-[#F7F8FA]">
           {/* Top Header Bar */}
-          <header className="h-14 bg-white border-b border-[#E4E7EC] px-3 sm:px-6 flex items-center justify-between flex-shrink-0 z-30">
-            <div className="flex items-center gap-2 sm:gap-4">
+          <header className="h-14 bg-white border-b border-[#E4E7EC] px-2 sm:px-6 flex items-center justify-between gap-2 flex-shrink-0 z-30">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-4">
               {/* Mobile Hamburger Button */}
               <button
                 onClick={() => setMobileNavOpen(true)}
@@ -298,35 +301,35 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                 <Menu className="w-5 h-5" />
               </button>
 
-              <div className="max-w-[140px] sm:max-w-none truncate">
+              <div className="min-w-0 max-w-[140px] sm:max-w-none [&_select]:max-w-full [&_select]:truncate [&>div]:max-w-full">
                 <StoreSelector />
               </div>
 
               {/* Global Cmd+K Search Bar */}
               <button
                 onClick={() => setSearchOpen(true)}
-                className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#F9FAFB] hover:bg-[#F2F4F7] border border-[#D0D5DD] text-xs text-[#667085] transition-colors"
+                aria-label={t('Search')}
+                className="flex shrink-0 items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#F9FAFB] hover:bg-[#F2F4F7] border border-[#D0D5DD] text-xs text-[#667085] transition-colors"
               >
-                <Search className="w-3.5 h-3.5 text-[#98A2B3]" />
+                <Search className="w-3.5 h-3.5 text-[#667085]" />
                 <span className="hidden md:inline">Search SKU, actions, docs...</span>
-                <span className="md:hidden text-[11px]">Search</span>
-                <kbd className="hidden sm:inline text-[10px] font-mono px-1 py-0.5 rounded bg-white border border-[#D0D5DD] text-[#475467]">
+                <kbd className="hidden sm:inline text-2xs font-mono px-1 py-0.5 rounded bg-white border border-[#D0D5DD] text-[#475467]">
                   ⌘K
                 </kbd>
               </button>
             </div>
 
             {/* Header Right Action Items */}
-            <div className="flex items-center gap-1.5 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-0.5 sm:gap-3">
               
               {/* Language Switcher */}
               <label className="relative flex items-center gap-1 text-[#667085]" title={t('Language')}>
-                <Globe2 className="w-4 h-4" />
+                <Globe2 className="hidden sm:block w-4 h-4" />
                 <select
                   value={lang}
                   onChange={(e) => setLang(e.target.value as LangCode)}
                   aria-label={t('Language')}
-                  className="bg-transparent text-[11px] font-semibold text-[#344054] cursor-pointer max-w-[64px] sm:max-w-none focus:outline-none"
+                  className="bg-transparent text-2xs font-semibold text-[#344054] cursor-pointer max-w-[72px] sm:max-w-none"
                 >
                   {LANGUAGES.map((l) => (
                     <option key={l.code} value={l.code}>{l.native}</option>
@@ -361,7 +364,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
 
                 {/* Notifications Popover */}
                 {notificationsOpen && (
-                  <div className="absolute right-0 mt-2 w-72 sm:w-96 bg-white rounded-2xl shadow-2xl border border-[#E4E7EC] overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="absolute right-0 mt-2 w-72 sm:w-96 bg-white rounded-xl shadow-2xl border border-[#E4E7EC] overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-100">
                     <div className="p-3 bg-slate-50 border-b border-[#EAECF0] flex items-center justify-between">
                       <div className="flex items-center gap-1.5 font-bold text-xs text-[#101828]">
                         <Bell className="w-3.5 h-3.5 text-[#14706B]" />
@@ -369,7 +372,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                       </div>
                       <button
                         onClick={() => setNotifications([])}
-                        className="text-[10px] text-[#14706B] hover:underline font-semibold"
+                        className="text-2xs text-[#14706B] hover:underline font-semibold"
                       >
                         Clear all
                       </button>
@@ -398,9 +401,9 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                                 />
                                 {n.title}
                               </span>
-                              <span className="text-[10px] text-[#98A2B3] font-mono">{n.time}</span>
+                              <span className="text-2xs text-[#667085] font-mono">{n.time}</span>
                             </div>
-                            <p className="text-[11px] text-[#475467] leading-relaxed line-clamp-2">{n.description}</p>
+                            <p className="text-2xs text-[#475467] leading-relaxed line-clamp-2">{n.description}</p>
                           </Link>
                         ))
                       )}
@@ -426,19 +429,19 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                   onClick={() => setProfileOpen(!profileOpen)}
                   className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-[#14706B]/30 transition-all cursor-pointer"
                 >
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-[#14706B] to-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#14706B] text-white flex items-center justify-center font-bold text-xs ">
                     {(currentUser.name || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?'}
                   </div>
                 </button>
 
                 {/* Profile Popover */}
                 {profileOpen && (
-                  <div className="absolute right-0 mt-2 w-60 sm:w-64 bg-white rounded-2xl shadow-2xl border border-[#E4E7EC] p-3 space-y-3 z-50 animate-in fade-in zoom-in-95 duration-100">
+                  <div className="absolute right-0 mt-2 w-60 sm:w-64 bg-white rounded-xl shadow-2xl border border-[#E4E7EC] p-3 space-y-3 z-50 animate-in fade-in zoom-in-95 duration-100">
                     <div className="p-2 border-b border-[#EAECF0] space-y-1">
                       <p className="font-bold text-xs text-[#101828]">{currentUser.name}</p>
-                      <p className="text-[11px] font-mono text-[#667085] truncate">{currentUser.email}</p>
+                      <p className="text-2xs font-mono text-[#667085] truncate">{currentUser.email}</p>
                       <div className="pt-1">
-                        <span className="text-[9px] font-bold font-mono px-2 py-0.5 rounded bg-[#E8F4F3] text-[#14706B] uppercase">
+                        <span className="text-2xs font-bold font-mono px-2 py-0.5 rounded bg-[#E8F4F3] text-[#14706B] capitalize ">
                           {role.replace(/_/g, ' ')}
                         </span>
                       </div>
@@ -451,7 +454,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                         className="p-2 rounded-lg hover:bg-[#F9FAFB] flex items-center justify-between text-[#344054]"
                       >
                         <span>Admin Console</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#98A2B3]" />
+                        <ChevronRight className="w-3.5 h-3.5 text-[#667085]" />
                       </Link>
                       <Link
                         href="/dashboard"
@@ -459,7 +462,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
                         className="p-2 rounded-lg hover:bg-[#F9FAFB] flex items-center justify-between text-[#344054]"
                       >
                         <span>Intelligent Radar</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#98A2B3]" />
+                        <ChevronRight className="w-3.5 h-3.5 text-[#667085]" />
                       </Link>
                     </div>
 

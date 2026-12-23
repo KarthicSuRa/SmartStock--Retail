@@ -131,13 +131,13 @@ function CategoriesInner() {
         <>
           {topDemand.length > 0 && (
             <div className="op-card bg-white p-4">
-              <h3 className="text-[11px] font-semibold text-[#475467] mb-1">Top merchandise categories by daily demand (EUR at cost)</h3>
+              <h3 className="text-2xs font-semibold text-[#475467] mb-1">Top merchandise categories by daily demand (EUR at cost)</h3>
               <BarChart ariaLabel="Merchandise categories by daily demand" labels={topDemand.map((x) => x.n.name)} series={[{ name: 'Daily demand', values: topDemand.map((x) => Math.round(x.r!.demand)) }]} />
             </div>
           )}
 
           <div className="op-card bg-white overflow-hidden">
-            <div className="p-3 border-b border-[#EAECF0] flex items-center gap-2"><FolderTree className="w-4 h-4 text-[#14706B]" /><h3 className="text-xs font-semibold uppercase tracking-wider">Hierarchy</h3></div>
+            <div className="p-3 border-b border-[#EAECF0] flex items-center gap-2"><FolderTree className="w-4 h-4 text-[#14706B]" /><h3 className="text-xs font-semibold ">Hierarchy</h3></div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs min-w-[820px]">
                 <thead>
@@ -162,8 +162,8 @@ function CategoriesInner() {
 
           {unmapped.length > 0 && (
             <div className="op-card bg-white p-4 space-y-2">
-              <h3 className="text-xs font-semibold text-[#B54708] uppercase tracking-wider">Material groups not in the hierarchy ({unmapped.length})</h3>
-              <p className="text-[11px] text-[#667085]">These SAP material groups have stock but no merchandise category yet, so they are missing from category roll-ups.{canEdit ? ' Add them as merchandise categories below with the same code.' : ''}</p>
+              <h3 className="text-xs font-semibold text-[#B54708] ">Material groups not in the hierarchy ({unmapped.length})</h3>
+              <p className="text-2xs text-[#667085]">These SAP material groups have stock but no merchandise category yet, so they are missing from category roll-ups.{canEdit ? ' Add them as merchandise categories below with the same code.' : ''}</p>
               <div className="flex flex-wrap gap-2 text-xs">
                 {unmapped.slice(0, 60).map(([g, r]) => <span key={g || 'none'} className="px-2 py-1 rounded border border-[#EAECF0] bg-[#F9FAFB] font-mono">{g || '(no group)'} · {r.skus} SKUs</span>)}
               </div>

@@ -52,7 +52,7 @@ export function StockCard({ item }: Props) {
             </div>
             <h3 className="font-semibold text-slate-900 truncate">{item.description}</h3>
           </div>
-          <ChevronRight className="w-5 h-5 text-slate-400 shrink-0 mt-1" />
+          <ChevronRight className="w-5 h-5 text-slate-500 shrink-0 mt-1" />
         </div>
 
         <div className="grid grid-cols-3 gap-2 mt-3">

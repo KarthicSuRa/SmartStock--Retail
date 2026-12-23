@@ -54,7 +54,7 @@ export default function InventoryPage() {
       render: (r) => (
         <div>
           <p className="text-xs font-semibold text-[#101828]">{r.description ?? r.sku}</p>
-          <p className="text-[11px] font-mono text-[#667085]">{r.sku}{r.material_group ? ` · ${r.material_group}` : ''}</p>
+          <p className="text-2xs font-mono text-[#667085]">{r.sku}{r.material_group ? ` · ${r.material_group}` : ''}</p>
         </div>
       ),
     },
@@ -67,13 +67,13 @@ export default function InventoryPage() {
     { key: 'runout_days', header: 'Days left', sortable: true, align: 'right', render: (r) => <span className="font-mono text-xs">{r.runout_days != null ? r.runout_days.toFixed(1) : '—'}</span> },
     {
       key: 'confidence_score', header: 'Confidence', sortable: true,
-      render: (r) => r.confidence_score != null ? <div className="w-24"><InventoryConfidenceBar score={Math.round(r.confidence_score)} /></div> : <span className="text-xs text-[#98A2B3]">not scored</span>,
+      render: (r) => r.confidence_score != null ? <div className="w-24"><InventoryConfidenceBar score={Math.round(r.confidence_score)} /></div> : <span className="text-xs text-[#667085]">not scored</span>,
     },
     {
       key: 'stock_status', header: 'Status', sortable: true,
       render: (r) => <Badge status={STOCK_STATUS_BADGE[r.stock_status] ?? 'neutral'} size="sm">{STOCK_STATUS_LABEL[r.stock_status] ?? r.stock_status}</Badge>,
     },
-    { key: 'last_movement_at', header: 'Last movement', sortable: true, render: (r) => <span className="text-[11px] text-[#667085]">{r.last_movement_at ? formatAgo(r.last_movement_at) : 'none'}</span> },
+    { key: 'last_movement_at', header: 'Last movement', sortable: true, render: (r) => <span className="text-2xs text-[#667085]">{r.last_movement_at ? formatAgo(r.last_movement_at) : 'none'}</span> },
   ];
 
   const FILTERS: { key: Filter; label: string; n: number }[] = [
@@ -109,7 +109,7 @@ export default function InventoryPage() {
       />
       <ErrorBanner error={error} onRetry={refresh} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
         <Stat label="Items tracked" value={rows.length} />
         <Stat label="Needs attention" value={FILTERS[1].n} tone={FILTERS[1].n ? 'warning' : 'good'} />
         <Stat label="Stock value (on hand)" value={eur(stockValue)} hint={unpriced ? `${unpriced} item${unpriced === 1 ? '' : 's'} without a price` : 'At SAP standard price'} />
@@ -118,7 +118,7 @@ export default function InventoryPage() {
 
       <div className="flex flex-col md:flex-row gap-3 md:items-center">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-3.5 h-3.5 text-[#98A2B3] absolute left-2.5 top-2.5" />
+          <Search className="w-3.5 h-3.5 text-[#667085] absolute left-2.5 top-2.5" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -131,7 +131,7 @@ export default function InventoryPage() {
             <button
               key={f.key}
               onClick={() => setFilter(f.key)}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${filter === f.key ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}
+              className={`px-2.5 py-1 rounded-full text-2xs font-semibold border ${filter === f.key ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}
             >
               {f.label} ({f.n})
             </button>

@@ -277,7 +277,7 @@ export default function ReconciliationConsolePage() {
       header: 'Store',
       render: (r) => (
         <span className="font-medium text-xs text-[#101828]">
-          {r.storeName} {r.plantCode && <span className="text-[10px] font-mono text-[#667085]">({r.plantCode})</span>}
+          {r.storeName} {r.plantCode && <span className="text-2xs font-mono text-[#667085]">({r.plantCode})</span>}
         </span>
       ),
     },
@@ -287,7 +287,7 @@ export default function ReconciliationConsolePage() {
       render: (r) => (
         <div>
           <p className="font-semibold text-xs text-[#101828]">{r.productName}</p>
-          <p className="text-[11px] font-mono text-[#667085]">{r.sku}</p>
+          <p className="text-2xs font-mono text-[#667085]">{r.sku}</p>
         </div>
       ),
     },
@@ -312,7 +312,7 @@ export default function ReconciliationConsolePage() {
     {
       key: 'confidence',
       header: 'Confidence',
-      render: (r) => (r.confidence != null ? <div className="w-28"><InventoryConfidenceBar score={Math.round(r.confidence)} /></div> : <span className="text-xs text-[#98A2B3]">—</span>),
+      render: (r) => (r.confidence != null ? <div className="w-28"><InventoryConfidenceBar score={Math.round(r.confidence)} /></div> : <span className="text-xs text-[#667085]">—</span>),
     },
   ];
 
@@ -364,7 +364,7 @@ export default function ReconciliationConsolePage() {
             Refresh
           </Button>
           <div className="text-right bg-[#F9FAFB] p-3 rounded-[6px] border border-[#EAECF0]">
-            <span className="text-[10px] uppercase font-semibold text-[#667085] block">Reconciled</span>
+            <span className="text-2xs font-semibold text-[#667085] block">Reconciled</span>
             <span className="text-2xl font-bold font-mono text-[#039855]">
               {totals.rate == null ? '—' : `${totals.rate.toFixed(totals.rate === 100 ? 0 : 1)}%`}
             </span>
@@ -383,15 +383,15 @@ export default function ReconciliationConsolePage() {
       {/* Breakdown */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-center">
         <div className="op-card p-4 bg-white">
-          <span className="text-[11px] font-sans text-[#667085] block">Matched</span>
+          <span className="text-2xs font-sans text-[#667085] block">Matched</span>
           <span className="text-lg font-bold text-[#039855]">{totals.matched.toLocaleString()}</span>
         </div>
         <div className="op-card p-4 bg-white">
-          <span className="text-[11px] font-sans text-[#667085] block">Explained (scrap and POS sales not yet in SAP)</span>
+          <span className="text-2xs font-sans text-[#667085] block">Explained (scrap and POS sales not yet in SAP)</span>
           <span className="text-lg font-bold text-[#1570EF]">{totals.explained.toLocaleString()}</span>
         </div>
         <div className="op-card p-4 bg-white border-[#FECDCA] bg-[#FEF3F2]/30">
-          <span className="text-[11px] font-sans text-[#D92D20] font-semibold block">Needs investigation</span>
+          <span className="text-2xs font-sans text-[#D92D20] font-semibold block">Needs investigation</span>
           <span className="text-lg font-bold text-[#D92D20]">{totals.unexplained.toLocaleString()}</span>
         </div>
       </div>
@@ -430,7 +430,7 @@ export default function ReconciliationConsolePage() {
           />
         )}
         {records.length >= RECENT_LIMIT && (
-          <p className="text-[11px] text-[#667085]">Showing the latest {RECENT_LIMIT.toLocaleString()} comparison records. Choose a store to narrow the view.</p>
+          <p className="text-2xs text-[#667085]">Showing the latest {RECENT_LIMIT.toLocaleString()} comparison records. Choose a store to narrow the view.</p>
         )}
       </div>
 
@@ -478,8 +478,8 @@ export default function ReconciliationConsolePage() {
                   <span>POS sales and returns not yet in SAP ({fmt(selectedRow.posSales)} sold, {fmt(selectedRow.posReturns)} returned {selectedRow.posCutoffSource === 'SAP' && selectedRow.posCutoff ? `since SAP's last POS posting, ${new Date(selectedRow.posCutoff).toLocaleString()}` : 'since the last SAP stock snapshot (SAP has no POS postings for this store)'}):</span>
                   <span>{signed(selectedRow.explainedBy?.pos_net ?? 0)}</span>
                 </div>
-                {selectedRow.posCutoffStale && <p className="text-[11px] font-sans text-[#B54708]">SAP could not be asked for its last POS posting on this run; an earlier value was used.{selectedRow.posCutoffNote ? ` ${selectedRow.posCutoffNote}` : ''}</p>}
-                {selectedRow.inTransit > 0 && <p className="text-[11px] font-sans text-[#667085]">{fmt(selectedRow.inTransit)} units are in transit to the store. They are in neither SAP's available stock nor SmartStock's, so they explain nothing here.</p>}
+                {selectedRow.posCutoffStale && <p className="text-2xs font-sans text-[#B54708]">SAP could not be asked for its last POS posting on this run; an earlier value was used.{selectedRow.posCutoffNote ? ` ${selectedRow.posCutoffNote}` : ''}</p>}
+                {selectedRow.inTransit > 0 && <p className="text-2xs font-sans text-[#667085]">{fmt(selectedRow.inTransit)} units are in transit to the store. They are in neither SAP's available stock nor SmartStock's, so they explain nothing here.</p>}
                 <div className="flex justify-between text-[#D92D20] font-bold pt-1 border-t border-[#F2F4F7]">
                   <span>Unexplained:</span>
                   <span>{signed(selectedRow.unexplained)}</span>
@@ -491,7 +491,7 @@ export default function ReconciliationConsolePage() {
             </div>
 
             <div className="p-4 rounded-[6px] bg-[#E8F4F3] border border-[#14706B]/20 space-y-1">
-              <span className="text-[10px] uppercase font-semibold text-[#14706B] tracking-wider block">Next step</span>
+              <span className="text-2xs font-semibold text-[#14706B] block">Next step</span>
               <p className="text-xs font-semibold text-[#101828]">
                 {selectedRow.unexplained === 0
                   ? 'No action needed. The difference clears when SAP receives the pending scrap and the store\'s POS sales and returns.'
@@ -499,7 +499,7 @@ export default function ReconciliationConsolePage() {
               </p>
             </div>
 
-            <p className="text-[10px] font-mono text-[#98A2B3]">
+            <p className="text-2xs font-mono text-[#667085]">
               Compared {new Date(selectedRow.reconciledAt).toLocaleString()}{selectedStore ? '' : ` · ${selectedRow.storeName}`}
             </p>
           </div>

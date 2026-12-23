@@ -173,16 +173,16 @@ export default function SapOnboardingPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 shadow-xl">
-        <Link href="/admin/integrations" className="inline-flex items-center gap-1 text-xs text-indigo-200 hover:text-white mb-3">
+      <div className="op-card p-5 text-[#101828]">
+        <Link href="/admin/integrations" className="inline-flex items-center gap-1 text-xs text-[#344054] hover:text-white mb-3">
           <ArrowLeft className="w-3 h-3" /> Back to control tower
         </Link>
         <div className="flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5 text-emerald-300" />
-          <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-300">Read-only discovery</span>
+          <ShieldCheck className="w-5 h-5 text-[#344054]" />
+          <span className="text-xs font-semibold text-[#344054]">Read-only discovery</span>
         </div>
-        <h1 className="text-2xl font-black tracking-tight mt-2">SAP Connection Preflight</h1>
-        <p className="text-xs text-slate-400 mt-1">
+        <h1 className="text-2xl font-semibold tracking-tight mt-2">SAP Connection Preflight</h1>
+        <p className="text-xs text-[#475467] mt-1">
           Discover the live SAP contract, review the proposed field mapping, then activate a versioned configuration.
           Discovery never writes to SAP and never changes the active configuration.
         </p>
@@ -195,8 +195,8 @@ export default function SapOnboardingPage() {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-        <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">1. Connection details</h2>
+      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs space-y-4">
+        <h2 className="text-sm font-black text-slate-800">1. Connection details</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {([
             ['base_url', 'SAP Gateway base URL', 'https://sap-gw.example.com:44300'],
@@ -252,9 +252,9 @@ export default function SapOnboardingPage() {
 
       {result && (
         <>
-          <div className={`rounded-2xl border p-5 flex items-center justify-between ${verdictStyle}`}>
+          <div className={`rounded-xl border p-5 flex items-center justify-between ${verdictStyle}`}>
             <div>
-              <div className="text-xs font-extrabold uppercase tracking-wider">Discovery verdict</div>
+              <div className="text-xs font-extrabold ">Discovery verdict</div>
               <div className="text-2xl font-black mt-1">{verdict}</div>
               <div className="text-xs mt-1 font-mono">
                 score {result.readiness_score}/100 · OData {result.sap?.odata_version ?? 'unknown'} ·
@@ -273,7 +273,7 @@ export default function SapOnboardingPage() {
           </div>
 
           {result.blocking_findings.length > 0 && (
-            <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 space-y-2">
+            <div className="bg-rose-50 border border-rose-200 rounded-xl p-5 space-y-2">
               <h2 className="text-sm font-black text-rose-800 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4" /> Blocking findings
               </h2>
@@ -285,30 +285,30 @@ export default function SapOnboardingPage() {
             </div>
           )}
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">2. Evidence</h2>
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+            <h2 className="text-sm font-black text-slate-800">2. Evidence</h2>
             <div className="space-y-2 max-h-96 overflow-y-auto">
               {result.checks.map((c) => (
                 <div key={c.id} className="flex items-start gap-3 border-b border-slate-100 pb-2">
-                  <span className={`inline-flex px-2 py-0.5 rounded border text-[10px] font-bold shrink-0 ${statusStyle[c.status]}`}>
+                  <span className={`inline-flex px-2 py-0.5 rounded border text-2xs font-bold shrink-0 ${statusStyle[c.status]}`}>
                     {c.status}
                   </span>
                   <div className="min-w-0">
                     <div className="text-xs font-mono font-bold text-slate-700">{c.id}</div>
-                    {c.evidence && <div className="text-[11px] text-slate-500 break-words">{c.evidence}</div>}
-                    {c.recommendation && <div className="text-[11px] text-indigo-700 break-words">{c.recommendation}</div>}
+                    {c.evidence && <div className="text-2xs text-slate-500 break-words">{c.evidence}</div>}
+                    {c.recommendation && <div className="text-2xs text-indigo-700 break-words">{c.recommendation}</div>}
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">3. Proposed configuration (draft)</h2>
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-3">
+            <h2 className="text-sm font-black text-slate-800">3. Proposed configuration (draft)</h2>
             <p className="text-xs text-emerald-700 flex items-center gap-1">
               <CheckCircle2 className="w-4 h-4" /> Structural fields are proposed automatically. Business meaning below is never auto-applied.
             </p>
-            <pre className="text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-xl p-4 overflow-x-auto">
+            <pre className="text-2xs font-mono bg-slate-50 border border-slate-200 rounded-xl p-4 overflow-x-auto">
 {JSON.stringify(result.proposals, null, 2)}
             </pre>
             <div className="text-xs text-slate-600">
@@ -317,8 +317,8 @@ export default function SapOnboardingPage() {
           </div>
 
           {result.links?.profile_id && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-              <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">4. Review and activate</h2>
+            <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+              <h2 className="text-sm font-black text-slate-800">4. Review and activate</h2>
               <p className="text-xs text-slate-600">
                 Reviewing creates an audited reviewed version without touching the active configuration.
                 Activation requires a written confirmation and is blocked while discovery reports a blocking finding.

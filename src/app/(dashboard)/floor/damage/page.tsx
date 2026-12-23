@@ -146,7 +146,7 @@ export default function DamageLogPage() {
       </div>
 
       <div className="bg-white rounded-[8px] border border-[#E4E7EC] p-3">
-        <h2 className="text-xs font-semibold uppercase text-[#667085] mb-2">Written off today</h2>
+        <h2 className="text-xs font-semibold text-[#667085] mb-2">Written off today</h2>
         {today.error ? <p className="text-xs text-[#B42318]">Could not load: {today.error}</p> : today.data.length === 0 ? (
           <p className="text-xs text-[#667085]">Nothing yet today.</p>
         ) : (

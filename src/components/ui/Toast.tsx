@@ -45,14 +45,14 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
         <div className="space-y-0.5">
           <p className="text-xs font-semibold text-[#101828] leading-tight">{toast.title}</p>
           {toast.description && (
-            <p className="text-[11px] text-[#475467] leading-relaxed">{toast.description}</p>
+            <p className="text-2xs text-[#475467] leading-relaxed">{toast.description}</p>
           )}
         </div>
       </div>
 
       <button
         onClick={() => onDismiss(toast.id)}
-        className="text-[#98A2B3] hover:text-[#344054] p-0.5"
+        className="text-[#667085] hover:text-[#344054] p-0.5"
       >
         <X className="w-3.5 h-3.5" />
       </button>

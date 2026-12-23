@@ -87,7 +87,7 @@ export function AutomationControls() {
                   {paused ? <Badge status="warning" size="sm">Paused</Badge> : <Badge status="healthy" size="sm">Running</Badge>}
                 </div>
                 <p className="text-xs text-[#475467]">{paused ? c.paused : c.running}</p>
-                {paused && r?.reason && <p className="text-[11px] text-[#B54708]">Reason: {r.reason} · {formatAgo(r.updated_at)}</p>}
+                {paused && r?.reason && <p className="text-2xs text-[#B54708]">Reason: {r.reason} · {formatAgo(r.updated_at)}</p>}
               </div>
               {canEdit && (
                 paused ? (

@@ -46,12 +46,12 @@ export default function ManagerAlertsPage() {
 
       {canApprove && data.awaiting.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase text-[#667085]">Awaiting your approval ({data.awaiting.length})</h2>
+          <h2 className="text-xs font-semibold text-[#667085]">Awaiting your approval ({data.awaiting.length})</h2>
           {data.awaiting.map((p) => (
             <div key={p.id} className="bg-white rounded-[8px] border border-[#E4E7EC] p-3 space-y-2">
               <div>
                 <p className="text-sm font-semibold">{p.description ?? p.sku}</p>
-                <p className="text-[11px] text-[#667085]">
+                <p className="text-2xs text-[#667085]">
                   {qty(p.qty_rounded ?? p.qty_requested, p.uom)} · {p.fulfillment_method === 'STO' ? `transfer from ${p.source?.name ?? 'store'}` : p.vendor_master?.vendor_name ?? 'no vendor'} · {p.estimated_total_price != null ? eur(p.estimated_total_price) : 'no price'}
                 </p>
               </div>
@@ -73,7 +73,7 @@ export default function ManagerAlertsPage() {
       )}
 
       <section className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase text-[#667085]">Reorder alerts ({data.alerts.length})</h2>
+        <h2 className="text-xs font-semibold text-[#667085]">Reorder alerts ({data.alerts.length})</h2>
         {loading && !data.alerts.length ? <Loading /> : data.alerts.length === 0 ? (
           <p className="text-xs text-[#667085] bg-white rounded-[8px] border border-[#E4E7EC] p-4 text-center">No open reorder alerts.</p>
         ) : data.alerts.map((a) => <AlertCard key={a.id} alert={a} canAct={canPlan} onChanged={changed} />)}

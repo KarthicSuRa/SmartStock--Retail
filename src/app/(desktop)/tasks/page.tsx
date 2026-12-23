@@ -97,7 +97,7 @@ export default function TasksPage() {
         <p className="text-xs text-[#B54708]">This store has no SAP plant code. Tasks and messages are kept per plant; set it under Admin → Stores.</p>
       )}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
         <Stat label="Tasks" value={data.tasks.length} />
         <Stat label="Done" value={data.tasks.length ? `${done}/${data.tasks.length}` : '—'} tone={data.tasks.length && done === data.tasks.length ? 'good' : 'neutral'} />
         <Stat label="Overdue" value={data.tasks.filter(overdue).length} tone={data.tasks.some(overdue) ? 'critical' : 'good'} />
@@ -157,22 +157,22 @@ export default function TasksPage() {
             const list = visible.filter((t) => t.status === col.key);
             return (
               <div key={col.key} className="bg-[#F9FAFB] border border-[#EAECF0] rounded-[8px] p-2 space-y-2 min-h-[120px]">
-                <h3 className="text-[11px] font-semibold uppercase text-[#667085] px-1">{col.label} ({list.length})</h3>
+                <h3 className="text-2xs font-semibold text-[#667085] px-1">{col.label} ({list.length})</h3>
                 {loading && !data.tasks.length ? <Loading /> : list.length === 0 ? (
-                  <p className="text-[11px] text-[#98A2B3] px-1">Nothing here.</p>
+                  <p className="text-2xs text-[#667085] px-1">Nothing here.</p>
                 ) : list.map((t) => (
                   <div key={t.id} className="bg-white border border-[#E4E7EC] rounded-[6px] p-2.5 space-y-1.5 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-semibold text-[#101828]">{t.title}</p>
                       <Badge status={PRIORITY_BADGE[t.priority] ?? 'neutral'} size="sm">{t.priority}</Badge>
                     </div>
-                    <p className="text-[11px] text-[#667085]">
+                    <p className="text-2xs text-[#667085]">
                       {TASK_TYPE_LABEL[t.task_type] ?? humanize(t.task_type)}
                       {t.due_time ? <span className={overdue(t) ? 'text-[#B42318] font-semibold' : ''}> · due {t.due_time.slice(0, 5)}</span> : ''}
                       {t.location ? ` · ${t.location}` : ''}
                       {t.recurrence !== 'once' ? ` · repeats ${t.recurrence}` : ''}
                     </p>
-                    <p className="text-[11px] text-[#98A2B3]">From {SOURCE_LABEL[t.created_source] ?? humanize(t.created_source)}{t.created_by ? ` · ${name(t.created_by)}` : ''}</p>
+                    <p className="text-2xs text-[#667085]">From {SOURCE_LABEL[t.created_source] ?? humanize(t.created_source)}{t.created_by ? ` · ${name(t.created_by)}` : ''}</p>
                     {t.store_task_checklist?.length > 0 && (
                       <ul className="space-y-0.5">
                         {t.store_task_checklist.map((c) => (
@@ -180,7 +180,7 @@ export default function TasksPage() {
                             <label className="flex items-center gap-1.5">
                               <input type="checkbox" checked={c.is_done} disabled={t.status === 'done' || Boolean(busy)}
                                 onChange={() => run(`chk-${t.id}-${c.position}`, () => toggleChecklist(t.id, c, userId))} />
-                              <span className={c.is_done ? 'line-through text-[#98A2B3]' : ''}>{c.text}</span>
+                              <span className={c.is_done ? 'line-through text-[#667085]' : ''}>{c.text}</span>
                             </label>
                           </li>
                         ))}
@@ -189,12 +189,12 @@ export default function TasksPage() {
                     <div className="flex items-center justify-between gap-2 pt-1">
                       {isManager && t.status !== 'done' ? (
                         <select value={t.assignee_id ?? ''} onChange={(e) => run(`as-${t.id}`, () => assignTask(t.id, e.target.value || null))}
-                          className="text-[11px] border border-[#D0D5DD] rounded-[6px] px-1 py-0.5 max-w-[50%]" aria-label="Assignee">
+                          className="text-2xs border border-[#D0D5DD] rounded-[6px] px-1 py-0.5 max-w-[50%]" aria-label="Assignee">
                           <option value="">Unassigned</option>
                           {storePeople.map((p) => <option key={p.user_id} value={p.user_id}>{p.display_name}</option>)}
                         </select>
                       ) : (
-                        <span className="text-[11px] text-[#475467]">
+                        <span className="text-2xs text-[#475467]">
                           {t.status === 'done' ? `Done by ${name(t.completed_by) ?? '—'}${t.completed_at ? ` · ${formatAgo(t.completed_at)}` : ''}` : name(t.assignee_id) ?? 'Unassigned'}
                         </span>
                       )}
@@ -244,13 +244,13 @@ export default function TasksPage() {
                 const readByMe = m.store_message_receipts.some((r) => r.user_id === userId);
                 return (
                   <li key={m.id} className={`text-xs rounded-[6px] p-2 border ${m.is_pinned ? 'border-[#FEC84B] bg-[#FFFAEB]' : 'border-[#EAECF0]'}`}>
-                    <p className="text-[11px] text-[#667085] flex items-center gap-1">
+                    <p className="text-2xs text-[#667085] flex items-center gap-1">
                       {m.is_pinned && <Pin className="w-3 h-3" />}
                       <span className="font-semibold text-[#344054]">{name(m.author_id) ?? 'System'}</span> · {humanize(m.kind)} · {formatAgo(m.created_at)}
                     </p>
                     <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
-                    <div className="flex items-center justify-between mt-1.5 text-[11px]">
-                      <span className="text-[#98A2B3]">Read by {m.store_message_receipts.length}</span>
+                    <div className="flex items-center justify-between mt-1.5 text-2xs">
+                      <span className="text-[#667085]">Read by {m.store_message_receipts.length}</span>
                       <span className="flex gap-2">
                         {isManager && <button className="text-[#475467]" onClick={() => run(`pin-${m.id}`, () => setPinned(m.id, !m.is_pinned))}>{m.is_pinned ? 'Unpin' : 'Pin'}</button>}
                         {userId && !readByMe && m.author_id !== userId && (

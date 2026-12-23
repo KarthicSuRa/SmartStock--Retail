@@ -129,7 +129,7 @@ function StatusBadge({ label, tone, live = false }: { label: string; tone: Tone;
   const t = tones[tone];
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border ${t.wrap}`}
+      className={`inline-flex items-center gap-1 text-2xs font-bold px-2 py-0.5 rounded border ${t.wrap}`}
       title={live ? 'Derived from the latest persisted health signal' : 'No persisted health signal'}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${t.dot} ${live && tone === 'good' ? 'animate-ping' : ''}`} />
@@ -285,44 +285,44 @@ export default function IntegrationControlTowerPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 shadow-xl flex items-center justify-between">
+      <div className="op-card p-5 text-[#101828] flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-extrabold uppercase">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-[#344054] border border-emerald-500/30 text-xs font-semibold ">
               Operational Gateways Active
             </span>
-            <span className="text-xs text-slate-400">Enterprise Control Tower</span>
+            <span className="text-xs text-[#475467]">Enterprise Control Tower</span>
           </div>
-          <h1 className="text-2xl font-black tracking-tight mt-2">Integration Health &amp; Outbox Pipeline</h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <h1 className="text-2xl font-semibold tracking-tight mt-2">Integration Health &amp; Outbox Pipeline</h1>
+          <p className="text-xs text-[#475467] mt-1">
             Real-time feed health, SAP S/4HANA OData gateway status, and durable outbox telemetry.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/integrations/performance"
-            className="px-4 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 text-violet-200 text-xs font-bold transition flex items-center gap-2 border border-violet-400/30"
+            className="px-3 py-2 rounded-md bg-white hover:bg-[#F9FAFB] disabled:opacity-60 text-[#344054] text-xs font-semibold flex items-center gap-2 border border-[#D0D5DD]"
           >
             Performance Hillclimb
           </Link>
           <Link
             href="/admin/integrations/sap-guide"
-            className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 text-xs font-bold transition flex items-center gap-2 border border-emerald-400/30"
+            className="px-3 py-2 rounded-md bg-white hover:bg-[#F9FAFB] disabled:opacity-60 text-[#344054] text-xs font-semibold flex items-center gap-2 border border-[#D0D5DD]"
           >
             <BookOpen className="w-4 h-4" />
             SAP Connection Guide
           </Link>
           <Link
             href="/admin/integrations/onboarding"
-            className="px-4 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-100 text-xs font-bold transition flex items-center gap-2 border border-indigo-400/30"
+            className="px-3 py-2 rounded-md bg-white hover:bg-[#F9FAFB] disabled:opacity-60 text-[#344054] text-xs font-semibold flex items-center gap-2 border border-[#D0D5DD]"
           >
             Onboard SAP (Preflight)
           </Link>
           <button
             type="button"
             onClick={() => setShowSapForm((open) => !open)}
-            className="px-4 py-2 rounded-xl bg-blue-500/25 hover:bg-blue-500/35 text-blue-100 text-xs font-bold transition flex items-center gap-2 border border-blue-400/30"
+            className="px-3 py-2 rounded-md bg-white hover:bg-[#F9FAFB] disabled:opacity-60 text-[#344054] text-xs font-semibold flex items-center gap-2 border border-[#D0D5DD]"
           >
             <Settings2 className="w-4 h-4" />
             <span>{showSapForm ? 'Close SAP Config' : 'Configure SAP'}</span>
@@ -330,9 +330,9 @@ export default function IntegrationControlTowerPage() {
           <button
             onClick={() => void loadTelemetry()}
             disabled={probing}
-            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-60 text-white text-xs font-bold transition flex items-center gap-2 border border-white/10"
+            className="px-3 py-2 rounded-md bg-white hover:bg-[#F9FAFB] disabled:opacity-60 text-[#344054] text-xs font-semibold flex items-center gap-2 border border-[#D0D5DD]"
           >
-            <RefreshCw className={`w-4 h-4 ${probing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4  ${probing ? 'animate-spin' : ''}`} />
             <span>{probing ? 'Probing…' : 'Probe Gateways'}</span>
           </button>
         </div>
@@ -349,7 +349,7 @@ export default function IntegrationControlTowerPage() {
       )}
 
       {!tenantScoped && !loading && (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-2xs text-slate-500">
           No tenant claim could be resolved from the current session, so ERP configuration is read unscoped (first
           available row) and is not asserted to be tenant-specific.
         </p>
@@ -358,7 +358,7 @@ export default function IntegrationControlTowerPage() {
       {/* Systems Status Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* SAP ERP */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-xs">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-200">
@@ -367,7 +367,7 @@ export default function IntegrationControlTowerPage() {
               <div>
                 <h3 className="text-sm font-bold text-slate-900">SAP S/4HANA OData</h3>
                 <span
-                  className="text-[10px] text-slate-400 font-mono block"
+                  className="text-2xs text-slate-400 font-mono block"
                   title="Gateway client / adapter latency are not persisted in erp_configurations"
                 >
                   {erpConfig
@@ -411,7 +411,7 @@ export default function IntegrationControlTowerPage() {
         </div>
 
         {/* POS Ingestion */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-xs">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2.5 rounded-xl bg-purple-50 text-purple-600 border border-purple-200">
@@ -420,7 +420,7 @@ export default function IntegrationControlTowerPage() {
               <div>
                 <h3 className="text-sm font-bold text-slate-900">POS Stream Gateway</h3>
                 <span
-                  className="text-[10px] text-slate-400 font-mono block"
+                  className="text-2xs text-slate-400 font-mono block"
                   title="Active feeds are rows in pos_feed_health (migration 55), not a hard-coded register count"
                 >
                   {hasPosTelemetry
@@ -444,7 +444,7 @@ export default function IntegrationControlTowerPage() {
                   </span>
                 </div>
                 <div
-                  className="flex justify-between gap-2 text-[10px] text-slate-400"
+                  className="flex justify-between gap-2 text-2xs text-slate-400"
                   title="events_today and feed_confidence from pos_feed_health"
                 >
                   <span>{eventsToday} events today</span>
@@ -463,7 +463,7 @@ export default function IntegrationControlTowerPage() {
         </div>
 
         {/* PWA Mobile Offline Queue */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-xs">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="p-2.5 rounded-xl bg-amber-50 text-amber-600 border border-amber-200">
@@ -472,7 +472,7 @@ export default function IntegrationControlTowerPage() {
               <div>
                 <h3 className="text-sm font-bold text-slate-900">PWA Offline Sync</h3>
                 <span
-                  className="text-[10px] text-slate-400 font-mono block"
+                  className="text-2xs text-slate-400 font-mono block"
                   title="IndexedDB queue state lives in each browser and is not written to any Supabase table"
                 >
                   No telemetry available
@@ -498,14 +498,14 @@ export default function IntegrationControlTowerPage() {
       {showSapForm && <SapConnectionForm onSaved={loadTelemetry} />}
 
       {/* Outbox Pipeline Status */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-xs">
-        <div className="flex items-center gap-2">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
           <Database className="w-4 h-4 text-slate-500" />
-          <h2 className="text-sm font-black uppercase tracking-wider text-slate-800">
+          <h2 className="text-sm font-black text-slate-800">
             Durable Integration Outbox State
           </h2>
         </div>
-        <p className="text-[11px] text-slate-500 -mt-2">
+        <p className="text-2xs text-slate-500 -mt-2">
           Live counts by <span className="font-mono">integration_outbox.status</span>
           {tenantScoped ? ' (scoped to the resolved tenant)' : ' (no tenant claim resolved)'}.
         </p>
@@ -517,7 +517,7 @@ export default function IntegrationControlTowerPage() {
               className="p-4 rounded-xl bg-slate-50 border border-slate-200"
               title={kpi.hint}
             >
-              <span className="text-slate-400 block text-[10px] uppercase font-bold">{kpi.label}</span>
+              <span className="text-slate-400 block text-2xs font-bold">{kpi.label}</span>
               <span className={`text-2xl font-extrabold ${kpi.accent}`}>
                 {loading ? '…' : kpi.value === null ? '—' : kpi.value}
               </span>

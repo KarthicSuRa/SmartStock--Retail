@@ -49,7 +49,7 @@ export const IntegrationHealthRow: React.FC<IntegrationHealthRowProps> = ({
             {integration.status}
           </Badge>
           {integration.isShadowMode && (
-            <span className="text-[10px] font-mono font-semibold px-1.5 py-0.2 rounded bg-[#F2F4F7] text-[#475467] border border-[#D0D5DD]">
+            <span className="text-2xs font-mono font-semibold px-1.5 py-0.2 rounded bg-[#F2F4F7] text-[#475467] border border-[#D0D5DD]">
               SHADOW MODE
             </span>
           )}

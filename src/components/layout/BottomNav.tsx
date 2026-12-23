@@ -42,12 +42,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({ role, className = '' }) =>
             <div className="relative">
               <Icon className={`w-5 h-5 ${active ? 'text-[#14706B]' : 'text-[#667085]'}`} />
               {badge && (
-                <span className="absolute -top-1 -right-2 bg-[#D92D20] text-white text-[9px] font-mono font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                <span className="absolute -top-1 -right-2 bg-[#D92D20] text-white text-2xs font-mono font-bold rounded-full w-4 h-4 flex items-center justify-center">
                   {badge}
                 </span>
               )}
             </div>
-            <span className="text-[11px]">{label}</span>
+            <span className="text-2xs">{label}</span>
           </Link>
         );
       })}

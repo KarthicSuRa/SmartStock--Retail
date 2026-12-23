@@ -94,15 +94,15 @@ export default function StoreHierarchyPage() {
                   {s.manager_name && <p className="text-xs text-[#667085]">Manager: {s.manager_name}</p>}
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="bg-[#F9FAFB] rounded p-1.5"><div className="font-mono font-bold">{st?.skus ?? 0}</div><div className="text-[10px] text-[#667085]">SKUs</div></div>
-                  <div className="bg-[#F9FAFB] rounded p-1.5"><div className={`font-mono font-bold ${st?.out ? 'text-[#B42318]' : ''}`}>{st?.out ?? 0}</div><div className="text-[10px] text-[#667085]">out of stock</div></div>
-                  <div className="bg-[#F9FAFB] rounded p-1.5"><div className="font-mono font-bold">{st?.last ? formatAgo(st.last) : '—'}</div><div className="text-[10px] text-[#667085]">last movement</div></div>
+                  <div className="bg-[#F9FAFB] rounded p-1.5"><div className="font-mono font-bold">{st?.skus ?? 0}</div><div className="text-2xs text-[#667085]">SKUs</div></div>
+                  <div className="bg-[#F9FAFB] rounded p-1.5"><div className={`font-mono font-bold ${st?.out ? 'text-[#B42318]' : ''}`}>{st?.out ?? 0}</div><div className="text-2xs text-[#667085]">out of stock</div></div>
+                  <div className="bg-[#F9FAFB] rounded p-1.5"><div className="font-mono font-bold">{st?.last ? formatAgo(st.last) : '—'}</div><div className="text-2xs text-[#667085]">last movement</div></div>
                 </div>
                 {canEdit && s.sap_plant_code && (() => {
                   const o = opening[s.id];
                   return (
                     <div className="space-y-2 pt-2 border-t border-[#EAECF0]">
-                      <span className="text-[11px] font-semibold text-[#667085] block uppercase tracking-wider">Opening stock</span>
+                      <span className="text-2xs font-semibold text-[#667085] block ">Opening stock</span>
                       {!o?.preview && (
                         <button type="button" disabled={o?.busy} onClick={() => runOpeningStock(s.id, true)}
                           className="text-xs font-semibold px-3 py-1.5 rounded border border-[#14706B] text-[#14706B] hover:bg-[#E8F4F3] disabled:opacity-50">
@@ -133,7 +133,7 @@ export default function StoreHierarchyPage() {
                   );
                 })()}
                 <div className="space-y-1 pt-2 border-t border-[#EAECF0]">
-                  <span className="text-[11px] font-semibold text-[#667085] block uppercase tracking-wider">Storage locations</span>
+                  <span className="text-2xs font-semibold text-[#667085] block ">Storage locations</span>
                   {locs.length === 0 ? <p className="text-xs text-[#667085]">None set up.</p> : locs.map((l) => (
                     <div key={l.code} className="text-xs font-mono text-[#344054] bg-[#F9FAFB] px-2 py-1 rounded border border-[#EAECF0]">{l.code} · {l.name}</div>
                   ))}

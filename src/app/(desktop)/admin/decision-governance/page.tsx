@@ -42,7 +42,7 @@ export default function DecisionGovernancePage() {
       <div className="op-card bg-white p-5 space-y-3">
         <h2 className="text-sm font-bold text-[#101828]">Signal quality</h2>
         <ErrorBanner error={forecast.error ?? confidence.error} />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
           <Stat label="Forecasts measured (30 days)" value={f ? f.measured.toLocaleString() : '—'} />
           <Stat label="Median forecast error (WAPE)" value={f?.medianWapePct != null ? `${f.medianWapePct.toFixed(1)}%` : '—'} />
           <Stat label="Mean bias" value={f?.meanBiasPct != null ? `${f.meanBiasPct > 0 ? '+' : ''}${f.meanBiasPct.toFixed(1)}%` : '—'} />

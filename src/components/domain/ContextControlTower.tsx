@@ -85,10 +85,10 @@ export const ContextControlTower: React.FC<{ className?: string }> = ({ classNam
                   <span className="text-xs font-semibold text-[#101828] flex items-center gap-1.5"><Icon className="w-4 h-4 text-[#14706B]" /> {h.source_name}</span>
                   <Badge status={st === 'HEALTHY' ? 'healthy' : st === 'STALE' ? 'warning' : 'critical'} size="sm">{st}</Badge>
                 </div>
-                <p className="text-[11px] text-[#667085]">{h.category}</p>
-                <p className="text-[11px] text-[#475467]">Last success: <b>{formatAgo(h.last_success_at)}</b>{h.freshness_sla_minutes ? ` (SLA ${h.freshness_sla_minutes} min)` : ''}</p>
-                <p className="text-[11px] text-[#475467]">Rows written last run: <b className="font-mono">{h.rows_written ?? 0}</b> · errors 24h: <b className="font-mono">{h.error_count_24h ?? 0}</b></p>
-                {h.last_error && st !== 'HEALTHY' && <p className="text-[11px] text-[#B42318] break-words">{h.last_error}</p>}
+                <p className="text-2xs text-[#667085]">{h.category}</p>
+                <p className="text-2xs text-[#475467]">Last success: <b>{formatAgo(h.last_success_at)}</b>{h.freshness_sla_minutes ? ` (SLA ${h.freshness_sla_minutes} min)` : ''}</p>
+                <p className="text-2xs text-[#475467]">Rows written last run: <b className="font-mono">{h.rows_written ?? 0}</b> · errors 24h: <b className="font-mono">{h.error_count_24h ?? 0}</b></p>
+                {h.last_error && st !== 'HEALTHY' && <p className="text-2xs text-[#B42318] break-words">{h.last_error}</p>}
               </div>
             );
           })}
@@ -97,7 +97,7 @@ export const ContextControlTower: React.FC<{ className?: string }> = ({ classNam
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475467]">Weather forecast coverage</h3>
+          <h3 className="text-xs font-semibold text-[#475467]">Weather forecast coverage</h3>
           <ul className="text-xs divide-y divide-[#F2F4F7] border border-[#EAECF0] rounded">
             {weatherByStore.map((s) => (
               <li key={s.id} className="px-2 py-1.5 flex justify-between gap-2"><span>{s.name}</span><span className={`font-mono ${s.days === 0 ? 'text-[#B42318]' : 'text-[#667085]'}`}>{s.days} days{s.fetched ? ` · ${formatAgo(s.fetched)}` : ''}</span></li>
@@ -106,7 +106,7 @@ export const ContextControlTower: React.FC<{ className?: string }> = ({ classNam
           </ul>
         </div>
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475467]">Calendar, next 30 days ({calendar.length})</h3>
+          <h3 className="text-xs font-semibold text-[#475467]">Calendar, next 30 days ({calendar.length})</h3>
           <ul className="text-xs divide-y divide-[#F2F4F7] border border-[#EAECF0] rounded">
             {calendar.slice(0, 12).map((c, i) => (
               <li key={i} className="px-2 py-1.5 flex justify-between gap-2"><span>{c.event_name}{c.is_store_closed ? ' (stores closed)' : ''}</span><span className="font-mono text-[#667085]">{c.start_date}</span></li>
@@ -115,10 +115,10 @@ export const ContextControlTower: React.FC<{ className?: string }> = ({ classNam
           </ul>
         </div>
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-[#475467]">Local events, next 30 days ({local.length})</h3>
+          <h3 className="text-xs font-semibold text-[#475467]">Local events, next 30 days ({local.length})</h3>
           <ul className="text-xs divide-y divide-[#F2F4F7] border border-[#EAECF0] rounded">
             {local.slice(0, 12).map((e, i) => (
-              <li key={i} className="px-2 py-1.5"><div className="flex justify-between gap-2"><span>{e.event_name}</span><span className="font-mono text-[#667085]">{e.start_time.slice(0, 10)}</span></div><div className="text-[10px] text-[#667085]">{storeName(e.store_id)}{e.venue_name ? ` · ${e.venue_name}` : ''}{e.expected_attendance ? ` · ${Number(e.expected_attendance).toLocaleString()} expected` : ''}</div></li>
+              <li key={i} className="px-2 py-1.5"><div className="flex justify-between gap-2"><span>{e.event_name}</span><span className="font-mono text-[#667085]">{e.start_time.slice(0, 10)}</span></div><div className="text-2xs text-[#667085]">{storeName(e.store_id)}{e.venue_name ? ` · ${e.venue_name}` : ''}{e.expected_attendance ? ` · ${Number(e.expected_attendance).toLocaleString()} expected` : ''}</div></li>
             ))}
             {local.length === 0 && <li className="px-2 py-1.5 text-[#667085]">No local events loaded.</li>}
           </ul>

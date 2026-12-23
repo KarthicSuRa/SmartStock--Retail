@@ -80,7 +80,7 @@ export const ActionImpactModal: React.FC<ActionImpactModalProps> = ({
             </div>
           </div>
 
-          <button onClick={onClose} className="text-[#98A2B3] hover:text-[#344054]">
+          <button onClick={onClose} className="text-[#667085] hover:text-[#344054]">
             <X className="w-4 h-4" />
           </button>
         </div>

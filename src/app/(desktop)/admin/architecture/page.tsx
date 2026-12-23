@@ -112,7 +112,7 @@ export default function ArchitecturePage() {
 
       {/* Layer diagram */}
       <div className="op-card bg-white p-4 sm:p-5 space-y-2">
-        <h2 className="text-xs font-semibold text-[#101828] uppercase tracking-wider mb-2">Solution layers & data flow</h2>
+        <h2 className="text-xs font-semibold text-[#101828] mb-2">Solution layers & data flow</h2>
         {LAYERS.map((layer, i) => {
           const Icon = layer.icon;
           return (
@@ -123,16 +123,16 @@ export default function ArchitecturePage() {
                   {layer.items.map((it) => (
                     <div key={it.t} className="rounded-lg bg-white border border-[#EAECF0] p-2.5">
                       <div className="text-xs font-semibold text-[#101828]">{it.t}</div>
-                      <div className="text-[11px] text-[#475467] leading-snug">{it.d}</div>
+                      <div className="text-2xs text-[#475467] leading-snug">{it.d}</div>
                     </div>
                   ))}
                 </div>
               </div>
-              {i < LAYERS.length - 1 && <div className="flex justify-center text-[#98A2B3]"><ArrowDown className="w-4 h-4" /></div>}
+              {i < LAYERS.length - 1 && <div className="flex justify-center text-[#667085]"><ArrowDown className="w-4 h-4" /></div>}
             </React.Fragment>
           );
         })}
-        <p className="text-[11px] text-[#667085] pt-1">
+        <p className="text-2xs text-[#667085] pt-1">
           Flow: POS sale / floor scan → Edge Function (validate, dedupe) → <span className="font-mono">inventory_events</span> → projection worker → <span className="font-mono">inventory_position</span> → Realtime to UI → reorder engine → <span className="font-mono">integration_outbox</span> → SAP S/4HANA. Every step writes to <span className="font-mono">transaction_log</span>; every user action to <span className="font-mono">audit_log</span>.
         </p>
       </div>
@@ -141,7 +141,7 @@ export default function ArchitecturePage() {
       <div className="op-card bg-white overflow-hidden">
         <div className="p-4 border-b border-[#EAECF0] flex items-center gap-2">
           <HardDrive className="w-4 h-4 text-[#14706B]" />
-          <h2 className="text-xs font-semibold text-[#101828] uppercase tracking-wider">Database schema domains ({SCHEMA.length})</h2>
+          <h2 className="text-xs font-semibold text-[#101828] ">Database schema domains ({SCHEMA.length})</h2>
         </div>
         <ul className="divide-y divide-[#EAECF0]">
           {SCHEMA.map((s) => (
@@ -149,13 +149,13 @@ export default function ArchitecturePage() {
               <button onClick={() => setOpen(open === s.domain ? null : s.domain)} className="w-full text-start px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 hover:bg-[#F9FAFB]" aria-expanded={open === s.domain}>
                 <span>
                   <span className="text-xs font-semibold text-[#101828]">{s.domain}</span>
-                  <span className="block text-[11px] text-[#667085]">{s.purpose}</span>
+                  <span className="block text-2xs text-[#667085]">{s.purpose}</span>
                 </span>
-                <span className="text-[10px] font-mono text-[#475467]">{s.tables.length} tables · migration {s.migration}</span>
+                <span className="text-2xs font-mono text-[#475467]">{s.tables.length} tables · migration {s.migration}</span>
               </button>
               {open === s.domain && (
                 <div className="px-4 pb-3 flex flex-wrap gap-1.5">
-                  {s.tables.map((tb) => <span key={tb} className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#E8F4F3] text-[#14706B]">{tb}</span>)}
+                  {s.tables.map((tb) => <span key={tb} className="text-2xs font-mono px-2 py-0.5 rounded bg-[#E8F4F3] text-[#14706B]">{tb}</span>)}
                 </div>
               )}
             </li>
@@ -167,7 +167,7 @@ export default function ArchitecturePage() {
       <div className="op-card bg-white overflow-hidden">
         <div className="p-4 border-b border-[#EAECF0] flex items-center gap-2">
           <Cloud className="w-4 h-4 text-[#14706B]" />
-          <h2 className="text-xs font-semibold text-[#101828] uppercase tracking-wider">Key architecture decisions</h2>
+          <h2 className="text-xs font-semibold text-[#101828] ">Key architecture decisions</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs min-w-[640px]">
@@ -191,7 +191,7 @@ export default function ArchitecturePage() {
         </div>
       </div>
 
-      <p className="text-[11px] text-[#667085] flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5" /> Full write-up: <span className="font-mono">docs/DATABASE_ARCHITECTURE.md</span></p>
+      <p className="text-2xs text-[#667085] flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5" /> Full write-up: <span className="font-mono">docs/DATABASE_ARCHITECTURE.md</span></p>
     </div>
   );
 }

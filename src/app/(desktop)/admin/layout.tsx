@@ -41,7 +41,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <Link
                 key={href}
                 href={href}
-                className={`px-3 py-1.5 rounded-[6px] text-xs font-medium transition-colors flex items-center gap-2 ${
+                className={`px-3 py-1.5 rounded-[6px] text-xs font-medium transition-colors flex shrink-0 whitespace-nowrap items-center gap-2 ${
                   active
                     ? 'bg-[#14706B] text-white font-semibold'
                     : 'text-[#475467] hover:bg-[#F2F4F7] hover:text-[#101828]'

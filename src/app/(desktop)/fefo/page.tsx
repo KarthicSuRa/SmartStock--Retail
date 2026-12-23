@@ -50,10 +50,10 @@ export default function DesktopFefoPage() {
       )}
 
       {/* Banner (White Theme) */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs flex flex-col md:flex-row justify-between items-center gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs flex flex-col md:flex-row justify-between items-center gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-50 text-purple-700 border border-purple-200 uppercase tracking-wider">
+            <span className="px-2.5 py-0.5 rounded-full text-2xs font-extrabold bg-purple-50 text-purple-700 border border-purple-200 ">
               FEFO Multi-Echelon Algorithm
             </span>
           </div>
@@ -63,13 +63,13 @@ export default function DesktopFefoPage() {
           </p>
         </div>
 
-        <div className="px-4 py-2 bg-purple-50 border border-purple-200 text-purple-700 rounded-2xl font-mono text-xs font-bold">
+        <div className="px-4 py-2 bg-purple-50 border border-purple-200 text-purple-700 rounded-xl font-mono text-xs font-bold">
           {fefoItems.length} Batches at Risk
         </div>
       </div>
 
       {loading && (
-        <div className="flex items-center justify-center py-20 text-slate-500 text-sm gap-3 bg-white rounded-2xl border border-slate-200 shadow-xs">
+        <div className="flex items-center justify-center py-20 text-slate-500 text-sm gap-3 bg-white rounded-xl border border-slate-200 shadow-xs">
           <RefreshCw className="w-5 h-5 animate-spin text-purple-600" />
           <span>Running FEFO expiry risk model against active store batches...</span>
         </div>
@@ -77,7 +77,7 @@ export default function DesktopFefoPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {fefoItems.map(item => (
-          <div key={item.batch_id ?? item.sku + item.batch_number} className="bg-white border border-slate-200 rounded-2xl p-2 shadow-xs">
+          <div key={item.batch_id ?? item.sku + item.batch_number} className="bg-white border border-slate-200 rounded-xl p-2 shadow-xs">
             <FefoActionCard
               item={item}
               onTransfer={(targetStoreId, qty) => handleTransfer(item.sku, targetStoreId, qty)}

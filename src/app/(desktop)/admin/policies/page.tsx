@@ -58,7 +58,7 @@ export default function PoliciesPage() {
             {cfg.length === 0 ? (
               <p className="text-xs text-[#667085]">No item has its own settings yet, so every item uses the standard rules: 95% service level, 7-day review period, 7-day lead time, 20% lead-time variability, minimum stock confidence 70, no automatic ordering.</p>
             ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
                 <Stat label="Items with own settings" value={cfg.length.toLocaleString()} />
                 <Stat label="Auto-reorder on" value={cfg.filter((c) => c.auto_reorder).length.toLocaleString()} />
                 <Stat label="Critical auto-release on" value={cfg.filter((c) => c.auto_release_critical).length.toLocaleString()} />

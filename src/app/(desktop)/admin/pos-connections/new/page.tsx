@@ -90,7 +90,7 @@ export default function POSMappingStudioPage() {
                   }`}
                 >
                   <p className="text-xs font-semibold text-[#101828]">{v.name}</p>
-                  <p className="text-[11px] text-[#667085]">{v.type}</p>
+                  <p className="text-2xs text-[#667085]">{v.type}</p>
                 </div>
               ))}
             </div>
@@ -118,7 +118,7 @@ export default function POSMappingStudioPage() {
 
             {/* Live Preview */}
             <div className="p-3 bg-[#E8F4F3] border border-[#14706B]/20 rounded-[6px] text-xs font-mono text-[#101828]">
-              <span className="text-[10px] font-sans uppercase font-bold text-[#14706B] block">Live Canonical Preview</span>
+              <span className="text-2xs font-sans font-bold text-[#14706B] block">Live Canonical Preview</span>
               SALE · Store 1001 · SKU AP-PRO-USB-C · Qty: -2 · Timestamp: 2026-08-22T10:00:00Z
             </div>
           </div>

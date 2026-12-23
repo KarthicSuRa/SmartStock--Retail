@@ -85,11 +85,11 @@ export function CountTaskList({ onSelectTask }: { onSelectTask?: (task: CountTas
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1">
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${task.abc_class === 'A' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
+                <span className={`px-2 py-0.5 rounded text-2xs font-bold ${task.abc_class === 'A' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-600'}`}>
                   {task.abc_class}-Item
                 </span>
                 {task.days_since_last_count > 30 && (
-                  <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded flex items-center">
+                  <span className="text-2xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded flex items-center">
                     <Clock className="w-3 h-3 mr-1" />
                     {task.days_since_last_count}d overdue
                   </span>

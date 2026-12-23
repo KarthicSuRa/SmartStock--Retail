@@ -153,7 +153,7 @@ export default function FloorCountPage() {
           </button>
           <div className="text-right">
             <span className="text-xs font-bold text-slate-900">{completedSkus.size}/{countTasks.length}</span>
-            <p className="text-[10px] text-slate-400">Done</p>
+            <p className="text-2xs text-slate-400">Done</p>
           </div>
         </div>
       </header>
@@ -194,7 +194,7 @@ export default function FloorCountPage() {
         )}
 
         {remaining.length === 0 && countTasks.length > 0 && (
-          <div className="text-center py-10 bg-emerald-50 border border-emerald-200 rounded-2xl">
+          <div className="text-center py-10 bg-emerald-50 border border-emerald-200 rounded-xl">
             <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto mb-3" />
             <p className="font-bold text-emerald-800 text-lg">All counts complete!</p>
             <p className="text-sm text-emerald-600">Counts recorded. Stock changes only after a manager approves a count task.</p>
@@ -202,17 +202,17 @@ export default function FloorCountPage() {
         )}
 
         {remaining.map(task => (
-          <div key={task.sku} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <div key={task.sku} className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
                   {task.abc_class && (
-                  <span className={`px-2 py-0.5 text-[10px] font-bold rounded ${task.abc_class === 'A' ? 'bg-rose-100 text-rose-800' : task.abc_class === 'B' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                  <span className={`px-2 py-0.5 text-2xs font-bold rounded ${task.abc_class === 'A' ? 'bg-rose-100 text-rose-800' : task.abc_class === 'B' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
                     Class {task.abc_class}
                   </span>
                   )}
                   {task.days_since_last_count != null && task.days_since_last_count > 30 && (
-                    <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
+                    <span className="text-2xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
                       ⏱ {task.days_since_last_count}d overdue
                     </span>
                   )}
@@ -222,14 +222,14 @@ export default function FloorCountPage() {
                 <p className="text-xs text-blue-600 font-medium mt-0.5">{task.reason}</p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-[10px] text-slate-400 uppercase font-semibold">System</p>
+                <p className="text-2xs text-slate-400 font-semibold">System</p>
                 <p className="text-lg font-extrabold text-slate-900 font-mono">{task.current_stock}</p>
               </div>
             </div>
 
             {activeCountSku === task.sku ? (
               <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
-                <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">Enter Physical Count:</p>
+                <p className="text-xs font-bold text-slate-600 ">Enter Physical Count:</p>
                 <div className="flex items-center gap-3">
                   <button onClick={() => setPhysicalQty(Math.max(0, physicalQty - 1))}
                     className="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 text-xl font-bold">−</button>

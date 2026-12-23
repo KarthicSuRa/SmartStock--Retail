@@ -137,7 +137,7 @@ export default function BackstorePage() {
       <ErrorBanner error={error} onRetry={refresh} />
       {!loading && enabled && !data.plant && <p className="text-xs text-[#B54708]">This store has no SAP plant code; bins are kept per plant. Set it under Admin → Stores.</p>}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
         <Stat label="Products mapped" value={data.maps.length} />
         <Stat label="Shelves to refill" value={counts.refill} tone={counts.refill ? 'warning' : 'good'} />
         <Stat label="Low shelf, empty bin" value={counts.empty} tone={counts.empty ? 'critical' : 'good'} hint="Needs ordering" />
@@ -146,7 +146,7 @@ export default function BackstorePage() {
 
       <div className="flex flex-wrap gap-1.5">
         {([['products', `Products (${data.maps.length})`], ['bins', `Bins (${data.bins.length})`], ['moves', 'Recent moves']] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${tab === k ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}>{l}</button>
+          <button key={k} onClick={() => setTab(k)} className={`px-3 py-1 rounded-full text-2xs font-semibold border ${tab === k ? 'bg-[#14706B] text-white border-[#14706B]' : 'bg-white text-[#475467] border-[#D0D5DD]'}`}>{l}</button>
         ))}
       </div>
 
@@ -155,7 +155,7 @@ export default function BackstorePage() {
           title={
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#98A2B3] absolute left-2 top-2" />
+                <Search className="w-3.5 h-3.5 text-[#667085] absolute left-2 top-2" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="SKU, name, shelf or bin" className={`${input} pl-7 w-52`} />
               </div>
               <select value={filter} onChange={(e) => setFilter(e.target.value as 'all' | Status)} className={input} aria-label="Status">
@@ -189,7 +189,7 @@ export default function BackstorePage() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="text-left text-[11px] uppercase text-[#667085] border-b border-[#EAECF0]">
+                  <tr className="text-left text-2xs text-[#667085] border-b border-[#EAECF0]">
                     <th className="py-2 pr-3">Product</th><th className="py-2 pr-3">Shelf</th><th className="py-2 pr-3 text-right">On shelf / min / cap</th>
                     <th className="py-2 pr-3">Bin</th><th className="py-2 pr-3 text-right">In bin</th><th className="py-2 pr-3">Status</th><th className="py-2" />
                   </tr>
@@ -199,7 +199,7 @@ export default function BackstorePage() {
                     const s = statusOf(m);
                     return (
                       <tr key={m.sku}>
-                        <td className="py-2 pr-3"><p className="font-semibold">{data.names.get(m.sku) ?? m.sku}</p><p className="font-mono text-[11px] text-[#667085]">{m.sku}</p></td>
+                        <td className="py-2 pr-3"><p className="font-semibold">{data.names.get(m.sku) ?? m.sku}</p><p className="font-mono text-2xs text-[#667085]">{m.sku}</p></td>
                         <td className="py-2 pr-3 font-mono">{m.shelf_location}</td>
                         <td className="py-2 pr-3 text-right font-mono">{m.shelf_qty} / {m.min_shelf_qty} / {m.shelf_capacity} {m.uom}</td>
                         <td className="py-2 pr-3 font-mono">{m.bin_code}</td>
@@ -238,10 +238,10 @@ export default function BackstorePage() {
                 return (
                   <div key={b.bin_code} className={`border rounded-[6px] p-2 text-xs ${b.is_blocked ? 'bg-[#F2F4F7] border-[#D0D5DD]' : 'bg-white border-[#E4E7EC]'}`}>
                     <p className="font-mono font-semibold">{b.bin_code}</p>
-                    <p className="text-[11px] text-[#667085]">{b.zone}</p>
+                    <p className="text-2xs text-[#667085]">{b.zone}</p>
                     <div className="h-1.5 bg-[#F2F4F7] rounded mt-1.5"><div className={`h-1.5 rounded ${pct > 90 ? 'bg-[#D92D20]' : 'bg-[#14706B]'}`} style={{ width: `${pct}%` }} /></div>
-                    <p className="text-[11px] font-mono mt-1">{used} / {b.capacity_units}</p>
-                    <button className="text-[11px] text-[#475467] underline mt-1" onClick={() => toggleBlock(b)}>{b.is_blocked ? 'Unblock' : 'Block'}</button>
+                    <p className="text-2xs font-mono mt-1">{used} / {b.capacity_units}</p>
+                    <button className="text-2xs text-[#475467] underline mt-1" onClick={() => toggleBlock(b)}>{b.is_blocked ? 'Unblock' : 'Block'}</button>
                   </div>
                 );
               })}

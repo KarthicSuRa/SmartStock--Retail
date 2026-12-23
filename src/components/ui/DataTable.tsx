@@ -99,7 +99,7 @@ export function DataTable<T extends Record<string, any>>({
                     >
                       <span>{col.header}</span>
                       {col.sortable && (
-                        <span className="text-[#98A2B3]">
+                        <span className="text-[#667085]">
                           {isSorted ? (
                             sortDir === 'asc' ? (
                               <ArrowUp className="w-3 h-3 text-[#14706B]" />

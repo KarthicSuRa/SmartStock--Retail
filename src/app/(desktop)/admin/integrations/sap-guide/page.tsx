@@ -97,8 +97,8 @@ const CHECKLIST_KEY = 'smartstock.sap-guide.checklist.v1';
 
 function Section({ id, title, icon: Icon, children }: { id: string; title: string; icon: React.ElementType; children: React.ReactNode }) {
   return (
-    <section id={id} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-xs scroll-mt-6">
-      <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-slate-900">
+    <section id={id} className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-xs scroll-mt-6">
+      <h2 className="flex items-center gap-2 text-sm font-black text-slate-900">
         <Icon className="w-4 h-4 text-blue-600" /> {title}
       </h2>
       {children}
@@ -110,7 +110,7 @@ function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200">
       <table className="w-full text-xs">
-        <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wider text-slate-500">
+        <thead className="bg-slate-50 text-left text-2xs text-slate-500">
           <tr>{head.map((h) => <th key={h} className="px-3 py-2 font-bold">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -165,16 +165,16 @@ export default function SapConnectionGuidePage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white rounded-3xl p-6 shadow-xl">
-        <Link href="/admin/integrations" className="text-xs text-slate-300 hover:text-white inline-flex items-center gap-1">
+      <div className="op-card p-5 text-[#101828]">
+        <Link href="/admin/integrations" className="text-xs text-[#475467] hover:text-white inline-flex items-center gap-1">
           <ArrowLeft className="w-3.5 h-3.5" /> Integration Control Tower
         </Link>
-        <h1 className="text-2xl font-black tracking-tight mt-2">Connect SmartStock to SAP</h1>
-        <p className="text-xs text-slate-300 mt-1 max-w-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight mt-2">Connect SmartStock to SAP</h1>
+        <p className="text-xs text-[#475467] mt-1 max-w-3xl">
           What the SAP team sets up, how SmartStock logs on, what it reads and writes, and how to validate the
           connection step by step. Written for SAP Basis, security and the SmartStock administrator.
         </p>
-        <p className="text-[11px] text-emerald-300 mt-3 font-semibold">
+        <p className="text-2xs text-[#344054] mt-3 font-semibold">
           Validation progress: {completed} / {STEPS.length} steps
         </p>
       </div>
@@ -276,7 +276,7 @@ export default function SapConnectionGuidePage() {
             <Table
               head={['Integration', 'Direction', 'What', 'Started from', 'Writes to SAP']}
               rows={SAP_INTEGRATIONS.map((i) => [
-                <span key="n"><span className="font-semibold">{i.name}</span><br /><span className="font-mono text-[10px] text-slate-400">{i.fn}</span></span>,
+                <span key="n"><span className="font-semibold">{i.name}</span><br /><span className="font-mono text-2xs text-slate-400">{i.fn}</span></span>,
                 i.direction,
                 i.what,
                 i.trigger,
@@ -290,7 +290,7 @@ export default function SapConnectionGuidePage() {
           </Section>
 
           <section id="configure" className="space-y-3 scroll-mt-6">
-            <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wider text-slate-900 px-1">
+            <h2 className="flex items-center gap-2 text-sm font-black text-slate-900 px-1">
               <Wrench className="w-4 h-4 text-blue-600" /> Enter the connection
             </h2>
             <SapConnectionForm />
@@ -313,7 +313,7 @@ export default function SapConnectionGuidePage() {
                         <p className="font-bold text-slate-900">{index + 1}. {step.title}</p>
                         <p className="text-slate-600 mt-0.5 break-words">{step.detail}</p>
                         {result && (
-                          <p className={`mt-2 font-mono text-[11px] rounded-lg px-2 py-1 break-words ${result.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+                          <p className={`mt-2 font-mono text-2xs rounded-lg px-2 py-1 break-words ${result.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
                             {result.text}
                           </p>
                         )}

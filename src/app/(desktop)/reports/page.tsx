@@ -93,8 +93,8 @@ async function buildReport(active: string, stores: StoreRef[], storeIds: string[
         columns: cols([['date', 'Date'], ...active.map((s) => [s, `${storeName(s)} (EUR)`] as [string, string]), ['total', 'Net sales (EUR)'], ['tx', 'Sales transactions'], ['basket', 'Avg basket (EUR)']]),
         chart: active.length === 0 ? null : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div><h4 className="text-[11px] font-semibold text-[#475467] mb-1">Net sales per store (EUR)</h4><LineChart ariaLabel="Net sales per store" labels={labels} series={active.map((s) => ({ name: storeName(s), values: days.map((d) => round(sales.get(`${s}|${d}`) ?? 0)) }))} /></div>
-            <div><h4 className="text-[11px] font-semibold text-[#475467] mb-1">Sales transactions per day</h4><LineChart ariaLabel="Sales transactions per day" labels={labels} series={[{ name: 'Transactions', values: rows.map((r) => r.tx as number) }]} /></div>
+            <div><h4 className="text-2xs font-semibold text-[#475467] mb-1">Net sales per store (EUR)</h4><LineChart ariaLabel="Net sales per store" labels={labels} series={active.map((s) => ({ name: storeName(s), values: days.map((d) => round(sales.get(`${s}|${d}`) ?? 0)) }))} /></div>
+            <div><h4 className="text-2xs font-semibold text-[#475467] mb-1">Sales transactions per day</h4><LineChart ariaLabel="Sales transactions per day" labels={labels} series={[{ name: 'Transactions', values: rows.map((r) => r.tx as number) }]} /></div>
           </div>
         ),
         summary: [
@@ -126,8 +126,8 @@ async function buildReport(active: string, stores: StoreRef[], storeIds: string[
         columns: cols([['group', 'Material group'], ['skus', 'SKUs'], ['out', 'SKUs out of stock'], ['stock', 'Stock value at cost (EUR)'], ['demand', 'Daily demand at cost (EUR)'], ['cover', 'Days of cover']]),
         chart: rows.length === 0 ? null : (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-            <div className="lg:col-span-3"><h4 className="text-[11px] font-semibold text-[#475467] mb-1">Top material groups by daily demand (EUR at cost)</h4><BarChart ariaLabel="Material groups by daily demand" labels={top.map((r) => String(r.group))} series={[{ name: 'Daily demand', values: top.map((r) => r.demand as number) }]} /></div>
-            <div className="lg:col-span-2"><h4 className="text-[11px] font-semibold text-[#475467] mb-2">Stock value share</h4><DonutChart ariaLabel="Stock value share by material group" centerLabel="EUR stock" slices={top.map((r) => ({ name: String(r.group), value: r.stock as number }))} /></div>
+            <div className="lg:col-span-3"><h4 className="text-2xs font-semibold text-[#475467] mb-1">Top material groups by daily demand (EUR at cost)</h4><BarChart ariaLabel="Material groups by daily demand" labels={top.map((r) => String(r.group))} series={[{ name: 'Daily demand', values: top.map((r) => r.demand as number) }]} /></div>
+            <div className="lg:col-span-2"><h4 className="text-2xs font-semibold text-[#475467] mb-2">Stock value share</h4><DonutChart ariaLabel="Stock value share by material group" centerLabel="EUR stock" slices={top.map((r) => ({ name: String(r.group), value: r.stock as number }))} /></div>
           </div>
         ),
         summary: [
@@ -157,7 +157,7 @@ async function buildReport(active: string, stores: StoreRef[], storeIds: string[
       return {
         rows,
         columns: cols([['store', 'Store'], ['sku', 'SKU'], ['desc', 'Description'], ['loc', 'Shelf location'], ['shelf', 'Shelf qty'], ['cap', 'Shelf cap'], ['min', 'Min shelf'], ['bin', 'Back-store bin'], ['back', 'Back-store qty'], ['status', 'Status']]),
-        chart: rows.length === 0 ? null : (<div><h4 className="text-[11px] font-semibold text-[#475467] mb-1">Shelf vs back-store quantity ({attention.length ? 'SKUs needing attention' : 'first 10 SKUs'})</h4><BarChart ariaLabel="Shelf versus back-store quantity" labels={top.map((r) => String(r.desc || r.sku))} series={[{ name: 'Shelf', values: top.map((r) => r.shelf as number) }, { name: 'Back-store', values: top.map((r) => r.back as number) }]} /></div>),
+        chart: rows.length === 0 ? null : (<div><h4 className="text-2xs font-semibold text-[#475467] mb-1">Shelf vs back-store quantity ({attention.length ? 'SKUs needing attention' : 'first 10 SKUs'})</h4><BarChart ariaLabel="Shelf versus back-store quantity" labels={top.map((r) => String(r.desc || r.sku))} series={[{ name: 'Shelf', values: top.map((r) => r.shelf as number) }, { name: 'Back-store', values: top.map((r) => r.back as number) }]} /></div>),
         summary: ['OK', 'Replenish shelf', 'Back-store empty'].map((s) => ({ metric: s, value: rows.filter((r) => r.status === s).length })),
         note: rows.length === 0 ? 'No shelf map yet for this store. Set it up under Back-store.' : undefined,
       };
@@ -176,7 +176,7 @@ async function buildReport(active: string, stores: StoreRef[], storeIds: string[
       return {
         rows,
         columns: cols([['date', 'Counted'], ['store', 'Store'], ['sku', 'SKU'], ['desc', 'Description'], ['book', 'Book qty'], ['counted', 'Counted qty'], ['varQty', 'Variance qty'], ['varPct', 'Variance %'], ['varValue', 'Variance value at cost (EUR)'], ['method', 'Method']]),
-        chart: top.length === 0 ? null : (<div><h4 className="text-[11px] font-semibold text-[#475467] mb-1">Largest variances by value at cost (EUR)</h4><BarChart ariaLabel="Count variance value" labels={top.map((r) => String(r.desc || r.sku))} series={[{ name: '|Variance| EUR', values: top.map((r) => Math.abs(r.varValue as number)) }]} /></div>),
+        chart: top.length === 0 ? null : (<div><h4 className="text-2xs font-semibold text-[#475467] mb-1">Largest variances by value at cost (EUR)</h4><BarChart ariaLabel="Count variance value" labels={top.map((r) => String(r.desc || r.sku))} series={[{ name: '|Variance| EUR', values: top.map((r) => Math.abs(r.varValue as number)) }]} /></div>),
         summary: [
           { metric: 'Counts', value: rows.length },
           { metric: 'Counts with variance', value: rows.filter((r) => r.varQty !== 0).length },
@@ -206,8 +206,8 @@ async function buildReport(active: string, stores: StoreRef[], storeIds: string[
         columns: cols([['employee', 'Employee'], ['store', 'Store'], ['assigned', 'Tasks'], ['done', 'Completed'], ['open', 'Open'], ['pct', 'Completion %']]),
         chart: rows.length === 0 ? null : (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-            <div className="lg:col-span-3"><h4 className="text-[11px] font-semibold text-[#475467] mb-1">Tasks by employee</h4><BarChart ariaLabel="Tasks assigned and completed by employee" labels={rows.map((r) => String(r.employee))} series={[{ name: 'Tasks', values: rows.map((r) => r.assigned as number) }, { name: 'Completed', values: rows.map((r) => r.done as number) }]} /></div>
-            <div className="lg:col-span-2"><h4 className="text-[11px] font-semibold text-[#475467] mb-2">Tasks by type</h4><DonutChart ariaLabel="Tasks by type" centerLabel="tasks" slices={byType} /></div>
+            <div className="lg:col-span-3"><h4 className="text-2xs font-semibold text-[#475467] mb-1">Tasks by employee</h4><BarChart ariaLabel="Tasks assigned and completed by employee" labels={rows.map((r) => String(r.employee))} series={[{ name: 'Tasks', values: rows.map((r) => r.assigned as number) }, { name: 'Completed', values: rows.map((r) => r.done as number) }]} /></div>
+            <div className="lg:col-span-2"><h4 className="text-2xs font-semibold text-[#475467] mb-2">Tasks by type</h4><DonutChart ariaLabel="Tasks by type" centerLabel="tasks" slices={byType} /></div>
           </div>
         ),
         summary: [{ metric: 'Tasks', value: tasks.length }, { metric: 'Completed', value: tasks.filter((x) => x.status === 'done').length }],
@@ -224,7 +224,7 @@ async function buildReport(active: string, stores: StoreRef[], storeIds: string[
       return {
         rows,
         columns: cols([['store', 'Store'], ['sku', 'SKU'], ['desc', 'Description'], ['group', 'Material group'], ['available', 'Available'], ['transit', 'In transit'], ['demand', 'Daily demand (units)'], ['lost', 'Daily demand at cost (EUR)'], ['since', 'Last movement'], ['situation', 'Situation']]),
-        chart: rows.length === 0 ? null : (<div><h4 className="text-[11px] font-semibold text-[#475467] mb-2">Stockouts by situation</h4><DonutChart ariaLabel="Stockouts by situation" centerLabel="SKUs" slices={bySituation} /></div>),
+        chart: rows.length === 0 ? null : (<div><h4 className="text-2xs font-semibold text-[#475467] mb-2">Stockouts by situation</h4><DonutChart ariaLabel="Stockouts by situation" centerLabel="SKUs" slices={bySituation} /></div>),
         summary: [{ metric: 'SKUs out of stock', value: rows.length }, { metric: 'Daily demand at risk at cost (EUR)', value: round(rows.reduce((a, r) => a + (r.lost as number), 0)) }],
         note: 'Current position from SmartStock stock. Daily demand at cost is the value of demand that cannot be served each day the item stays out.',
       };
@@ -244,7 +244,7 @@ async function buildReport(active: string, stores: StoreRef[], storeIds: string[
       return {
         rows,
         columns: cols([['module', 'Module'], ['success', 'Success'], ['error', 'Error'], ['warning', 'Warning'], ['total', 'Total'], ['rate', 'Success rate %']]),
-        chart: rows.length === 0 ? null : (<div><h4 className="text-[11px] font-semibold text-[#475467] mb-1">Outcomes by module</h4><BarChart ariaLabel="Transaction outcomes by module" labels={rows.map((r) => String(r.module))} series={[{ name: 'Success', color: STATUS_COLORS.success, values: rows.map((r) => r.success as number) }, { name: 'Error', color: STATUS_COLORS.error, values: rows.map((r) => r.error as number) }, { name: 'Warning', color: STATUS_COLORS.warning, values: rows.map((r) => r.warning as number) }]} /></div>),
+        chart: rows.length === 0 ? null : (<div><h4 className="text-2xs font-semibold text-[#475467] mb-1">Outcomes by module</h4><BarChart ariaLabel="Transaction outcomes by module" labels={rows.map((r) => String(r.module))} series={[{ name: 'Success', color: STATUS_COLORS.success, values: rows.map((r) => r.success as number) }, { name: 'Error', color: STATUS_COLORS.error, values: rows.map((r) => r.error as number) }, { name: 'Warning', color: STATUS_COLORS.warning, values: rows.map((r) => r.warning as number) }]} /></div>),
         summary: [{ metric: 'Transactions', value: log.length }, { metric: 'Errors', value: log.filter((e) => e.outcome === 'error').length }],
       };
     }
@@ -304,7 +304,7 @@ function ReportsInner() {
                 <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${active === r.key ? 'text-[#14706B]' : 'text-[#667085]'}`} />
                 <span>
                   <span className={`block text-xs font-semibold ${active === r.key ? 'text-[#14706B]' : 'text-[#101828]'}`}>{r.title}</span>
-                  <span className="block text-[11px] text-[#667085] leading-snug">{r.description}</span>
+                  <span className="block text-2xs text-[#667085] leading-snug">{r.description}</span>
                 </span>
               </button>
             );
@@ -316,7 +316,7 @@ function ReportsInner() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-bold text-[#101828] flex items-center gap-2"><FileBarChart className="w-4 h-4 text-[#14706B]" /> {def.title}</h2>
-                <p className="text-[11px] text-[#667085]">{def.description}</p>
+                <p className="text-2xs text-[#667085]">{def.description}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {def.storeFilter && (
@@ -348,7 +348,7 @@ function ReportsInner() {
             </div>
             {reportQ.error ? <ErrorBanner error={reportQ.error} onRetry={reportQ.refresh} /> : reportQ.loading ? <Loading /> : (
               <>
-                {report.note && <p className="text-[11px] text-[#667085]">{report.note}</p>}
+                {report.note && <p className="text-2xs text-[#667085]">{report.note}</p>}
                 <div ref={chartRef}>{report.chart}</div>
               </>
             )}
@@ -381,7 +381,7 @@ function ReportsInner() {
                   </tbody>
                 </table>
               </div>
-              {report.rows.length > 1000 && <p className="p-2 text-[11px] text-[#667085]">Showing 1,000 of {report.rows.length.toLocaleString()} rows; the export has all of them.</p>}
+              {report.rows.length > 1000 && <p className="p-2 text-2xs text-[#667085]">Showing 1,000 of {report.rows.length.toLocaleString()} rows; the export has all of them.</p>}
             </div>
           )}
         </div>

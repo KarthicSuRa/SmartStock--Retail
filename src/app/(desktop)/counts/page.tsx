@@ -104,7 +104,7 @@ export default function CountsPage() {
       />
       <ErrorBanner error={list.error ?? recent.error} onRetry={() => { list.refresh(); recent.refresh(); }} />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="stat-strip grid grid-cols-2 lg:grid-cols-4">
         <Stat label="To count" value={list.data.total_recommended} hint="Due today or this week" />
         <Stat label="Counted (7 days)" value={s?.counts ?? 0} hint={`${s?.itemsCounted ?? 0} items`} />
         <Stat label="With a difference" value={s?.variancePct != null ? pct(s.variancePct) : '—'} tone={(s?.variancePct ?? 0) > 10 ? 'warning' : 'neutral'} />
@@ -118,7 +118,7 @@ export default function CountsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-left text-[11px] uppercase text-[#667085] border-b border-[#EAECF0]">
+                <tr className="text-left text-2xs text-[#667085] border-b border-[#EAECF0]">
                   <th className="py-2 pr-3">Item</th>
                   <th className="py-2 pr-3">Class</th>
                   <th className="py-2 pr-3">Why</th>
@@ -131,7 +131,7 @@ export default function CountsPage() {
                   <tr key={it.material_id}>
                     <td className="py-2 pr-3">
                       <p className="font-semibold text-[#101828]">{it.description ?? it.sku}</p>
-                      <p className="font-mono text-[11px] text-[#667085]">{it.sku}</p>
+                      <p className="font-mono text-2xs text-[#667085]">{it.sku}</p>
                     </td>
                     <td className="py-2 pr-3">{it.abc_class ? <Badge status={it.abc_class === 'A' ? 'warning' : 'neutral'} size="sm">{it.abc_class}</Badge> : '—'}</td>
                     <td className="py-2 pr-3 text-[#475467]">{it.reason}</td>

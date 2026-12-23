@@ -47,7 +47,7 @@ export function FloorStoreTasks() {
           <Button size="sm" variant="secondary" onClick={() => run(() => acknowledgeMessage(m.id, userId!))}>Got it</Button>
         </div>
       ))}
-      {data.tasks.length > 0 && <h2 className="text-xs font-semibold uppercase text-[#667085]">Store tasks today ({data.tasks.length})</h2>}
+      {data.tasks.length > 0 && <h2 className="text-xs font-semibold text-[#667085]">Store tasks today ({data.tasks.length})</h2>}
       {data.tasks.map((t) => {
         const open = t.store_task_checklist?.filter((c) => !c.is_done).length ?? 0;
         return (
@@ -55,14 +55,14 @@ export function FloorStoreTasks() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-sm font-semibold text-[#101828]">{t.title}</p>
-                <p className="text-[11px] text-[#667085]">{TASK_TYPE_LABEL[t.task_type]}{t.due_time ? ` · due ${t.due_time.slice(0, 5)}` : ''}{t.location ? ` · ${t.location}` : ''}{!t.assignee_id ? ' · anyone' : ''}</p>
+                <p className="text-2xs text-[#667085]">{TASK_TYPE_LABEL[t.task_type]}{t.due_time ? ` · due ${t.due_time.slice(0, 5)}` : ''}{t.location ? ` · ${t.location}` : ''}{!t.assignee_id ? ' · anyone' : ''}</p>
               </div>
               <Badge status={t.priority === 'high' ? 'critical' : t.priority === 'medium' ? 'warning' : 'neutral'} size="sm">{t.priority}</Badge>
             </div>
             {t.store_task_checklist?.map((c) => (
               <label key={c.position} className="flex items-center gap-2 py-0.5">
                 <input type="checkbox" className="w-4 h-4" checked={c.is_done} onChange={() => run(() => toggleChecklist(t.id, c, userId))} />
-                <span className={c.is_done ? 'line-through text-[#98A2B3]' : ''}>{c.text}</span>
+                <span className={c.is_done ? 'line-through text-[#667085]' : ''}>{c.text}</span>
               </label>
             ))}
             <div className="flex gap-2">

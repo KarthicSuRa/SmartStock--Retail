@@ -46,7 +46,7 @@ export const DecisionFeedbackModal: React.FC<DecisionFeedbackModalProps> = ({
           <h3 className="text-base font-semibold text-[#101828]">
             {mode === 'MODIFY' ? 'Modify Recommended Quantity' : 'Reject Decision Recommendation'}
           </h3>
-          <button onClick={onClose} className="text-[#98A2B3] hover:text-[#101828]">
+          <button onClick={onClose} className="text-[#667085] hover:text-[#101828]">
             <X className="w-5 h-5" />
           </button>
         </div>
