@@ -1,9 +1,11 @@
 // /supabase/functions/_shared/context/providers/holidays.ts
 //
 // Calendar providers.
-//  - OpenHolidays API: public AND school holidays, nationwide or per subdivision.
-//  - Nager.Date: public holidays only; used as a fallback when OpenHolidays is
-//    unreachable.
+//  - Rijksoverheid open data (CC0): official Dutch school holidays by region.
+//  - OpenHolidays API (ODbL): public holidays, and school holidays outside the
+//    Netherlands or when the official feed is unreachable.
+//
+// Nager.Date is not used: its hosted API needs a sponsorship for commercial use.
 //
 // Providers supply DATES. `salesUpliftFactor` is always neutral 1.0 here; a
 // business user configures commercial uplift separately.
@@ -114,70 +116,76 @@ export async function fetchOpenHolidays(options: {
   return rows;
 }
 
-interface NagerHoliday {
-  date?: string;
-  localName?: string;
-  name?: string;
-  global?: boolean;
-  counties?: string[] | null;
+interface RijksoverheidSchoolYear {
+  content?: Array<{
+    vacations?: Array<{
+      type?: string;
+      regions?: Array<{ region?: string; startdate?: string; enddate?: string }>;
+    }>;
+  }>;
 }
 
-/** Nager.Date fallback. Public holidays only, neutral uplift. */
-export async function fetchNagerPublicHolidays(
-  countryIsoCode: string,
-  year: number,
-  timeoutMs = 9000,
-): Promise<CalendarEventFact[]> {
-  const payload = await fetchJson<NagerHoliday[]>(
-    `https://date.nager.at/api/v3/PublicHolidays/${year}/${countryIsoCode.toUpperCase()}`,
-    timeoutMs,
-  );
+const DUTCH_REGIONS = new Set(['noord', 'midden', 'zuid']);
+
+/**
+ * Official feed, grouped by school year. A region row applies to stores whose
+ * region_code is "noord", "midden" or "zuid" (or "NL-NOORD" and so on).
+ */
+export function parseDutchSchoolHolidays(
+  payload: unknown,
+  validFrom: string,
+  validTo: string,
+): CalendarEventFact[] {
   if (!Array.isArray(payload)) return [];
+  const rows = new Map<string, CalendarEventFact>();
 
-  const rows: CalendarEventFact[] = [];
-  for (const item of payload) {
-    const date = String(item.date ?? '').slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-    const eventName = item.localName ?? item.name ?? date;
-    const isGlobal = item.global !== false;
-    const counties = (item.counties ?? []).filter(Boolean) as string[];
+  for (const year of payload as RijksoverheidSchoolYear[]) {
+    for (const block of year?.content ?? []) {
+      for (const vacation of block.vacations ?? []) {
+        const eventName = String(vacation.type ?? '').trim() || 'Schoolvakantie';
+        for (const entry of vacation.regions ?? []) {
+          const startDate = String(entry.startdate ?? '').slice(0, 10);
+          const endDate = String(entry.enddate ?? '').slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) continue;
+          if (endDate < validFrom || startDate > validTo) continue;
 
-    if (isGlobal || counties.length === 0) {
-      rows.push({
-        eventType: 'PUBLIC_HOLIDAY',
-        scopeType: 'NATIONAL',
-        scopeId: countryIsoCode.toUpperCase(),
-        countryCode: countryIsoCode.toUpperCase(),
-        eventName,
-        startDate: date,
-        endDate: date,
-        importanceWeight: 2,
-        salesUpliftFactor: 1,
-        isStoreClosed: false,
-        source: 'NAGER_DATE',
-        sourceEventId: `${countryIsoCode}-${date}-${eventName}`,
-      });
-      continue;
-    }
+          const region = String(entry.region ?? '').trim().toLowerCase();
+          const national = region === 'heel nederland';
+          if (!national && !DUTCH_REGIONS.has(region)) continue;
+          const scopeId = national ? 'NL' : `NL-${region.toUpperCase()}`;
 
-    for (const county of counties) {
-      rows.push({
-        eventType: 'PUBLIC_HOLIDAY',
-        scopeType: 'REGION',
-        scopeId: String(county).toUpperCase(),
-        countryCode: countryIsoCode.toUpperCase(),
-        eventName,
-        startDate: date,
-        endDate: date,
-        importanceWeight: 2,
-        salesUpliftFactor: 1,
-        isStoreClosed: false,
-        source: 'NAGER_DATE',
-        sourceEventId: `${countryIsoCode}-${county}-${date}-${eventName}`,
-      });
+          rows.set(`${scopeId}:${startDate}`, {
+            eventType: 'SCHOOL_HOLIDAY',
+            scopeType: national ? 'NATIONAL' : 'REGION',
+            scopeId,
+            countryCode: 'NL',
+            eventName,
+            startDate,
+            endDate,
+            importanceWeight: 1,
+            salesUpliftFactor: 1,
+            isStoreClosed: false,
+            source: 'RIJKSOVERHEID',
+            sourceEventId: `NL-SCHOOL-${scopeId}-${startDate}`,
+          });
+        }
+      }
     }
   }
-  return rows;
+
+  return [...rows.values()];
+}
+
+export async function fetchDutchSchoolHolidays(
+  validFrom: string,
+  validTo: string,
+  timeoutMs = 9000,
+): Promise<CalendarEventFact[]> {
+  const payload = await fetchJson<unknown>(
+    'https://opendata.rijksoverheid.nl/v1/infotypes/schoolholidays?output=json',
+    timeoutMs,
+  );
+  return parseDutchSchoolHolidays(payload, validFrom, validTo);
 }
 
 /**

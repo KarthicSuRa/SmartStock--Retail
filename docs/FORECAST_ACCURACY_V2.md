@@ -18,7 +18,7 @@ that has actually been loaded.
 |---|---|---|
 | Weather source | OpenWeather, required `OPENWEATHER_API_KEY`; 5 days | Open-Meteo (keyless) 16-day forecast + ERA5 archive + ensemble spread |
 | Weather storage | one mutable row per store/day | append-only vintages in `context_weather_daily` |
-| Holidays | Nager.Date public holidays, neutral uplift | OpenHolidays public **and school** holidays, Nager fallback, paydays |
+| Holidays | Nager.Date public holidays, neutral uplift | OpenHolidays public holidays, official Dutch school holidays, paydays |
 | Local events | none | `context_local_events` (optional provider or manual entry) |
 | Calendar math | multiply every event | strongest configured deviation only (no double counting) |
 | Weather math | one temperature band for every SKU | category-aware, bounded ±20% proxy; legacy band preserved when category is unknown |
@@ -46,7 +46,7 @@ and every missing signal is reported as `UNAVAILABLE` rather than guessed.
 | Temperature (max/min/mean, apparent) | Open-Meteo | no | 16 days + ERA5 past | bounded category-aware demand proxy |
 | Precipitation / snowfall / wind / weather code | Open-Meteo | no | 16 days | rain/snow adjustment, rain-gear categories |
 | Ensemble spread | Open-Meteo ensemble | no | 16 days | diagnostic only; reported, never converted to a multiplier |
-| Public holidays | OpenHolidays, Nager.Date fallback | no | ~13 months | calendar event, neutral uplift |
+| Public holidays | OpenHolidays | no | ~13 months | calendar event, neutral uplift |
 | School holidays | OpenHolidays | no | ~13 months | calendar event, neutral uplift |
 | Paydays | derived (configurable day, default 25th) | no | 12 months | calendar event, neutral uplift |
 | Promotions | tenant ERP feed (`PROMOTION_FEED_URL`) | yes | configured | only when synced within 7 days |

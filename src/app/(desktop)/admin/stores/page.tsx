@@ -151,7 +151,7 @@ export default function StoreHierarchyPage() {
           { key: 'name', label: 'Name', required: true },
           { key: 'sap_plant_code', label: 'SAP plant', placeholder: '1001' },
           { key: 'country_code', label: 'Country', placeholder: 'NL' },
-          { key: 'region_code', label: 'Region' },
+          { key: 'region_code', label: 'Region', placeholder: 'NL: noord, midden or zuid' },
           { key: 'timezone', label: 'Time zone', placeholder: 'Europe/Amsterdam' },
           { key: 'manager_name', label: 'Manager' },
           { key: 'is_active', label: 'Active', type: 'bool' },
