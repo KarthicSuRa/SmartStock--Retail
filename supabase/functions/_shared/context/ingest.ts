@@ -18,7 +18,7 @@ import {
   fetchOpenMeteoForecast,
 } from './providers/open-meteo.ts';
 import { buildLegacyWeatherRow } from './legacy-rows.ts';
-import { fetchNagerPublicHolidays, fetchOpenHolidays, generatePaydays } from './providers/holidays.ts';
+import { fetchDutchSchoolHolidays, fetchOpenHolidays, generatePaydays } from './providers/holidays.ts';
 
 const UPSERT_CHUNK = 250;
 
@@ -299,7 +299,7 @@ export interface HolidayIngestOptions {
 
 /**
  * Ingest public and school holidays for every country a tenant operates in.
- * Falls back to Nager.Date when OpenHolidays is unavailable.
+ * Dutch school holidays come from the official government feed.
  */
 export async function ingestHolidays(
   supabase: any,
@@ -330,7 +330,6 @@ export async function ingestHolidays(
   }
 
   const rows: CalendarEventFact[] = [];
-  let usedFallback = false;
 
   for (const country of countries) {
     let publicHolidays: CalendarEventFact[] = [];
@@ -343,29 +342,33 @@ export async function ingestHolidays(
       });
     } catch (error) {
       warnings.push(`OpenHolidays public holidays failed for ${country}: ${(error as Error).message}`);
-      try {
-        const years = Array.from(new Set([new Date(validFrom).getUTCFullYear(), new Date(validTo).getUTCFullYear()]));
-        for (const year of years) {
-          publicHolidays.push(...await fetchNagerPublicHolidays(country, year));
-        }
-        usedFallback = true;
-      } catch (fallbackError) {
-        warnings.push(`Nager fallback failed for ${country}: ${(fallbackError as Error).message}`);
-      }
     }
     rows.push(...publicHolidays);
 
     if (includeSchool) {
-      try {
-        rows.push(...await fetchOpenHolidays({
-          countryIsoCode: country,
-          validFrom,
-          validTo,
-          kind: 'SchoolHolidays',
-        }));
-      } catch (error) {
-        warnings.push(`School holidays unavailable for ${country}: ${(error as Error).message}`);
+      let school: CalendarEventFact[] = [];
+      if (country === 'NL') {
+        try {
+          school = await fetchDutchSchoolHolidays(validFrom, validTo);
+          if (!school.length) warnings.push('The official school holiday feed returned nothing for this period.');
+        } catch (error) {
+          warnings.push(`Official school holiday feed failed: ${(error as Error).message}`);
+        }
+        const unplaced = stores.filter((s) =>
+          String(s.country_code ?? '').trim().toUpperCase() === 'NL' && !String(s.region_code ?? '').trim()
+        ).length;
+        if (unplaced) {
+          warnings.push(`${unplaced} Dutch store(s) have no region (noord, midden or zuid); regional school holidays do not apply to them.`);
+        }
       }
+      if (!school.length) {
+        try {
+          school = await fetchOpenHolidays({ countryIsoCode: country, validFrom, validTo, kind: 'SchoolHolidays' });
+        } catch (error) {
+          warnings.push(`School holidays unavailable for ${country}: ${(error as Error).message}`);
+        }
+      }
+      rows.push(...school);
     }
 
     if (includePayday) {
@@ -394,8 +397,8 @@ export async function ingestHolidays(
     start_date: row.startDate,
     end_date: row.endDate,
     importance_weight: row.importanceWeight,
-    sales_uplift_factor: 1,
-    is_store_closed: false,
+    // sales_uplift_factor and is_store_closed are left out on purpose: new rows
+    // get the neutral defaults and a configured value survives the next sync.
     source: row.source,
     source_event_id: row.sourceEventId ?? null,
     metadata: { country_code: row.countryCode ?? null },
@@ -443,7 +446,7 @@ export async function ingestHolidays(
   await recordHealth(
     supabase,
     tenantId,
-    usedFallback ? 'NAGER_DATE' : 'OPENHOLIDAYS',
+    'OPENHOLIDAYS',
     'CALENDAR',
     status,
     lakeWrite.written,
@@ -456,7 +459,7 @@ export async function ingestHolidays(
   }
 
   return {
-    provider: usedFallback ? 'NAGER_DATE' : 'OPENHOLIDAYS',
+    provider: 'OPENHOLIDAYS',
     rowsWritten: lakeWrite.written,
     storesProcessed: stores.length,
     warnings,

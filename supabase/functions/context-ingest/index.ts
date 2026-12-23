@@ -1,7 +1,7 @@
 // Supabase Edge Function: context-ingest
 //
 // Manual/scheduled entry point for the context lake. Weather (Open-Meteo),
-// public and school holidays (OpenHolidays, Nager fallback) and payday dates
+// public and school holidays (OpenHolidays; Rijksoverheid for Dutch schools) and payday dates
 // are ingested here; promotions remain in `contextual-sync` because they need a
 // verified ERP feed.
 //

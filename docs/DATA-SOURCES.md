@@ -25,9 +25,8 @@ No source makes a forecast perfect. External data helps only where it explains a
 
 | Source | Commercial use | Notes |
 |---|---|---|
-| [Rijksoverheid school holidays](https://opendata.rijksoverheid.nl/v1/infotypes/schoolholidays?output=json) | Yes, CC0 | Official. Responded on the check date; school years 2024-25 to 2029-30. Not yet connected. |
+| [Rijksoverheid school holidays](https://opendata.rijksoverheid.nl/v1/infotypes/schoolholidays?output=json) | Yes, CC0 | Official, used for Dutch school holidays. Stores need region `noord`, `midden` or `zuid`. School years 2024-25 to 2029-30. |
 | [OpenHolidays](https://github.com/openpotato/openholidaysapi.data) (**used today**) | ODbL: attribution and share-alike | Community project, no service guarantee. |
-| [Nager.Date](https://nagerholidays.com/legal/termsofservice) (**used today as fallback**) | **Needs sponsorship** | "For commercial purposes we require active sponsorship." |
 
 ## Local events
 
@@ -48,6 +47,6 @@ No source makes a forecast perfect. External data helps only where it explains a
 ## Recommended plan
 
 1. Decide the weather provider before commercial use: pay Open-Meteo (no code change) or move to MET Norway (new provider, free).
-2. Add Rijksoverheid school holidays and remove the Nager.Date fallback.
+2. Done: Rijksoverheid school holidays added, Nager.Date removed (its hosted API needs sponsorship for commercial use).
 3. Let managers enter local events and promotions.
 4. After a few months of real sales, learn weather and holiday effects per category from them. Today these are fixed rules (holiday uplift stays at 1.0 until someone sets it), and a backtest should decide which signals stay.
