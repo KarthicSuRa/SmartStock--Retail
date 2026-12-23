@@ -129,6 +129,7 @@ export interface IngestionResult {
   sequence_status?: EventSequenceStatus;
   validation_errors?: string[];
   duplicate_event_id?: string; // ID of the previously stored duplicate
+  quarantined?: boolean;       // Stored, but held back from stock
   message?: string;
 }
 

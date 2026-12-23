@@ -123,16 +123,16 @@ async function checkDuplicate(
   tenantId: string,
   sourceSystem: string,
   sourceEventId: string
-): Promise<string | null> {
+): Promise<{ id: string; quarantined: boolean } | null> {
   const { data } = await supabase
     .from("inventory_events")
-    .select("id")
+    .select("id, quarantined")
     .eq("tenant_id", tenantId)
     .eq("source_system", sourceSystem)
     .eq("source_event_id", sourceEventId)
     .maybeSingle();
 
-  return data?.id ?? null;
+  return data?.id ? { id: data.id, quarantined: data.quarantined === true } : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -335,19 +335,20 @@ async function processEvent(
   const envelope = rawEvent as InventoryEventEnvelope;
 
   // ---- 4. IDEMPOTENCY CHECK ----
-  const duplicateId = await checkDuplicate(
+  const duplicate = await checkDuplicate(
     supabase,
     envelope.tenant_id,
     envelope.source_system,
     envelope.source_event_id
   );
 
-  if (duplicateId) {
+  if (duplicate) {
     return {
       status: "DUPLICATE",
-      event_id: duplicateId,
-      duplicate_event_id: duplicateId,
-      message: `Event already processed (id: ${duplicateId})`,
+      event_id: duplicate.id,
+      duplicate_event_id: duplicate.id,
+      quarantined: duplicate.quarantined,
+      message: `Event already processed (id: ${duplicate.id})`,
     };
   }
 
@@ -459,6 +460,7 @@ async function processEvent(
   return {
     status: "ACCEPTED",
     event_id: eventId,
+    quarantined: tsClassification.quarantine,
     sequence_status: sequenceStatus as any,
     message: sequenceStatus === "GAP_DETECTED"
       ? "Event accepted. Sequence gap detected — integration warning case created."

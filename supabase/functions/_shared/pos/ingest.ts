@@ -39,6 +39,7 @@ import {
   providerFor,
   verifyProviderWebhook,
 } from './provider-webhooks.ts';
+import { hasHeldEvents } from './held-events.ts';
 
 export const POS_CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -440,6 +441,7 @@ export async function processCanonical(
     },
   }));
 
+  let held = false;
   if (canonicalEvents.length > 0) {
     const gatewayUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/ingestion-gateway`;
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -472,6 +474,7 @@ export async function processCanonical(
       console.error('[pos-ingest] ledger rejected events:', detail);
       return { status: 503, body: { error: 'ledger_write_failed' } };
     }
+    held = hasHeldEvents(await gatewayResponse.json().catch(() => null));
   }
 
   // -------------------------------------------------------------------------
@@ -484,7 +487,9 @@ export async function processCanonical(
       pos_config_id: config.id,
       transaction_id: canonical.source_transaction_id,
       source_version: canonical.source_version ?? 'v1',
-      latest_source_timestamp: canonical.business_timestamp,
+      // A held delivery's time is not trusted: a clock running ahead would make
+      // every later correction look stale.
+      latest_source_timestamp: held ? priorState?.latest_source_timestamp ?? null : canonical.business_timestamp,
       latest_payload_hash: canonical.payload_hash ?? null,
       version_resolution: reduction.version_resolution,
       transaction_type: canonical.transaction_type,
@@ -495,7 +500,8 @@ export async function processCanonical(
       discount_total: canonical.discount_total ?? 0,
       grand_total: canonical.grand_total ?? 0,
       completed_at: canonical.business_timestamp,
-      current_inventory_effect: reduction.newInventoryEffect,
+      // Only what actually reached stock.
+      current_inventory_effect: held ? priorState?.current_inventory_effect ?? {} : reduction.newInventoryEffect,
       previous_inventory_effect: priorState?.current_inventory_effect ?? {},
       pos_raw_payload: options.rawPayload,
     },
@@ -507,6 +513,18 @@ export async function processCanonical(
     // retry will not double-post; it will only re-attempt this checkpoint.
     console.error('[pos-ingest] checkpoint write failed:', upsertError.message);
     return { status: 503, body: { error: 'checkpoint_write_failed' } };
+  }
+
+  if (held) {
+    // 2xx: the delivery is stored, and resending it would be held again.
+    return {
+      status: 202,
+      body: {
+        status: 'held',
+        reason: 'TIMESTAMP_OUT_OF_RANGE',
+        transaction_id: canonical.source_transaction_id,
+      },
+    };
   }
 
   return {
