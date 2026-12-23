@@ -24,6 +24,7 @@ import {
 } from "../_shared/reorder-engine/forecast-trust.ts"
 import { computeOnOrder, ON_ORDER_STATUSES, requisitionClock } from "../_shared/reorder-engine/on-order.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
+import { loadStoreTimeZone, localDate } from "../_shared/demand/sales-history.ts"
 import { loadControls } from "../_shared/automation.ts"
 
 const corsHeaders = {
@@ -133,7 +134,7 @@ Deno.serve(async (req) => {
         // A persisted P50/P90 forecast replaces the statistical formula ONLY
         // when a persisted accuracy record shows measured error inside the
         // agreed thresholds. `forecast-trust.ts` keeps that rule testable.
-        const todayIso = new Date().toISOString().split('T')[0]
+        const todayIso = localDate(new Date(), await loadStoreTimeZone(supabase, tenantId, stoId))
         const horizonEnd = new Date(Date.now() + (leadTimeDays + 30) * 86400000).toISOString().split('T')[0]
         const { data: forecastRows } = await supabase
           .from('demand_forecasts')
@@ -166,6 +167,7 @@ Deno.serve(async (req) => {
             rows: forecastRows as PersistedForecastRow[],
             accuracy,
             leadTimeDays,
+            today: todayIso,
           })
           forecastDrifted = trust.drifted
 

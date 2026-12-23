@@ -8,7 +8,7 @@ import {
   ContextFeature, forecastDemand,
 } from "../_shared/forecast/baseline-forecaster.ts"
 import { ContextMultipliers, ContextualResult } from "../_shared/reorder-engine/context-multipliers.ts"
-import { buildDailyHistory, fetchDailySales, fetchStockoutDays } from "../_shared/demand/sales-history.ts"
+import { buildDailyHistory, fetchDailySales, fetchStockoutDays, lastCompleteDay, loadStoreTimeZone } from "../_shared/demand/sales-history.ts"
 import { requireAuth, authFailureResponse, resolveTenantScope } from "../_shared/security/require-auth.ts"
 
 const corsHeaders = {
@@ -68,11 +68,11 @@ Deno.serve(async (req) => {
     if (!material?.sku) return json({ error: 'material not found for this tenant' }, 404)
 
     // Sales come from inventory_events (SALE minus SALE_REVERSAL), where POS,
-    // PWA and SAP land; complete UTC days only, ending yesterday.
-    const now = new Date()
-    const until = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 1)
+    // PWA and SAP land; complete store-local days only, ending yesterday.
+    const timeZone = await loadStoreTimeZone(supabase, tenantId, storeId)
+    const until = lastCompleteDay(timeZone)
     const since = new Date(until.getTime() + 1 - HISTORY_DAYS * 86400000)
-    const q = { tenantId, locationId: storeId, materialId, since }
+    const q = { tenantId, locationId: storeId, materialId, since, timeZone }
     const [{ byDate, truncated }, stockoutDays] = await Promise.all([
       fetchDailySales(supabase, { ...q, until }),
       fetchStockoutDays(supabase, q),
