@@ -14,6 +14,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts";
+import { eventWasRecorded } from "../_shared/pos/held-events.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -140,7 +141,7 @@ Deno.serve(async (req: Request) => {
     });
 
     const gatewayData = await gatewayRes.json().catch(() => ({}));
-    if (!gatewayRes.ok) {
+    if (!gatewayRes.ok || !eventWasRecorded(gatewayData)) {
       // The adjustment was not recorded, so the case must stay open: marking it
       // resolved would tell the manager the stock was corrected when it was not.
       console.error("[count-approval-handler] ingestion-gateway rejected adjustment:", gatewayRes.status, gatewayData);
@@ -148,7 +149,7 @@ Deno.serve(async (req: Request) => {
         JSON.stringify({
           error: "The inventory adjustment could not be recorded; the case is unchanged.",
           gateway_status: gatewayRes.status,
-          gateway_error: gatewayData?.error ?? gatewayData?.message ?? null,
+          gateway_error: gatewayData?.error ?? gatewayData?.message ?? gatewayData?.validation_errors ?? null,
         }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 502 }
       );

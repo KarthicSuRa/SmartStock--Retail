@@ -47,12 +47,14 @@ export class POSIdentityMapper {
       };
     }
 
-    // 2. Fallback: check materials table direct SKU or barcode
+    // 2. Fallback: match the material's own SKU or barcode (EAN/GTIN)
+    const quoted = `"${externalId.replace(/["\\]/g, '')}"`;
     const { data: matData } = await supabase
-      .from('materials')
-      .select('id, sku, barcode')
+      .from('material_master')
+      .select('id, sku, ean_gtin')
       .eq('tenant_id', tenantId)
-      .or(`sku.eq.${externalId},barcode.eq.${externalId}`)
+      .or(`sku.eq.${quoted},ean_gtin.eq.${quoted}`)
+      .limit(1)
       .maybeSingle();
 
     if (matData) {
