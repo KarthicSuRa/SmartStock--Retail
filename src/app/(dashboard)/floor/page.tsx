@@ -53,6 +53,8 @@ export default function FloorTasksPage() {
 
       {tenantId && (
         <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
+          <Link href="/floor/scan" className="bg-[#FFFAEB] border border-[#FEDF89] rounded-[8px] p-3 text-center">Report an empty shelf</Link>
+          <Link href="/floor/receive" className="bg-white border border-[#E4E7EC] rounded-[8px] p-3 text-center">Receive a delivery</Link>
           <Link href="/floor/count" className="bg-white border border-[#E4E7EC] rounded-[8px] p-3 text-center">Daily count list</Link>
           <Link href="/floor/damage" className="bg-white border border-[#E4E7EC] rounded-[8px] p-3 text-center">Write off damaged stock</Link>
         </div>

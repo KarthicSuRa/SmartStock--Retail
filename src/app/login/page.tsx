@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { homeRoute } from '@/lib/home-route';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -27,13 +28,7 @@ export default function LoginPage() {
       if (authError) throw authError;
       // Role is assigned by an administrator (app_metadata); users cannot choose it.
       const role = data.user?.app_metadata?.live_retail_claims?.role ?? data.user?.app_metadata?.role;
-      if (role === 'floor_staff' || role === 'floor_worker') {
-        router.push('/floor');
-      } else if (role === 'integration_admin') {
-        router.push('/admin/integrations');
-      } else {
-        router.push('/dashboard');
-      }
+      router.push(homeRoute(role));
     } catch (err: any) {
       if (/failed to fetch|network/i.test(err?.message ?? '')) {
         setError('Cannot reach the sign-in service. Check your network connection and try again.');

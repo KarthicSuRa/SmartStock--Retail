@@ -140,8 +140,8 @@ export default function FloorCountPage() {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="flex-1">
-          <h1 className="text-base font-bold text-slate-900">Smart Cycle Count</h1>
-          <p className="text-xs text-slate-500">AI-prioritized by ABC class &amp; variance risk</p>
+          <h1 className="text-base font-bold text-slate-900">Stock count</h1>
+          <p className="text-xs text-slate-500">Most important items first</p>
         </div>
         <div className="flex items-center gap-2">
           <button
