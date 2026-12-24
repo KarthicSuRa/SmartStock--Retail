@@ -7,6 +7,7 @@
 // missing mapping and replays the parked transactions through
 // pos-replay-quarantine, or ignores an identifier that is not stock.
 
+import { translateString } from '@/i18n/runtime';
 import React, { useEffect, useState } from 'react';
 import { Database, Play, Search, X } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -73,7 +74,7 @@ export default function QuarantinePage() {
   };
 
   const ignore = async (item: Item) => {
-    if (!window.confirm(`Ignore ${item.external_id}? Its parked transactions stay unapplied.`)) return;
+    if (!window.confirm(translateString(`Ignore ${item.external_id}? Its parked transactions stay unapplied.`))) return;
     const { data: rows, error } = await supabase.from('pos_identity_quarantine').update({ status: 'IGNORED' }).eq('id', item.id).select('id');
     if (error || !rows?.length) { toast({ type: 'error', title: 'Not changed', description: error?.message ?? 'Only an administrator can do this.' }); return; }
     logActivity({ module: 'pos', action: 'Quarantine ignored', entity: `${item.source_system} ${item.external_id}`, status: 'warning', ref: item.id });

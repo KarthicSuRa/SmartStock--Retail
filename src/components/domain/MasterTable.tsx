@@ -6,6 +6,7 @@
 // edits and deletes are allowed by the server for administrators only (0850),
 // and refusals are shown as they come back. Every change is audit-logged.
 
+import { translateString } from '@/i18n/runtime';
 import React, { useState } from 'react';
 import { Pencil, Plus, Trash2, X, Check } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -96,7 +97,7 @@ export function MasterTable({ title, description, table, columns, canEdit, modul
   };
 
   const remove = async (r: Row) => {
-    if (!window.confirm(`Delete ${label(r)}?`)) return;
+    if (!window.confirm(translateString(`Delete ${label(r)}?`))) return;
     let q = supabase.from(table).delete();
     for (const k of pks) q = q.eq(k, r[k]);
     const { data, error: e } = await q.select(pks.join(','));
