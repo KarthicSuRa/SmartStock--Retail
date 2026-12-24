@@ -21,6 +21,7 @@ BEGIN
   DELETE FROM physical_counts WHERE tenant_id = t;
   DELETE FROM workflow_tasks WHERE tenant_id = t;
   DELETE FROM operational_cases WHERE tenant_id = t;
+  DELETE FROM vendor_lead_time_stats WHERE tenant_id = t;
   DELETE FROM lead_time_actuals WHERE tenant_id = t;
   DELETE FROM staged_prs WHERE tenant_id = t;
   DELETE FROM reorder_alerts WHERE tenant_id = t;

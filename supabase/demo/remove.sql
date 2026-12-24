@@ -6,7 +6,7 @@ DECLARE
   name text;
 BEGIN
   FOREACH name IN ARRAY ARRAY['pos_transactions', 'pos_configurations', 'store_tasks', 'physical_counts', 'workflow_tasks',
-    'operational_cases', 'lead_time_actuals', 'staged_prs', 'reorder_alerts', 'forecast_accuracy', 'sales_velocity',
+    'operational_cases', 'vendor_lead_time_stats', 'lead_time_actuals', 'staged_prs', 'reorder_alerts', 'forecast_accuracy', 'sales_velocity',
     'reorder_config', 'inventory_batches', 'inventory_events', 'inventory_position', 'material_master', 'vendor_master',
     'stores', 'erp_configurations']
   LOOP
