@@ -29,7 +29,6 @@ BEGIN
   DELETE FROM sales_velocity WHERE tenant_id = t;
   DELETE FROM reorder_config WHERE tenant_id = t;
   DELETE FROM inventory_batches WHERE tenant_id = t;
-  DELETE FROM inventory_events WHERE tenant_id = t;
   DELETE FROM inventory_position WHERE tenant_id = t;
   DELETE FROM material_master WHERE tenant_id = t;
   DELETE FROM vendor_master WHERE tenant_id = t;
@@ -51,16 +50,16 @@ BEGIN
 
   -- n, sku, name, group, price, sold per day, days of stock (Utrecht, Eindhoven), supplier, shelf life
   FOR p IN SELECT * FROM (VALUES
-      (1,  'DEMO-MILK',    'Whole milk 1 L',           'DAIRY',   1.19, 24, 1.0, 4.0, 1, 8),
-      (2,  'DEMO-BREAD',   'Sourdough loaf',           'BAKERY',  3.49, 12, 0.5, 2.0, 1, 3),
-      (3,  'DEMO-EGGS',    'Eggs, 10 pack',            'DAIRY',   2.99,  9, 5.0, 1.5, 1, 28),
-      (4,  'DEMO-YOGHURT', 'Greek yoghurt 450 g',      'DAIRY',   2.29,  7, 6.0, 6.0, 1, 21),
-      (5,  'DEMO-BANANA',  'Bananas, per kg',          'PRODUCE', 1.59, 18, 3.0, 3.0, 1, 7),
-      (6,  'DEMO-TOMATO',  'Vine tomatoes, per kg',    'PRODUCE', 2.79,  8, 2.0, 5.0, 1, 7),
-      (7,  'DEMO-COFFEE',  'Espresso beans 500 g',     'DRY',     6.49,  4, 9.0, 12.0, 2, 365),
-      (8,  'DEMO-PASTA',   'Spaghetti 500 g',          'DRY',     1.09, 11, 14.0, 8.0, 2, 720),
-      (9,  'DEMO-OAT',     'Oat drink barista 1 L',    'DRY',     1.99,  6, 2.5, 10.0, 2, 180),
-      (10, 'DEMO-WATER',   'Sparkling water 6-pack',   'DRINKS',  2.49, 10, 0.0, 7.0, 2, 365),
+      (1, 'DEMO-MILK',    'Whole milk 1 L',           'DAIRY',   1.19, 24, 1.0, 4.0, 1, 8),
+      (2, 'DEMO-BREAD',   'Sourdough loaf',           'BAKERY',  3.49, 12, 0.5, 2.0, 1, 3),
+      (3, 'DEMO-EGGS',    'Eggs, 10 pack',            'DAIRY',   2.99,  9, 5.0, 1.5, 1, 28),
+      (4, 'DEMO-COFFEE',  'Espresso beans 500 g',     'DRY',     6.49,  4, 9.0, 12.0, 2, 365),
+      (5, 'DEMO-PASTA',   'Spaghetti 500 g',          'DRY',     1.09, 11, 14.0, 8.0, 2, 720),
+      (6, 'DEMO-WATER',   'Sparkling water 6-pack',   'DRINKS',  2.49, 10, 0.0, 7.0, 2, 365),
+      (7, 'DEMO-YOGHURT', 'Greek yoghurt 450 g',      'DAIRY',   2.29,  7, 6.0, 6.0, 1, 21),
+      (8, 'DEMO-BANANA',  'Bananas, per kg',          'PRODUCE', 1.59, 18, 3.0, 3.0, 1, 7),
+      (9, 'DEMO-TOMATO',  'Vine tomatoes, per kg',    'PRODUCE', 2.79,  8, 2.0, 5.0, 1, 7),
+      (10, 'DEMO-OAT',     'Oat drink barista 1 L',    'DRY',     1.99,  6, 2.5, 10.0, 2, 180),
       (11, 'DEMO-JUICE',   'Orange juice 1 L',         'DRINKS',  1.89,  9, 8.0, 0.0, 2, 30),
       (12, 'DEMO-CHOC',    'Dark chocolate 100 g',     'DRY',     1.79,  5, 20.0, 25.0, 2, 365)
     ) v(n, sku, descr, grp, price, daily, days1, days2, supplier, shelf)
@@ -89,17 +88,20 @@ BEGIN
                 0.12 + ((p.n * d + k) % 9) * 0.02, (((p.n + d) % 5) - 2) * 0.03, 7, 'MEASURED', 'MEASURED', 7, now() - (7 * d || ' days')::interval);
       END LOOP;
 
-      -- A month of write-offs, more of the fresh items.
+      -- A month of write-offs, more of the fresh items. The ledger never deletes,
+      -- so a later run only adds the days since the last one.
       INSERT INTO inventory_events (tenant_id, location_id, material_id, event_type, quantity_delta, unit_of_measure,
                                     source_system, source_event_id, business_timestamp, raw_payload)
-      SELECT t, s.id, mat, 'DAMAGE', -(1 + (g + p.n) % 3), 'EA', 'MOCK', 'demo-' || s.sap_plant_code || '-' || p.sku || '-' || g,
+      SELECT t, s.id, mat, 'DAMAGE', -(1 + (g + p.n) % 3), 'EA', 'MOCK', 'demo-' || s.sap_plant_code || '-' || p.sku || '-' || to_char(current_date - g, 'YYYYMMDD'),
              now() - (g || ' days')::interval, jsonb_build_object('sku', p.sku, 'reason', CASE WHEN p.shelf <= 30 THEN 'Expired' ELSE 'Damaged packaging' END)
-        FROM generate_series(1, 28, CASE WHEN p.shelf <= 8 THEN 2 WHEN p.shelf <= 30 THEN 4 ELSE 13 END) g;
+        FROM generate_series(1, 28, CASE WHEN p.shelf <= 8 THEN 2 WHEN p.shelf <= 30 THEN 4 ELSE 13 END) g
+       WHERE NOT EXISTS (SELECT 1 FROM inventory_events e WHERE e.tenant_id = t AND e.location_id = s.id AND e.material_id = mat
+                            AND e.business_timestamp >= current_date - g);
 
       -- Dated stock for the expiry screen.
       IF p.shelf <= 30 AND stock > 0 THEN
         INSERT INTO inventory_batches (tenant_id, store_id, material_id, batch_number, expiry_date, initial_qty, remaining_qty, uom)
-        VALUES (t, s.id, mat, p.sku || '-A' || k, current_date + CASE p.n WHEN 1 THEN 2 WHEN 2 THEN 1 WHEN 3 THEN 12 WHEN 4 THEN 4 WHEN 5 THEN 3 ELSE 6 END, ceil(stock / 2), ceil(stock / 2), 'EA'),
+        VALUES (t, s.id, mat, p.sku || '-A' || k, current_date + CASE p.sku WHEN 'DEMO-MILK' THEN 2 WHEN 'DEMO-BREAD' THEN 1 WHEN 'DEMO-EGGS' THEN 12 WHEN 'DEMO-YOGHURT' THEN 4 WHEN 'DEMO-BANANA' THEN 3 ELSE 6 END, ceil(stock / 2), ceil(stock / 2), 'EA'),
                (t, s.id, mat, p.sku || '-B' || k, current_date + p.shelf, floor(stock / 2), floor(stock / 2), 'EA');
       END IF;
 
