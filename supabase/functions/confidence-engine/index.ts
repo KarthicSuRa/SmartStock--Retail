@@ -168,10 +168,21 @@ async function evaluateTenant(supabase: any, tenantId: string, locationId?: stri
   // Write-offs over the last 35 days, split into last 7 and the 28 before.
   const shrink = new Map<string, { last7: number; prior28: number }>();
   const cutoff7 = now - 7 * DAY_MS;
+  // Write-offs that were undone say nothing about shrinkage.
+  const undone = new Set((await fetchAll((from, to) =>
+    supabase
+      .from("inventory_events")
+      .select("reference_id")
+      .eq("tenant_id", tenantId)
+      .eq("reference_type", "DAMAGE_UNDO")
+      .gte("business_timestamp", new Date(now - 36 * DAY_MS).toISOString())
+      .order("id")
+      .range(from, to)
+  )).map((r: any) => r.reference_id));
   for (const e of await fetchAll((from, to) => {
     let q = supabase
       .from("inventory_events")
-      .select("location_id, material_id, quantity_delta, business_timestamp")
+      .select("id, location_id, material_id, quantity_delta, business_timestamp")
       .eq("tenant_id", tenantId)
       .in("event_type", ["DAMAGE", "EXPIRY"])
       .not("sequence_status", "in", "(DUPLICATE,INVALID)")
@@ -181,6 +192,7 @@ async function evaluateTenant(supabase: any, tenantId: string, locationId?: stri
     if (locationId) q = q.eq("location_id", locationId);
     return q;
   })) {
+    if (undone.has(e.id)) continue;
     const k = key(e.location_id, e.material_id);
     const agg = shrink.get(k) ?? { last7: 0, prior28: 0 };
     const units = Math.abs(Number(e.quantity_delta ?? 0));
