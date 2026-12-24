@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
       - run: supabase db start
       - run: supabase test db
       - name: Demo data loads and can be removed
