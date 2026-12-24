@@ -13,7 +13,8 @@ const local = join(process.cwd(), 'supabase', 'functions');
 const functions = names.length ? names : readdirSync(local).filter((n) => !n.startsWith('_') && existsSync(join(local, n, 'index.ts')));
 const cli = process.env.SUPABASE_CLI || 'supabase';
 const files = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : [join(dir, n)]));
-const text = (f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+// A trailing "// redeploy <time>" line is added to force a stuck deploy.
+const text = (f) => readFileSync(f, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/(\n\/\/ redeploy \d+)+/g, '').trimEnd();
 
 const stale = [];
 for (const name of functions) {
