@@ -1,0 +1,26 @@
+# Text the list of screen strings misses: server messages, counts, and strings written with HTML entities
+AI-prioritized by ABC class & variance risk			AI-geprioriteerd op ABC-klasse & afwijkingsrisico		
+“Not managed” users have access from an older setup without a membership record; saving them once makes them managed here.			Gebruikers die als “niet beheerd” staan, hebben toegang via een oudere instelling zonder lidmaatschapsrecord; eenmaal opslaan maakt ze hier beheerd.		
+Include units on the shelf, in the back room and on displays. This count replaces the figure for the whole store, not for one location. If you cannot reach every location, choose "Could not reach every location" below.			Tel ook de stuks in het schap, het magazijn en op displays. Deze telling vervangt het cijfer voor de hele winkel, niet voor één locatie. Kun je niet elke locatie bereiken, kies dan hieronder “Niet elke locatie was bereikbaar”.		
+Integration Health & Outbox Pipeline			Status van integraties en outbox		
+Only if SAP's certificate is from a private CA.			Alleen als het certificaat van SAP van een eigen CA komt.		
+Operational Event Ledger & Digital Twin Audit Trail			Gebeurtenissenlogboek en auditspoor		
+SmartStock's stock compared with SAP unrestricted-use stock, per store and material.			Voorraad in SmartStock vergeleken met de vrij beschikbare SAP-voorraad, per winkel en materiaal.		
+Store-to-store transfers are never automatic: they always need a manager's approval.			Verplaatsingen tussen winkels gaan nooit automatisch: een manager moet ze altijd goedkeuren.		
+items will get SAP's stock as their starting figure.			artikelen krijgen de SAP-voorraad als beginstand.		
+not in SmartStock's material master and were not compared (for example			niet in de materiaalstam van SmartStock en niet vergeleken (bijvoorbeeld		
+undone			ongedaan gemaakt		
+open			open		
+of			van		
+stores			winkels		
+{0} stores			{0} winkels		
+{0} days			{0} dagen		
+{0} day(s)			{0} dag(en)		
+{0} items			{0} artikelen		
+{0} in stock, reorder point {1}.			{0} op voorraad, bestelpunt {1}.		
+{0} units of batch {1} expire on {2}.			{0} stuks van batch {1} verlopen op {2}.		
+Cycle count found {0}; SmartStock expected {1}. Approve to adjust by {2}.			Telling vond {0}; SmartStock verwachtte {1}. Keur goed om {2} te corrigeren.		
+{0}: Reduce by {1}% ({2} may not sell)			{0}: prijs {1}% omlaag ({2} raakt mogelijk niet verkocht)		
+High-value item - weekly count required			Duur artikel: wekelijks tellen verplicht		
+Reported empty on the shelf, and SmartStock has none either.			Als leeg schap gemeld, en SmartStock heeft ook niets meer.		
+A unique sellable item (one size/colour/pack). Identified internally by SKU and in SAP by material number.			Een uniek verkoopbaar artikel (één maat/kleur/verpakking). Intern herkend aan de SKU en in SAP aan het materiaalnummer.		
