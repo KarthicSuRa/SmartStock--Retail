@@ -11,6 +11,7 @@ import { useNavItems } from '@/hooks/useNavItems';
 import { ToastProvider } from '@/hooks/useToast';
 import { AuthGate } from '@/components/domain/AuthGate';
 import { PageGuard } from '@/components/domain/PageGuard';
+import { SystemWarnings } from '@/components/domain/SystemWarnings';
 import { SimulatedDataBanner } from '@/components/domain/SimulatedDataBanner';
 import { StoreSelector } from '@/components/domain/StoreSelector';
 import { SearchModal } from '@/components/ui/SearchModal';
@@ -485,7 +486,7 @@ export default function DesktopLayout({ children }: { children: React.ReactNode 
 
           {/* Dynamic Page Workspace with Responsive Padding */}
           <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 bg-[#F7F8FA]">
-            <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6"><SimulatedDataBanner /><PageGuard>{children}</PageGuard></div>
+            <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6"><SimulatedDataBanner /><SystemWarnings /><PageGuard>{children}</PageGuard></div>
           </main>
         </div>
 
