@@ -27,6 +27,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { ProcurementGenerator } from "../_shared/reorder-engine/procurement-generator.ts"
+import { wholeUnits } from "../_shared/reorder-engine/order-quantity.ts"
 import { loadPurchasingSettings, approvalNote } from "../_shared/purchasing-mode.ts"
 import { STORE_REFUSAL, canAccessStore,
   requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES, PLANNER_ROLES,
@@ -93,6 +94,7 @@ Deno.serve(async (req) => {
       if (action === 'request_transfer') {
         const qty = Number(body.qty)
         if (!Number.isFinite(qty) || qty <= 0) return json({ error: 'Quantity must be greater than zero' }, 400)
+        if (wholeUnits(qty, alert.uom) !== qty) return json({ error: 'Enter a whole number of pieces' }, 400)
         const sourceId = String(body.source_store_id ?? '')
         if (!sourceId || sourceId === alert.store_id) return json({ error: 'Choose another store to transfer from' }, 400)
         const { data: source } = await supabase.from('stores').select('id, name').eq('id', sourceId).eq('tenant_id', tenantId).maybeSingle()

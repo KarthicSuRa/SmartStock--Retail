@@ -1,6 +1,7 @@
 // /supabase/functions/_shared/reorder-engine/procurement-generator.ts
 
 import { PurchaseRequisition } from '../erp-adapter/types.ts';
+import { packQuantity, wholeUnits } from './order-quantity.ts';
 
 export interface ProcurementInput {
   tenantId: string;
@@ -21,6 +22,25 @@ export interface ProcurementInput {
 export class ProcurementGenerator {
   constructor(private supabase: any) {}
 
+  /**
+   * The quantity to suggest for a need: the supplier's pack and minimum where
+   * the purchasing record is known, otherwise whole units.
+   */
+  async orderableQty(tenantId: string, materialId: string, qty: number, uom: string, vendorId?: string): Promise<number> {
+    if (!(qty > 0)) return 0;
+    let query = this.supabase
+      .from('material_vendor_link')
+      .select('min_order_qty, rounding_value')
+      .eq('tenant_id', tenantId)
+      .eq('material_id', materialId)
+      .eq('is_active', true);
+    query = vendorId ? query.eq('vendor_id', vendorId) : query.eq('is_primary_vendor', true);
+    const { data, error } = await query.maybeSingle();
+    if (error || !data) return wholeUnits(qty, uom);
+    const packed = packQuantity(qty, Number(data.rounding_value), Number(data.min_order_qty));
+    return wholeUnits(packed, uom);
+  }
+
   async generate(input: ProcurementInput): Promise<{ stagedPrId: string; pr: Partial<PurchaseRequisition> }> {
     const {
       tenantId, storeId, materialId, sku, recommendedQty, uom,
@@ -28,7 +48,7 @@ export class ProcurementGenerator {
     } = input;
 
     const vendorInfo = await this.resolveVendor(tenantId, materialId, vendorId);
-    const roundedQty = this.applyRounding(recommendedQty, vendorInfo.roundingValue, vendorInfo.minOrderQty);
+    const roundedQty = packQuantity(recommendedQty, vendorInfo.roundingValue, vendorInfo.minOrderQty);
     const unitPrice = vendorInfo.contractNetPrice;
     const totalPrice = roundedQty * unitPrice;
 
@@ -135,17 +155,6 @@ export class ProcurementGenerator {
       contractNetPrice,
       description: data.material_master?.description ?? '',
     };
-  }
-
-  private applyRounding(qty: number, roundingValue: number, minOrderQty: number): number {
-    // Rounding values below 1 are valid for weight/volume units (e.g. 0.5 KG);
-    // only a missing or non-positive value falls back to whole units.
-    const step = Number.isFinite(roundingValue) && roundingValue > 0 ? roundingValue : 1;
-    const rounded = Math.round(Math.ceil(qty / step - 1e-9) * step * 1000) / 1000;
-    const moq = Number.isFinite(minOrderQty) && minOrderQty > 0 ? minOrderQty : 0;
-    // An MOQ that is not a multiple of the rounding step is rounded up to one.
-    const moqRounded = moq > 0 ? Math.round(Math.ceil(moq / step - 1e-9) * step * 1000) / 1000 : 0;
-    return Math.max(rounded, moqRounded);
   }
 
   private calculateDeliveryDate(leadTimeDays: number): string {

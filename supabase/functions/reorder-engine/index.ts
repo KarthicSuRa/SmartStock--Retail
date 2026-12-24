@@ -17,6 +17,7 @@ import { ContextMultipliers, ContextualResult } from "../_shared/reorder-engine/
 import { SafetyStockFormula } from "../_shared/reorder-engine/safety-stock-formula.ts"
 import { STOOptimizer } from "../_shared/reorder-engine/sto-optimizer.ts"
 import { ProcurementGenerator } from "../_shared/reorder-engine/procurement-generator.ts"
+import { wholeUnits } from "../_shared/reorder-engine/order-quantity.ts"
 import {
   evaluateForecastTrust,
   PersistedForecastRow,
@@ -274,15 +275,21 @@ Deno.serve(async (req) => {
         }
 
         // Order-up-to minus stock on hand and stock already on order.
-        const recommendedQty = Math.max(0, targetLevel - currentStock - inboundQty)
+        const netRequirement = Math.max(0, targetLevel - currentStock - inboundQty)
+        const uom = material.uom ?? 'EA'
 
         const stoCheck = await stoOptimizer.check({
           tenantId,
           requestingStoreId: stoId,
           materialId: matId,
-          neededQty: recommendedQty,
-          uom: material.uom ?? 'EA',
+          neededQty: wholeUnits(netRequirement, uom),
+          uom,
         })
+        // What is suggested must be orderable: whole pieces for a transfer,
+        // the supplier's pack and minimum for a purchase.
+        const recommendedQty = stoCheck.canFulfillViaSTO
+          ? wholeUnits(netRequirement, uom)
+          : await procurement.orderableQty(tenantId, matId, netRequirement, uom, config?.preferred_vendor_id ?? undefined)
 
         // Confidence is read from the inventory integrity engine. Missing or
         // low-confidence stock must not drive an automatic commitment.
@@ -339,6 +346,7 @@ Deno.serve(async (req) => {
           coverage_demand: safety.coverageDemand,
           target_level: targetLevel,
           current_stock: currentStock,
+          net_requirement: netRequirement,
           inbound_qty: inboundQty,
           on_order_received_excluded: onOrder.received,
           on_order_expired_excluded: onOrder.expired,
@@ -395,8 +403,8 @@ Deno.serve(async (req) => {
               materialId: matId,
               sku: material.sku,
               currentStock,
-              recommendedQty,
-              uom: material.uom ?? 'EA',
+              recommendedQty: netRequirement,
+              uom,
               fulfillmentMethod: 'EXTERNAL_PR',
               vendorId: config?.preferred_vendor_id ?? undefined,
               alertId: alert?.id,
