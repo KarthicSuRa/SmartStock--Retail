@@ -56,7 +56,7 @@ BEGIN
       (4, 'DEMO-COFFEE',  'Espresso beans 500 g',     'DRY',     6.49,  4, 9.0, 12.0, 2, 365),
       (5, 'DEMO-PASTA',   'Spaghetti 500 g',          'DRY',     1.09, 11, 14.0, 8.0, 2, 720),
       (6, 'DEMO-WATER',   'Sparkling water 6-pack',   'DRINKS',  2.49, 10, 0.0, 7.0, 2, 365),
-      (7, 'DEMO-YOGHURT', 'Greek yoghurt 450 g',      'DAIRY',   2.29,  7, 6.0, 6.0, 1, 21),
+      (7, 'DEMO-YOGHURT', 'Greek yoghurt 450 g',      'DAIRY',   2.29,  7, 1.0, 9.0, 1, 21),
       (8, 'DEMO-BANANA',  'Bananas, per kg',          'PRODUCE', 1.59, 18, 3.0, 3.0, 1, 7),
       (9, 'DEMO-TOMATO',  'Vine tomatoes, per kg',    'PRODUCE', 2.79,  8, 2.0, 5.0, 1, 7),
       (10, 'DEMO-OAT',     'Oat drink barista 1 L',    'DRY',     1.99,  6, 2.5, 10.0, 2, 180),
@@ -101,7 +101,7 @@ BEGIN
       -- Dated stock for the expiry screen.
       IF p.shelf <= 30 AND stock > 0 THEN
         INSERT INTO inventory_batches (tenant_id, store_id, material_id, batch_number, expiry_date, initial_qty, remaining_qty, uom)
-        VALUES (t, s.id, mat, p.sku || '-A' || k, current_date + CASE p.sku WHEN 'DEMO-MILK' THEN 2 WHEN 'DEMO-BREAD' THEN 1 WHEN 'DEMO-EGGS' THEN 12 WHEN 'DEMO-YOGHURT' THEN 4 WHEN 'DEMO-BANANA' THEN 3 ELSE 6 END, ceil(stock / 2), ceil(stock / 2), 'EA'),
+        VALUES (t, s.id, mat, p.sku || '-A' || k, current_date + CASE p.sku WHEN 'DEMO-MILK' THEN 2 WHEN 'DEMO-BREAD' THEN 1 WHEN 'DEMO-EGGS' THEN 12 WHEN 'DEMO-YOGHURT' THEN 2 WHEN 'DEMO-JUICE' THEN 2 WHEN 'DEMO-BANANA' THEN 3 ELSE 6 END, ceil(stock / 2), ceil(stock / 2), 'EA'),
                (t, s.id, mat, p.sku || '-B' || k, current_date + p.shelf, floor(stock / 2), floor(stock / 2), 'EA');
       END IF;
 
@@ -141,6 +141,12 @@ BEGIN
       END LOOP;
     END LOOP;
   END LOOP;
+
+  INSERT INTO operational_cases (tenant_id, case_type, severity, status, location_id, material_id, sku, confidence, financial_exposure, detected_at, due_at, recommended_action)
+  SELECT t, 'EXPIRY_RISK', 'HIGH', 'OPEN', b.store_id, b.material_id, m.sku, 90, round(b.remaining_qty * m.standard_price, 2), now() - interval '3 hours', b.expiry_date,
+         jsonb_build_object('action', 'MARKDOWN_OR_TRANSFER', 'reason', format('%s units of batch %s expire on %s.', trim_scale(b.remaining_qty), b.batch_number, to_char(b.expiry_date, 'DD Mon')))
+    FROM inventory_batches b JOIN material_master m ON m.id = b.material_id
+   WHERE b.tenant_id = t AND b.expiry_date <= current_date + 2;
 
   -- Sales: 30 days of receipts per store.
   FOR s IN SELECT id, sap_plant_code FROM stores WHERE tenant_id = t LOOP
