@@ -178,113 +178,20 @@ export interface CountTaskRow {
 }
 
 /**
- * Records a floor count for a CYCLE_COUNT task.
- * - Count equals SmartStock's figure: task and case are resolved, nothing changes.
- * - Otherwise: task and case go to AWAITING_APPROVAL with the signed difference
- *   (counted − SmartStock) for a manager to approve in the Actions inbox.
+ * Records a floor count for a CYCLE_COUNT task. The database compares it with
+ * SmartStock's figure (submit_task_count): no difference closes the task, a
+ * difference waits for a manager in the Actions inbox.
  */
 export async function submitCount(
   task: CountTaskRow,
   countedQty: number,
   outcome: string,
-  userId: string | null,
 ): Promise<{ error: string | null; delta: number | null; needsApproval: boolean }> {
-  const materialId = task.task_data?.material_id ?? null;
-  let expected: number | null = null;
-  if (materialId) {
-    const { data: pos, error } = await supabase
-      .from('inventory_position')
-      .select('estimated_on_hand')
-      .eq('location_id', task.location_id)
-      .eq('material_id', materialId)
-      .maybeSingle();
-    if (error) return { error: error.message, delta: null, needsApproval: false };
-    expected = pos ? Number(pos.estimated_on_hand) : 0;
-  }
-  const delta = expected == null ? null : Math.round((countedQty - expected) * 10000) / 10000;
-  const now = new Date().toISOString();
-  const matched = delta === 0;
-  // A partial count did not cover the whole store, so it cannot replace the
-  // store's figure (and must never be posted to SAP). It is recorded, and the
-  // case stays open for a full recount.
-  const partial = outcome === 'PARTIAL';
-  const needsApproval = !partial && Boolean(task.operational_case_id) && delta != null && !matched;
-
-  const { data: updated, error: taskErr } = await supabase
-    .from('workflow_tasks')
-    .update({
-      status: needsApproval ? 'AWAITING_APPROVAL' : 'RESOLVED',
-      resolved_at: needsApproval ? null : now,
-      updated_at: now,
-      worker_result: {
-        counted_qty: countedQty,
-        expected_at_count: expected,
-        difference: delta,
-        outcome,
-        counted_by: userId,
-        counted_at: now,
-      },
-    })
-    .eq('id', task.id)
-    .in('status', ['OPEN', 'ASSIGNED', 'IN_PROGRESS'])
-    .select('id');
-  if (taskErr) return { error: taskErr.message, delta, needsApproval };
-  if (!updated || updated.length === 0) {
-    return { error: 'This task was already completed or cancelled.', delta, needsApproval };
-  }
-
-  if (task.operational_case_id) {
-    const { data: opCase } = await supabase
-      .from('operational_cases')
-      .select('recommended_action')
-      .eq('id', task.operational_case_id)
-      .maybeSingle();
-    const ra = (opCase?.recommended_action ?? {}) as Record<string, any>;
-    const { error: caseErr } = await supabase
-      .from('operational_cases')
-      .update(
-        partial
-          ? {
-              status: 'OPEN',
-              updated_at: now,
-              recommended_action: {
-                ...ra,
-                action: 'RECOUNT_REQUIRED',
-                reason: `A partial count found ${countedQty} (not every location was reached). Count the whole store again before anything is adjusted.`,
-                partial_count: { counted_qty: countedQty, expected_at_count: expected, counted_by: userId, counted_at: now, count_task_id: task.id },
-              },
-            }
-          : needsApproval
-          ? {
-              status: 'AWAITING_APPROVAL',
-              updated_at: now,
-              recommended_action: {
-                ...ra,
-                action: 'APPROVE_COUNT_ADJUSTMENT',
-                reason: `Floor count found ${countedQty}; SmartStock expected ${expected}. Approve to adjust by ${delta! > 0 ? '+' : ''}${delta}.`,
-                counted_qty: countedQty,
-                expected_at_count: expected,
-                // Applied by count-approval-handler on approval.
-                variance_delta: delta,
-                count_task_id: task.id,
-                counted_at: now,
-              },
-            }
-          : {
-              status: 'RESOLVED',
-              resolved_at: now,
-              updated_at: now,
-              resolution: {
-                outcome: matched ? 'COUNT_MATCHED' : 'COUNT_RECORDED',
-                counted_qty: countedQty,
-                expected_at_count: expected,
-                counted_by: userId,
-                inventory_adjusted: false,
-              },
-            },
-      )
-      .eq('id', task.operational_case_id);
-    if (caseErr) return { error: caseErr.message, delta, needsApproval };
-  }
-  return { error: null, delta, needsApproval };
+  const { data, error } = await supabase.rpc('submit_task_count', {
+    p_task_id: task.id,
+    p_counted: countedQty,
+    p_outcome: outcome,
+  });
+  if (error) return { error: error.message, delta: null, needsApproval: false };
+  return { error: null, delta: data?.delta == null ? null : Number(data.delta), needsApproval: Boolean(data?.needs_approval) };
 }

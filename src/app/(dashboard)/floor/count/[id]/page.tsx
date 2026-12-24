@@ -30,7 +30,7 @@ export default function CountExecutionPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { toast } = useToast();
-  const { tenantId, userId } = useStoreContext();
+  const { tenantId } = useStoreContext();
   const [task, setTask] = useState<CountTaskRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export default function CountExecutionPage() {
   const handleSubmit = async () => {
     if (!task) return;
     setIsSubmitting(true);
-    const { error, needsApproval, delta } = await submitCount(task, count, outcome, userId);
+    const { error, needsApproval, delta } = await submitCount(task, count, outcome);
     setIsSubmitting(false);
     if (error) {
       toast({ type: 'error', title: 'Count not saved', description: error });
