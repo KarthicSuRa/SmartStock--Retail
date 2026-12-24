@@ -1,17 +1,17 @@
 // Supabase Edge Function: pwa-offline-sync
-// Replays offline PWA submissions (damage logs, stock counts) into the event
-// pipeline. Each item becomes a canonical DAMAGE or PHYSICAL_COUNT event sent
-// through the ingestion gateway, so it is validated, deduplicated and projected
-// into inventory_position like every other stock movement. (It used to write to
-// the retired inventory_movements table, so offline entries never moved stock.)
+// Replays offline PWA submissions (damage logs, stock counts).
+//   * A damage log becomes a canonical DAMAGE event sent through the ingestion
+//     gateway, so it is validated, deduplicated and projected like every other
+//     stock movement.
+//   * A stock count is recorded in physical_counts, exactly like an online one:
+//     a difference waits for a manager's approval and changes no stock.
 //
 // Response contract for the PWA queue:
 //   * 200 when every item was accepted, was a duplicate, or was permanently
 //     rejected (unknown store/SKU, bad quantity). Rejections are listed so the
 //     client can drop them instead of retrying forever.
 //   * 502 when any item failed for a transient reason; the client keeps the
-//     batch and retries. Replays are safe because each item carries a stable
-//     source_event_id.
+//     batch and retries. Replays are safe because each item carries a stable id.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
           event_type: eventType,
           location_id: storeId,
           material_id: material.id,
-          // DAMAGE removes stock; PHYSICAL_COUNT sets the absolute counted quantity.
+          // DAMAGE removes stock; for a count this is the counted quantity.
           quantity_delta: eventType === 'DAMAGE' ? -Math.abs(qty) : qty,
           unit_of_measure: item?.uom ?? material.base_uom ?? 'PC',
           business_timestamp: new Date(at).toISOString(),
@@ -122,7 +122,31 @@ Deno.serve(async (req) => {
     let duplicates = 0
     const failed: Array<{ index: number; reason: string }> = []
 
-    if (envelopes.length) {
+    // Counts never enter the stock ledger here: the database compares each with
+    // SmartStock's figure and opens an approval case for a difference.
+    if (envelopes.length && eventType === 'PHYSICAL_COUNT') {
+      for (const { index, event } of envelopes) {
+        const { error } = await supabase.from('physical_counts').insert({
+          tenant_id: tenantId,
+          store_id: event.location_id,
+          material_id: event.material_id,
+          counted_by: auth.ctx.userId ?? null,
+          counted_at: event.business_timestamp,
+          physical_qty: event.quantity_delta,
+          system_qty: 0, // replaced by SmartStock's own figure in the database
+          count_method: 'manual',
+          notes: 'Counted offline',
+          client_ref: event.source_event_id,
+        })
+        if (!error) { accepted++; continue }
+        // A replay is refused by the unique id, or by its own pending approval.
+        const { data: earlier } = await supabase.from('physical_counts').select('id')
+          .eq('tenant_id', tenantId).eq('client_ref', event.source_event_id).maybeSingle()
+        if (earlier) duplicates++
+        else if (error.code === 'P0001') rejected.push({ index, reason: error.message })
+        else failed.push({ index, reason: error.message })
+      }
+    } else if (envelopes.length) {
       const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/ingestion-gateway`, {
         method: 'POST',
         headers: {
