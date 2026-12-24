@@ -258,7 +258,7 @@ export async function fetchVendorTerms(materialId: string): Promise<VendorTerms 
   };
 }
 
-/** Same rounding as the server's ProcurementGenerator.applyRounding. */
+/** Same rounding as the server's packQuantity (order-quantity.ts). */
 export function roundOrderQty(qty: number, rounding: number | null, moq: number | null): number {
   const step = rounding != null && rounding > 0 ? rounding : 1;
   const r = Math.round(Math.ceil(qty / step - 1e-9) * step * 1000) / 1000;
