@@ -79,6 +79,9 @@ SELECT lives_ok($$DELETE FROM auth.users WHERE id = 'a0000000-0000-4000-8000-000
 SELECT is((SELECT count(*)::int FROM physical_counts WHERE store_id = 'a0000000-0000-4000-8000-00000000000b' AND counted_by IS NULL), 1, 'their count stays');
 
 -- Empty shelf and receiving, as floor staff of store A.
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '', true);
+INSERT INTO auth.users (id) VALUES ('a0000000-0000-4000-8000-0000000000f1');
 INSERT INTO staged_prs (id, tenant_id, store_id, material_id, sku, qty_requested, qty_rounded, uom, fulfillment_method, status, raised_at)
 VALUES ('a0000000-0000-4000-8000-0000000000d1', 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-0000000000c1', 'T1', 12, 12, 'EA', 'EXTERNAL_PR', 'raised_in_sap', now() - interval '2 days'),
        ('a0000000-0000-4000-8000-0000000000d2', 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-00000000000b', 'a0000000-0000-4000-8000-0000000000c1', 'T1', 12, 12, 'EA', 'EXTERNAL_PR', 'raised_in_sap', now());
