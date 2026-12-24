@@ -9,6 +9,7 @@
 //   Level 2 SAP requisitions: approved rows are created in SAP by the batch.
 // Administrators change the level. Used by /procurement and /manager/procurement.
 
+import { translateString } from '@/i18n/runtime';
 import React, { useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useStoreContext } from '@/hooks/useStoreContext';
@@ -270,7 +271,7 @@ export function ProcurementCenter() {
                         && settings.data?.changed_at && (!p.approved_at || p.approved_at < settings.data.changed_at) && (
                         <button className="block text-[#14706B] font-semibold mt-0.5" title="Approved before the switch to SAP requisitions, so it is not sent automatically"
                           onClick={async () => {
-                            if (!window.confirm('Send this requisition to SAP? Only do this if nobody has already raised it in SAP by hand.')) return;
+                            if (!window.confirm(translateString('Send this requisition to SAP? Only do this if nobody has already raised it in SAP by hand.'))) return;
                             const { data, error } = await releaseToSap(p.id);
                             if (error || data?.error) toast({ type: 'error', title: 'Not released', description: error ?? data?.error });
                             else { toast({ type: 'success', title: 'Released', description: data?.note ?? 'Sent in the next requisition batch.' }); refresh(); }

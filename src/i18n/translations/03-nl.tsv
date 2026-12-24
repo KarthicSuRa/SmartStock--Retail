@@ -1,0 +1,2325 @@
+# Full Dutch translation of the remaining screens (other languages fall back to English)
+"Run" in this guide			"Uitvoeren" in deze handleiding		
+&ldquo;Not managed&rdquo; users have access from an older setup without a membership record; saving them once makes them managed here.			Gebruikers die als “niet beheerd” staan, hebben toegang via een oudere instelling zonder lidmaatschapsrecord; eenmaal opslaan maakt ze hier beheerd.		
+(capped at 10,000; narrow the period)			(maximaal 10.000; kies een kortere periode)		
+(client via /api/perf)			(client via /api/perf)		
+(leave blank to keep the saved one)			(leeg laten om de opgeslagen waarde te behouden)		
+(newest 5,000)			(nieuwste 5.000)		
+(no group)			(geen groep)		
+(no tenant claim resolved)			(geen tenantclaim gevonden)		
+(overstock risk)			(risico op overvoorraad)		
+(scoped to the resolved tenant)			(beperkt tot de gevonden tenant)		
+(stockout risk)			(risico op uitverkoop)		
+(stores closed)			(winkels gesloten)		
+(tenant not set)			(tenant niet ingesteld)		
+(this store)			(deze winkel)		
+) · bin			) · vak		
+). Run the SAP master data sync to include them.			). Voer de synchronisatie van SAP-stamgegevens uit om ze op te nemen.		
+); bin			); vak		
++ forecast too high			+ prognose te hoog		
+, and only when purchasing level 2 is switched on. Writes are sent once and never retried blindly.			, en alleen als inkoopniveau 2 is ingeschakeld. Schrijfacties worden één keer verzonden en nooit blind herhaald.		
+, expected			, verwacht		
+, pack			, verpakking		
+. After saving, the parked transactions are replayed.			. Na het opslaan worden de geparkeerde transacties opnieuw verwerkt.		
+. Export includes all			. De export bevat alle		
+. Values that could not be read are shown as “—” / “No telemetry available”.			. Waarden die niet gelezen konden worden, staan als “—” / “Geen telemetrie beschikbaar”.		
+/IWFND/MAINT_SERVICE: add the service (system alias LOCAL), then /IWFND/CACHE_CLEANUP.			/IWFND/MAINT_SERVICE: voeg de service toe (systeemalias LOCAL), daarna /IWFND/CACHE_CLEANUP.		
+1 · SAP system			1 · SAP-systeem		
+2 · How SmartStock logs on			2 · Hoe SmartStock inlogt		
+3 · Organisation (needed for purchase requisitions)			3 · Organisatie (nodig voor inkoopaanvragen)		
+3. Proposed configuration (draft)			3. Voorgestelde configuratie (concept)		
+: shelf			: schap		
+= how many			= hoeveel		
+API gateway in front of SAP (SAP API Management, Azure APIM, Kong…)			API-gateway vóór SAP (SAP API Management, Azure APIM, Kong…)		
+API gateway: publish the SAP OData services through the gateway and issue SmartStock a key. Note which header carries it.			API-gateway: publiceer de SAP OData-services via de gateway en geef SmartStock een sleutel. Noteer welke header die draagt.		
+API key			API-sleutel		
+APIKey			API-sleutel		
+AVG(case.resolved_at - case.created_at) across all resolved operational cases			GEMIDDELDE(case.resolved_at - case.created_at) over alle opgeloste operationele zaken		
+Accept SAP quantity			SAP-aantal accepteren		
+Accept the SAP quantity			Het SAP-aantal accepteren		
+Accepted by SAP			Geaccepteerd door SAP		
+Access			Toegang		
+Access restricted			Toegang beperkt		
+Access token			Toegangstoken		
+Account ID			Account-ID		
+Account registered. An administrator must assign your store and role before you can see inventory data. Confirm your email, then sign in.			Account geregistreerd. Een beheerder moet je winkel en rol toewijzen voordat je voorraadgegevens kunt zien. Bevestig je e-mail en log daarna in.		
+Acknowledge			Bevestigen		
+Acted on			Actie ondernomen		
+Actions Matrix			Actiematrix		
+Activate profile v			Profiel activeren v		
+Activated from preflight wizard			Geactiveerd via de controlewizard		
+Active (jobs use it)			Actief (taken gebruiken dit)		
+Active (unticking signs the user out of SmartStock)			Actief (uitvinken logt de gebruiker uit SmartStock uit)		
+Active feeds are rows in pos_feed_health (migration 55), not a hard-coded register count			Actieve feeds zijn rijen in pos_feed_health (migratie 55), geen vast aantal kassa's		
+Active • No events yet			Actief • Nog geen gebeurtenissen		
+Add a Lightspeed, Shopify, SumUp, Zettle, Mplus or signed webhook connection to start reading sales.			Voeg een koppeling met Lightspeed, Shopify, SumUp, Zettle, Mplus of een ondertekende webhook toe om verkopen in te lezen.		
+Add a bin first			Voeg eerst een vak toe		
+Add bin			Vak toevoegen		
+Add departments, categories and MCs below.			Voeg hieronder afdelingen, categorieën en MC's toe.		
+Add item			Artikel toevoegen		
+Add them as merchandise categories below with the same code.			Voeg ze hieronder toe als goederengroepen met dezelfde code.		
+Adjustment applied			Correctie toegepast		
+Adjustment not applied			Correctie niet toegepast		
+Admin Hub			Beheercentrum		
+Admin → Reconciliation			Beheer → Afstemming		
+Admin → Stores			Beheer → Winkels		
+AirPods Pro Stockout Risk · Due in 2h 18m			AirPods Pro risico op uitverkoop · over 2u 18m		
+Alerts acted on (30 d)			Meldingen waarop is gereageerd (30 d)		
+Alerts and approvals			Meldingen en goedkeuringen		
+Alerts raised			Aangemaakte meldingen		
+All			Alle		
+All actions			Alle acties		
+All differences			Alle verschillen		
+All event types			Alle gebeurtenistypen		
+All inventory			Alle voorraad		
+All my stores			Al mijn winkels		
+All procurement			Alle inkoop		
+All types			Alle typen		
+Already on the internet: use the tenant's API host (…-api.s4hana.cloud.sap) with a Communication Arrangement.			Staat al op internet: gebruik de API-host van de tenant (…-api.s4hana.cloud.sap) met een Communication Arrangement.		
+An item is ordered automatically only when it is set to auto-reorder, its stock confidence is at or above its minimum (70 unless configured), no context signal is stale and its forecast is not in drift.			Een artikel wordt alleen automatisch besteld als het op automatisch bestellen staat, de voorraadbetrouwbaarheid op of boven het minimum is (70 tenzij ingesteld), geen contextsignaal verouderd is en de prognose niet afwijkt.		
+An open MM posting period (MMPV) and number ranges for purchase requisitions.			Een open MM-boekingsperiode (MMPV) en nummerreeksen voor inkoopaanvragen.		
+Android 10 +			Android 10 of hoger		
+Android 11 +			Android 11 of hoger		
+Announcement			Mededeling		
+Another identifier in these transactions still needs a mapping.			Een andere identificatie in deze transacties heeft nog een koppeling nodig.		
+Another user			Andere gebruiker		
+Another user or a background job updated it. Reload to see the current state before acting.			Een andere gebruiker of achtergrondtaak heeft dit bijgewerkt. Herlaad om de huidige status te zien voordat je iets doet.		
+App client secret			Clientgeheim van de app		
+App performance hillclimb			Prestaties van de app verbeteren		
+Apply a markdown			Afprijzen		
+Apply adjustment			Correctie toepassen		
+Approve (			Goedkeuren (		
+Approve a recommendation and run the batch as a dry run: it shows what would be created and writes nothing.			Keur een voorstel goed en voer de batch als proefrun uit: die laat zien wat er zou worden aangemaakt en schrijft niets weg.		
+Approve count			Telling goedkeuren		
+Approve count adjustment			Telcorrectie goedkeuren		
+Approve differences in Actions			Keur verschillen goed bij Acties		
+Approve requisitions			Inkoopaanvragen goedkeuren		
+Approved			Goedgekeurd		
+Approved before the switch to SAP requisitions, so it is not sent automatically			Goedgekeurd vóór de overstap op SAP-aanvragen, dus niet automatisch verzonden		
+Approved requisitions are created in SAP (purchasing level 2).			Goedgekeurde aanvragen worden in SAP aangemaakt (inkoopniveau 2).		
+Approved requisitions are created in SAP from now on. Requisitions approved before this change are not sent, because they may already have been raised by hand.			Goedgekeurde aanvragen worden vanaf nu in SAP aangemaakt. Eerder goedgekeurde aanvragen worden niet verzonden, omdat ze mogelijk al handmatig zijn ingevoerd.		
+Approved, not yet in SAP			Goedgekeurd, nog niet in SAP		
+Approved, to raise in SAP			Goedgekeurd, nog in SAP in te voeren		
+Approves the requisition as urgent, outside the daily batch, with the same vendor, quantity and price. In level 2 it is sent to SAP now as a purchase requisition; in level 1 you raise it in SAP. Needs a manager and a written justification.			Keurt de aanvraag goed als spoed, buiten de dagelijkse batch, met dezelfde leverancier, hoeveelheid en prijs. Op niveau 2 gaat ze nu als inkoopaanvraag naar SAP; op niveau 1 voer je haar zelf in SAP in. Hiervoor is een manager en een schriftelijke motivatie nodig.		
+Architecture			Architectuur		
+Arrives after the item runs out.			Komt aan nadat het artikel op is.		
+As Basic header (SAP, BTP, IAS)			Als Basic-header (SAP, BTP, IAS)		
+Ask an administrator to assign your tenant and role, then sign out and back in.			Vraag een beheerder om je tenant en rol toe te wijzen, log dan uit en weer in.		
+Ask floor to check			Winkelvloer laten controleren		
+Assign to me			Aan mij toewijzen		
+Assigned to you			Aan jou toegewezen		
+At SAP standard price			Tegen SAP-standaardprijs		
+At or below safety stock			Op of onder de veiligheidsvoorraad		
+At risk			Risico		
+At standard price			Tegen standaardprijs		
+Audit Logs			Auditlogboek		
+Authorizations & data			Autorisaties en gegevens		
+Auto reorder			Automatisch bijbestellen		
+Auto-release critical			Kritieke direct vrijgeven		
+Auto-reorder			Automatisch bijbestellen		
+Auto-reorder on			Automatisch bijbestellen aan		
+Automatic ordering			Automatisch bestellen		
+Automation controls			Automatiseringsinstellingen		
+Automation paused			Automatisering gepauzeerd		
+Automation resumed			Automatisering hervat		
+Available			Beschikbaar		
+Average bias			Gemiddelde afwijking		
+Avg basket (EUR)			Gem. bonbedrag (EUR)		
+Awaiting approval			Wacht op goedkeuring		
+Awaiting your approval (			Wacht op jouw goedkeuring (		
+BATCH TRANSPORT			BATCHTRANSPORT		
+Back			Terug		
+Back to control tower			Terug naar het overzicht		
+Back to policies			Terug naar beleidsregels		
+Back to shadow			Terug naar schaduwmodus		
+Back-Store Mapping			Indeling magazijn		
+Back-room bins			Magazijnvakken		
+Background worker			Achtergrondproces		
+Badge			Badge		
+Barcode			Streepjescode		
+Barcode Scanner			Streepjescodescanner		
+Barcode is a			Streepjescode is een		
+Barcode linked			Streepjescode gekoppeld		
+Basic (technical user + password)			Basic (technische gebruiker + wachtwoord)		
+Batch expiry dates (FEFO / expiry lists)			Houdbaarheidsdata per batch (FEFO / vervaldatumlijsten)		
+Batch is empty			Batch is leeg		
+Batch stock & expiry			Batchvoorraad en houdbaarheid		
+Batches expiring in 7 days			Batches die binnen 7 dagen verlopen		
+Batches per plant and their expiry dates.			Batches per vestiging en hun vervaldata.		
+Below confidence 70 (no auto-order)			Onder betrouwbaarheid 70 (niet automatisch bestellen)		
+Below reorder point			Onder het bestelpunt		
+Best for:			Het beste voor:		
+Bin Movement			Verplaatsing tussen vakken		
+Bin added			Vak toegevoegd		
+Bin code, e.g. BS-A-01-02			Vakcode, bijv. BS-A-01-02		
+Bin empty			Vak leeg		
+Bin not saved			Vak niet opgeslagen		
+Block			Blokkeren		
+Blocking findings			Blokkerende bevindingen		
+Book vs counted quantity and value variance per count, last 30 days.			Boekvoorraad tegenover geteld aantal en waardeverschil per telling, laatste 30 dagen.		
+Built on released SAP S/4HANA OData APIs			Gebouwd op vrijgegeven SAP S/4HANA OData-API's		
+Business justification			Zakelijke motivatie		
+Business partner display (B_BUPA_GRP, B_BUPA_RLT)			Zakenpartners inzien (B_BUPA_GRP, B_BUPA_RLT)		
+Buyers (purchasing groups)			Inkopers (inkoopgroepen)		
+Bytes transferred (B)			Verzonden bytes (B)		
+CERTRULE (or EXTID_DN): map the certificate subject to the technical user.			CERTRULE (of EXTID_DN): koppel het certificaatonderwerp aan de technische gebruiker.		
+Calendar, next 30 days (			Kalender, komende 30 dagen (		
+Call the OData services			De OData-services aanroepen		
+Cannot reach the sign-in service. Check your network connection and try again.			De inlogdienst is niet bereikbaar. Controleer je netwerkverbinding en probeer het opnieuw.		
+Capability			Mogelijkheid		
+Capacity			Capaciteit		
+Capacity (units)			Capaciteit (stuks)		
+Case			Zaak		
+Case dismissed			Zaak afgewezen		
+Case history			Zaakgeschiedenis		
+Case resolved			Zaak opgelost		
+Category / MC			Categorie / MC		
+Category Stock & Demand			Voorraad en vraag per categorie		
+Certificate			Certificaat		
+Certificate Edge secret *			Edge-secret van certificaat *		
+Change level			Niveau wijzigen		
+Change stock in SAP for one item and check SmartStock opens a difference case for it.			Wijzig in SAP de voorraad van één artikel en controleer of SmartStock een verschilzaak opent.		
+Changes to SAP: modifying requests fetch a CSRF token first, as SAP Gateway requires.			Wijzigingen in SAP: wijzigende verzoeken halen eerst een CSRF-token op, zoals SAP Gateway vereist.		
+Check company code, purchasing org/group, plant, MMPV posting period, number ranges and release strategy for the test material.			Controleer bedrijfsnummer, inkooporganisatie/-groep, vestiging, MMPV-boekingsperiode, nummerreeksen en vrijgavestrategie voor het testartikel.		
+Check only			Alleen controleren		
+Check the SAP client (MANDT) and the Edge secret value; for OAuth, check the token URL and grant type in SOAUTH2.			Controleer de SAP-client (MANDT) en de waarde van het Edge-secret; controleer bij OAuth de token-URL en het granttype in SOAUTH2.		
+Checking your session…			Je sessie controleren…		
+Checklist, one step per line (optional)			Checklist, één stap per regel (optioneel)		
+Choose a store			Kies een winkel		
+Choose a store and select "Run SAP comparison". It reads SAP stock for the store's plant and compares it with SmartStock.			Kies een winkel en klik op "SAP-vergelijking uitvoeren". De SAP-voorraad van de vestiging wordt gelezen en met SmartStock vergeleken.		
+Choose a store first			Kies eerst een winkel		
+Choose a store to see its item settings.			Kies een winkel om de artikelinstellingen te zien.		
+Choose an alert to compare how to fulfil it.			Kies een melding om te vergelijken hoe je die invult.		
+Choose…			Kies…		
+Clear this and use Token URL; see the guide, “Network”.			Maak dit leeg en gebruik de token-URL; zie de handleiding, “Netwerk”.		
+Click a cell to cycle: — none → V view → E edit → A approve.			Klik op een cel om te wisselen: — geen → V bekijken → E bewerken → A goedkeuren.		
+Client ID			Client-ID		
+Client ID *			Client-ID *		
+Client secret			Clientgeheim		
+Clients			Clients		
+Clock			Klok		
+Close			Sluiten		
+Close SAP Config			SAP-configuratie sluiten		
+Close after checking SAP			Sluiten na controle in SAP		
+Close drawer			Paneel sluiten		
+Close item			Artikel sluiten		
+Closing a case does not change any stock quantity.			Een zaak sluiten verandert geen voorraad.		
+Cloud Connector URL (legacy)			Cloud Connector-URL (verouderd)		
+Cloud Connector URL (optional)			Cloud Connector-URL (optioneel)		
+Cloud Connector only accepts traffic from applications running on SAP BTP. SmartStock runs on Supabase, so it would need a relay app on BTP; that is not built.			Cloud Connector accepteert alleen verkeer van applicaties op SAP BTP. SmartStock draait op Supabase en zou daarom een tussenapp op BTP nodig hebben; die is niet gebouwd.		
+Cloud scenario			Cloudscenario		
+Code			Code		
+Company Code			Bedrijfsnummer		
+Company code			Bedrijfsnummer		
+Company code (BUKRS)			Bedrijfsnummer (BUKRS)		
+Company code, sales/purchase org, channels, buyers, warehouses			Bedrijfsnummer, verkoop-/inkooporganisatie, kanalen, inkopers, magazijnen		
+Company codes			Bedrijfsnummers		
+Company codes, sales and purchasing organisations, buyers, warehouses and how each store plant is assigned. Keep these in line with your SAP configuration.			Bedrijfsnummers, verkoop- en inkooporganisaties, inkopers, magazijnen en hoe elke winkelvestiging is toegewezen. Houd dit gelijk met je SAP-configuratie.		
+Company codes, stores/plants, sales & purchase organizations, distribution channels, buyers and warehouse differentiators.			Bedrijfsnummers, winkels/vestigingen, verkoop- en inkooporganisaties, distributiekanalen, inkopers en magazijnkenmerken.		
+Compared			Vergeleken		
+Compares SAP stock with SmartStock per item and opens a case for each difference.			Vergelijkt per artikel de SAP-voorraad met SmartStock en opent een zaak bij elk verschil.		
+Comparing options…			Opties vergelijken…		
+Comparison			Vergelijking		
+Complete Batch (			Batch afronden (		
+Completed			Afgerond		
+Completed from the Actions inbox on the desktop.			Afgerond vanuit de actielijst op de desktop.		
+Completed, partially returned and corrected sales; returns are subtracted.			Afgeronde, deels geretourneerde en gecorrigeerde verkopen; retouren zijn afgetrokken.		
+Completion %			Voortgang %		
+Computer vision audits on standard mobile hardware to detect facing gaps, misplaced items, and shelf tag discrepancies.			Camerabeeldcontroles op gewone mobiele apparaten om gaten in het schap, verkeerd geplaatste artikelen en afwijkende schapkaartjes te vinden.		
+Confidence			Betrouwbaarheid		
+Confidence Score			Betrouwbaarheidsscore		
+Confidence Score:			Betrouwbaarheidsscore:		
+Confidence score below 70			Betrouwbaarheidsscore onder 70		
+Configuration profile activated with a written confirmation.			Configuratieprofiel geactiveerd met schriftelijke bevestiging.		
+Configuration profile marked reviewed; active configuration unchanged.			Configuratieprofiel als beoordeeld gemarkeerd; actieve configuratie ongewijzigd.		
+Configure			Instellen		
+Configure SAP			SAP instellen		
+Configure and provision point-of-sale connectors, authentication keys, and webhooks.			Kassakoppelingen, authenticatiesleutels en webhooks instellen en aanmaken.		
+Confirm			Bevestigen		
+Confirm Rejection			Afwijzing bevestigen		
+Confirm the Client Credentials grant is allowed; try “Send client credentials: In request body”.			Controleer of de Client Credentials-grant is toegestaan; probeer “Clientgegevens verzenden: in de request body”.		
+Confirm the shelf quantity (Difference with SAP)			Bevestig de schapvoorraad (verschil met SAP)		
+Confirmed · 12 Units in transit to Store 1001			Bevestigd · 12 stuks onderweg naar winkel 1001		
+Connect New POS			Nieuwe kassa koppelen		
+Connect SmartStock to SAP			SmartStock met SAP verbinden		
+Connect a POS			Een kassa koppelen		
+Connect a till system			Een kassasysteem koppelen		
+Connected (0.4s lag)			Verbonden (0,4 s vertraging)		
+Connection			Verbinding		
+Connection guide			Verbindingshandleiding		
+Connection method: API key. Header name: APIKey for the sandbox, or your gateway's header.			Verbindingsmethode: API-sleutel. Headernaam: APIKey voor de sandbox, of de header van je gateway.		
+Connection method: Basic. User name: the technical user.			Verbindingsmethode: Basic. Gebruikersnaam: de technische gebruiker.		
+Connection method: OAuth 2.0. Enter the token URL, client ID and, if SAP requires it, the scope.			Verbindingsmethode: OAuth 2.0. Vul de token-URL, client-ID en, als SAP dat vereist, de scope in.		
+Connection method: X.509. Store the PEM certificate and private key as Edge secrets, e.g. npx supabase secrets set --env-file sap-cert.env, with SAP_CLIENT_CERT and SAP_CLIENT_KEY in it.			Verbindingsmethode: X.509. Bewaar het PEM-certificaat en de privésleutel als Edge-secrets, bijv. npx supabase secrets set --env-file sap-cert.env, met SAP_CLIENT_CERT en SAP_CLIENT_KEY erin.		
+Connection name			Naam van de verbinding		
+Connection saved in shadow mode			Verbinding opgeslagen in schaduwmodus		
+Connection settings			Verbindingsinstellingen		
+Connection test (preflight)			Verbindingstest (voorcontrole)		
+Connector Registry			Koppelingenregister		
+Conservative revenue potential exposed to stockouts before intervention.			Voorzichtige schatting van de omzet die door uitverkoop gevaar loopt vóór ingrijpen.		
+Context Intelligence			Contextinformatie		
+Context Intelligence & External Feeds			Contextinformatie en externe bronnen		
+Continuous real-time webhook ingestion across Shopify, Square, and Lightspeed X-Series with automated quarantine isolation.			Doorlopende realtime webhookinname van Shopify, Square en Lightspeed X-Series met automatische quarantaine.		
+Corporate Views			Hoofdkantoorweergaven		
+Correlation:			Correlatie:		
+Cost			Kosten		
+Could not assign the case			Toewijzen van de zaak is mislukt		
+Could not close the case			Sluiten van de zaak is mislukt		
+Could not initiate password reset.			Wachtwoordherstel starten is mislukt.		
+Could not load FEFO recommendations.			FEFO-voorstellen konden niet worden geladen.		
+Could not load live data:			Actuele gegevens konden niet worden geladen:		
+Could not load live inventory.			Actuele voorraad kon niet worden geladen.		
+Could not load reconciliation results			Afstemmingsresultaten konden niet worden geladen		
+Could not load the action queue			De actielijst kon niet worden geladen		
+Could not load the count list from the server.			De tellijst kon niet van de server worden geladen.		
+Could not reach every location (a full recount will be needed)			Niet elke locatie was bereikbaar (een volledige hertelling is nodig)		
+Could not reject			Afwijzen mislukt		
+Could not send magic link.			Verzenden van de inloglink is mislukt.		
+Count / check			Tellen / controleren		
+Count adjustment			Telcorrectie		
+Count adjustment rejected			Telcorrectie afgewezen		
+Count approved			Telling goedgekeurd		
+Count differences (dormant: off by policy)			Telverschillen (slapend: door beleid uitgeschakeld)		
+Count list unavailable			Tellijst niet beschikbaar		
+Count planning			Telplanning		
+Count submitted			Telling ingediend		
+Count task created			Teltaak aangemaakt		
+Count task not created			Teltaak niet aangemaakt		
+Count task open			Teltaak open		
+Count the item. A manager then approves the adjustment in Actions, or accepts the SAP quantity there.			Tel het artikel. Een manager keurt daarna de correctie goed bij Acties, of accepteert daar het SAP-aantal.		
+Count the shelf to confirm stock			Tel het schap om de voorraad te bevestigen		
+Count variance value			Waarde van telverschil		
+Count where the counter does not see the book quantity, to avoid bias.			Tellen zonder dat de teller de boekvoorraad ziet, om beïnvloeding te voorkomen.		
+Counted			Geteld		
+Counted (7 days)			Geteld (7 dagen)		
+Counted all locations for this item			Alle locaties van dit artikel geteld		
+Counted in the last 7 days			Geteld in de laatste 7 dagen		
+Counted qty			Geteld aantal		
+Counting a subset of SKUs/bins on a rolling schedule instead of a full stock-take. Variances need approval.			Een deel van de artikelen/vakken volgens schema tellen in plaats van een volledige inventarisatie. Verschillen moeten worden goedgekeurd.		
+Country			Land		
+Counts recorded. Stock changes only after a manager approves a count task.			Tellingen vastgelegd. De voorraad verandert pas nadat een manager een teltaak goedkeurt.		
+Counts this week			Tellingen deze week		
+Counts with variance			Tellingen met verschil		
+Coverage			Dekking		
+Create			Aanmaken		
+Create Account			Account aanmaken		
+Create Inter-Store STO Transfer			Verplaatsingsorder tussen winkels aanmaken		
+Create New Account			Nieuw account aanmaken		
+Create a sale.update webhook in Lightspeed with the address shown after saving.			Maak in Lightspeed een sale.update-webhook aan met het adres dat na het opslaan verschijnt.		
+Create an API key in the SumUp dashboard. SumUp does not report refunds as sales, so check returned goods with a count.			Maak een API-sleutel aan in het SumUp-dashboard. SumUp meldt terugbetalingen niet als verkoop, dus controleer retouren met een telling.		
+Create an API key with READ:PURCHASE at my.zettle.com/apps/api-keys.			Maak een API-sleutel met READ:PURCHASE aan op my.zettle.com/apps/api-keys.		
+Create count task			Teltaak aanmaken		
+Create one real requisition (level 2)			Eén echte aanvraag aanmaken (niveau 2)		
+Create purchase requisitions (level 2)			Inkoopaanvragen aanmaken (niveau 2)		
+Create urgent requisition			Spoedaanvraag aanmaken		
+Creates approved recommendations as SAP purchase requisitions.			Maakt goedgekeurde voorstellen aan als SAP-inkoopaanvragen.		
+Creates batches SmartStock does not know yet, with SAP expiry dates.			Maakt batches aan die SmartStock nog niet kent, met SAP-vervaldata.		
+Creates one urgent purchase requisition immediately.			Maakt direct één spoedaanvraag aan.		
+Creating account...			Account aanmaken...		
+Critical			Kritiek		
+Critical Only			Alleen kritiek		
+Critical Stockouts > €500			Kritieke uitverkoop > € 500		
+Critical actions			Kritieke acties		
+Critical alerts			Kritieke meldingen		
+Critical auto-release			Kritieke direct vrijgeven		
+Critical auto-release on			Kritieke direct vrijgeven aan		
+Critical items			Kritieke artikelen		
+Critical only			Alleen kritiek		
+Critical requisitions on items configured for it go to SAP straight away instead of waiting for the batch.			Kritieke aanvragen voor artikelen die daarvoor zijn ingesteld, gaan direct naar SAP in plaats van op de batch te wachten.		
+Critical requisitions wait for the next batch like all others.			Kritieke aanvragen wachten op de volgende batch, net als alle andere.		
+Critical stock — verify immediately			Kritieke voorraad — direct controleren		
+Cross-company			Tussen bedrijven		
+Currency			Valuta		
+Current Stockouts			Nu uitverkocht		
+Current System Quantity:			Huidig aantal in het systeem:		
+Current position from SmartStock stock. Daily demand at cost is the value of demand that cannot be served each day the item stays out.			Huidige situatie volgens de SmartStock-voorraad. De dagvraag tegen kostprijs is de waarde van de vraag die elke dag niet bediend kan worden zolang het artikel op is.		
+Current store:			Huidige winkel:		
+Current:			Huidig:		
+Custom CA Edge secret (optional)			Edge-secret met eigen CA (optioneel)		
+Customer return			Klantretour		
+Customers whose security policy forbids passwords for technical users.			Klanten die wachtwoorden voor technische gebruikers verbieden.		
+Cycle Count			Cyclische telling		
+Cycle Count Observation Recorded			Telwaarneming vastgelegd		
+Cycle Count Variance			Telverschil		
+Cycle Counts			Cyclische tellingen		
+Cycle counts			Cyclische tellingen		
+DEAD LETTER QUARANTINE			QUARANTAINE VOOR ONVERWERKBARE BERICHTEN		
+Daily Tasks			Dagtaken		
+Daily Tasks & Communication			Dagtaken en communicatie		
+Daily demand			Dagvraag		
+Daily demand (units)			Dagvraag (stuks)		
+Daily demand at cost (EUR)			Dagvraag tegen kostprijs (EUR)		
+Daily demand at risk at cost (EUR)			Dagvraag in gevaar tegen kostprijs (EUR)		
+Daily net POS sales and transaction count per store, last 14 days.			Netto kassaverkoop en aantal transacties per dag en winkel, laatste 14 dagen.		
+Daily tasks & communication (new)			Dagtaken en communicatie (nieuw)		
+Damage Registration			Schade registreren		
+Damage write-off			Afboeking wegens schade		
+Dark Store			Dark store		
+Data			Gegevens		
+Data the test client needs			Gegevens die de testclient nodig heeft		
+Database			Database		
+Database Schema Domains			Domeinen van het databaseschema		
+Database schema domains (			Domeinen van het databaseschema (		
+Date			Datum		
+Day			Dag		
+Days left			Dagen over		
+Days of Cover			Dagen voorraad		
+Days of cover			Dagen voorraad		
+Deactivated			Gedeactiveerd		
+Dead Letter Queue			Onverwerkbare berichten		
+Dead-Letter Queue			Onverwerkbare berichten		
+Dead-letter queue →			Onverwerkbare berichten →		
+Decision			Besluit		
+Decision Governance			Besluitbeheer		
+Decision Governance & ML Policies			Besluitbeheer en ML-beleid		
+Decision Policies			Besluitregels		
+Decision confidence is below policy threshold. Physical count required before ordering.			De betrouwbaarheid ligt onder de beleidsdrempel. Eerst fysiek tellen voordat er besteld wordt.		
+Decision governance →			Besluitbeheer →		
+Decrease			Verlagen		
+Define which modules each role sees. Saved for your organisation; what a user may change is also enforced on the server. Every change is written to the audit log.			Bepaal welke modules elke rol ziet. Opgeslagen voor je organisatie; wat een gebruiker mag wijzigen wordt ook op de server afgedwongen. Elke wijziging komt in het auditlogboek.		
+Defined shelf layout: which SKU goes where on the sales floor and with what capacity (facings × depth).			Vastgelegde schapindeling: welk artikel waar in de winkel ligt en met welke capaciteit (facings × diepte).		
+Definition			Definitie		
+Deliveries due			Verwachte leveringen		
+Delivery			Levering		
+Demand is the forecast daily velocity; values are at cost because SmartStock holds no selling prices.			De vraag is de voorspelde dagverkoop; waarden zijn tegen kostprijs omdat SmartStock geen verkoopprijzen heeft.		
+Department			Afdeling		
+Department → Category → MC hierarchy, buyer ownership			Hiërarchie afdeling → categorie → MC, met verantwoordelijke inkoper		
+Department → Category → Merchandise Category hierarchy with buyer ownership and roll-ups.			Hiërarchie afdeling → categorie → goederengroep met verantwoordelijke inkoper en totalen.		
+Department → Category → Merchandise Category tree used to roll up sales, stock and margin.			Boom afdeling → categorie → goederengroep voor het optellen van verkoop, voorraad en marge.		
+Derived from the latest persisted health signal			Afgeleid van het laatst opgeslagen statussignaal		
+Description			Omschrijving		
+Desktop			Desktop		
+Desktop web app			Desktop-webapp		
+Details			Details		
+Detecting…			Detecteren…		
+Device			Apparaat		
+Device / OS / browser compatibility and multi-language support (incl. RTL).			Compatibiliteit met apparaten, besturingssystemen en browsers en meertaligheid (incl. rechts-naar-links).		
+Device / OS support matrix			Ondersteunde apparaten en besturingssystemen		
+Devices & Languages			Apparaten en talen		
+Difference (SAP − SmartStock):			Verschil (SAP − SmartStock):		
+Difference value			Waarde van verschil		
+Difference with SAP			Verschil met SAP		
+Digital Access, measured in SAP RSUVM_DAC			Digital Access, gemeten in SAP RSUVM_DAC		
+Direction			Richting		
+Disabled			Uitgeschakeld		
+Discard changes			Wijzigingen verwerpen		
+Discover the live SAP contract, review the proposed field mapping, then activate a versioned configuration. Discovery never writes to SAP and never changes the active configuration.			Lees het actuele SAP-contract uit, bekijk de voorgestelde veldkoppeling en activeer dan een configuratieversie. Uitlezen schrijft nooit naar SAP en verandert de actieve configuratie niet.		
+Discovery verdict			Uitkomst van het uitlezen		
+Dismiss			Negeren		
+Dismiss case			Zaak afwijzen		
+Dismiss reorder alert			Bijbestelmelding negeren		
+Distribution Centre			Distributiecentrum		
+Distribution Channel			Distributiekanaal		
+Distribution channels			Distributiekanalen		
+Domain			Domein		
+Don't have an account?			Nog geen account?		
+Done			Klaar		
+Download approved as CSV			Goedgekeurde als CSV downloaden		
+Due in 2h 18m			Over 2u 18m		
+Due time			Eindtijd		
+Due today or this week			Vandaag of deze week		
+Due:			Uiterlijk:		
+Duplicates today			Dubbele vandaag		
+Durable Integration Outbox State			Status van de duurzame integratie-outbox		
+Duration (ms)			Duur (ms)		
+Duration:			Duur:		
+Dynamic pricing and automated markdown workflows prioritizing oldest batch inventory to eliminate perishable waste.			Dynamische prijzen en automatische afprijzing die de oudste batch eerst verkoopt, om derving van verse producten te voorkomen.		
+EA (each), PK (pack), CS (case), KG. Conversions are applied on receipt and sale.			EA (stuk), PK (pak), CS (doos), KG. Omrekening gebeurt bij ontvangst en verkoop.		
+EAN / GTIN			EAN / GTIN		
+ERP Commit Ambiguity Recovery (OUTCOME_UNKNOWN)			Herstel van onduidelijke ERP-verwerking (OUTCOME_UNKNOWN)		
+ERP Document #			ERP-documentnr.		
+EUR stock			Voorraad in EUR		
+EWM (bin-managed)			EWM (met vakbeheer)		
+Each new warning is sent once. Sending also needs an email service key in the database settings.			Elke nieuwe waarschuwing wordt één keer verzonden. Daarvoor is ook een sleutel van een e-maildienst nodig in de database-instellingen.		
+Edge secret (recommended)			Edge-secret (aanbevolen)		
+Edge secret name (not the secret)			Naam van het Edge-secret (niet het geheim zelf)		
+Edge secret name *			Naam van het Edge-secret *		
+Edit			Bewerken		
+Edit categories			Categorieën bewerken		
+Edit item settings			Artikelinstellingen bewerken		
+Eliminate ghost inventory, stockouts, and FEFO shrink. Connect POS continuous feeds, computer vision shelf health, and multi-echelon ERP ledgers into an immutable real-time digital twin.			Maak een einde aan spookvoorraad, uitverkoop en FEFO-derving. Koppel kassafeeds, camerabeeld van schappen en ERP-grootboeken tot een actuele, onveranderlijke digitale tweeling.		
+Email			E-mail		
+Emergency			Spoed		
+Employee			Medewerker		
+Employee Task Completion			Afgeronde taken per medewerker		
+Employee tasks, checklists, announcements, read receipts			Taken, checklists, mededelingen en leesbevestigingen voor medewerkers		
+Empty shelves			Lege schappen		
+Empty shelves reported (30 days)			Gemelde lege schappen (30 dagen)		
+End-to-End Enterprise Pilot Narrative			Volledig praktijkverhaal van de pilot		
+Engine suggests			Voorstel van het systeem		
+Engineered for Store Managers & Floor Operations			Ontworpen voor winkelmanagers en de winkelvloer		
+Enter a quantity			Voer een aantal in		
+Enter here			Hier invullen		
+Enter the connection			Voer de verbinding in		
+Enter the connection and save it as Inactive			Voer de verbinding in en sla deze op als inactief		
+Enter the quantity you counted			Voer het getelde aantal in		
+Enter the two secret names in the form.			Voer de twee secretnamen in het formulier in.		
+Enter your email first			Voer eerst je e-mailadres in		
+Enterprise Control Tower			Centraal overzicht		
+Enterprise Inventory Intelligence & POS Hub			Voorraadinzicht en kassahub		
+Enterprise Ready			Klaar voor grote organisaties		
+Enterprise Sign In			Zakelijk inloggen		
+Enterprise retail inventory intelligence platform			Platform voor voorraadinzicht in de detailhandel		
+Entity			Entiteit		
+Entity:			Entiteit:		
+Error			Fout		
+Errors			Fouten		
+Estimate Your Store Network Savings			Bereken de besparing voor je winkelketen		
+Estimated On-Hand			Geschatte voorraad		
+Estimated Sales Exposure			Geschatte omzet in gevaar		
+Estimated transport cost is €14.50 with negligible source stockout risk.			De geschatte transportkosten zijn € 14,50 met verwaarloosbaar risico op uitverkoop bij de bronwinkel.		
+Evaluates replenishment: Eindhoven Store 1005 has 28 units surplus. Recommends Emergency STO (2h lead time).			Beoordeelt bijbestellen: winkel Eindhoven 1005 heeft 28 stuks over. Advies: spoedverplaatsing (2 uur levertijd).		
+Event			Gebeurtenis		
+Event Integrity			Integriteit van gebeurtenissen		
+Event Ledger			Gebeurtenissenlogboek		
+Event type			Type gebeurtenis		
+Event-Driven Sync			Synchronisatie op gebeurtenissen		
+Event-sourced ledger + projections			Logboek op gebeurtenissen + projecties		
+Event:			Gebeurtenis:		
+Events today			Gebeurtenissen vandaag		
+Every 30 min once schedules are on; "Run" in this guide			Elke 30 min zodra de schema's aan staan; "Uitvoeren" in deze handleiding		
+Every day			Elke dag		
+Every item that usually sells has sold recently.			Elk artikel dat normaal verkoopt, is recent verkocht.		
+Every tracked item is above its reorder level.			Alle gevolgde artikelen zitten boven hun bestelniveau.		
+Every user action — logins, bin movements, approvals, role & permission changes, master-data edits, exports — with who, what, when and outcome. Append-only.			Elke gebruikersactie — inloggen, verplaatsingen, goedkeuringen, wijzigingen in rollen en rechten, stamgegevens, exports — met wie, wat, wanneer en resultaat. Alleen toevoegen.		
+Every week			Elke week		
+Everyone sees why it is paused. Resume it when the problem is solved.			Iedereen ziet waarom er gepauzeerd is. Hervat als het probleem is opgelost.		
+Everything SmartStock exchanges with SAP			Alles wat SmartStock met SAP uitwisselt		
+Exactly-once posting to SAP even with retries and network failures.			Precies één keer boeken in SAP, ook bij herhalingen en netwerkstoringen.		
+Excel / PDF export			Export naar Excel / PDF		
+Exception Mean Time to Resolution (MTTR)			Gemiddelde oplostijd van uitzonderingen (MTTR)		
+Exceptions			Uitzonderingen		
+Executive & Admin			Directie en beheer		
+Executive Analytics			Managementanalyses		
+Expired still on hand			Verlopen maar nog op voorraad		
+Expired: take it off the shelf			Over de datum: haal van het schap		
+Expires			Verloopt		
+Expires in 24 Hours			Verloopt binnen 24 uur		
+Expiring stock			Bijna over de datum		
+Expiry			Houdbaarheid		
+Expiry Date:			Vervaldatum:		
+Expiry risk			Risico op verlopen		
+Expiry write-off			Afboeking wegens houdbaarheid		
+Explained (scrap and POS sales not yet in SAP)			Verklaard (afval en kassaverkopen nog niet in SAP)		
+Explained by			Verklaard door		
+Explore Radar			Verken de radar		
+Explore the live store manager console, floor associate scanning PWA, and SAP integration outbox directly in your browser.			Verken de winkelmanagerconsole, de scan-app voor de vloer en de SAP-outbox direct in je browser.		
+Export			Exporteren		
+Export 7 days			7 dagen exporteren		
+Export CSV			CSV exporteren		
+Export stores			Winkels exporteren		
+Expose the released OData V2 service; the adapter uses V2.			Publiceer de vrijgegeven OData V2-service; de adapter gebruikt V2.		
+Exposure			Blootstelling		
+External demand signals used by forecasting and replenishment: weather, holidays and local events.			Externe vraagsignalen voor prognose en bijbestellen: weer, feestdagen en lokale evenementen.		
+Extracted Weight:			Uitgelezen gewicht:		
+FEFO Expiry			FEFO-houdbaarheid		
+FEFO Expiry (Next 3 Days)			FEFO-houdbaarheid (komende 3 dagen)		
+FEFO Expiry Action: Organic Milk 1L (Batch #B9042)			FEFO-actie: biologische melk 1L (batch #B9042)		
+FEFO Expiry Actions			FEFO-acties		
+FEFO Expiry Rebalancing Engine			FEFO-herverdeling		
+FEFO Markdown Engine			FEFO-afprijzing		
+FEFO Multi-Echelon Algorithm			FEFO-algoritme over meerdere niveaus		
+FEFO expiry risk batch tracking			Batches met risico op verlopen (FEFO)		
+Fail closed			Bij twijfel blokkeren		
+Failed SAP Work			Mislukte SAP-verwerking		
+Failed to save SAP configuration.			Opslaan van de SAP-configuratie is mislukt.		
+Fall back to sales-rate planning			Terugvallen op planning op verkoopsnelheid		
+Feed Confidence			Betrouwbaarheid van de feed		
+Feed Quality:			Kwaliteit van de feed:		
+Feed health			Status van de feeds		
+Feed health for every POS connection: last event, reconciliation, gaps and unmapped products.			Status van elke kassakoppeling: laatste gebeurtenis, afstemming, gaten en niet-gekoppelde producten.		
+Feed quality			Kwaliteit van de feed		
+Fetch sales now			Verkopen nu ophalen		
+Fetched			Opgehaald		
+Fetching sales…			Verkopen ophalen…		
+Figures appear within a minute, once the projection worker has processed them.			Cijfers verschijnen binnen een minuut, zodra ze verwerkt zijn.		
+Financial Value Impact:			Financiële impact:		
+Findings			Bevindingen		
+Finish the checklist first			Rond eerst de checklist af		
+First-Expired-First-Out: sell or move the batch with the earliest expiry date first.			Eerst verlopen, eerst eruit: verkoop of verplaats eerst de batch met de vroegste vervaldatum.		
+Fiscal year variant			Boekjaarvariant		
+Fix			Herstellen		
+Fixed levels			Vaste niveaus		
+Fixed reorder point			Vast bestelpunt		
+Fixed reorder point / safety stock			Vast bestelpunt / veiligheidsvoorraad		
+Fixed safety stock			Vaste veiligheidsvoorraad		
+Floor PWA (install)			Vloer-app (installeren)		
+Floor Staff			Winkelmedewerker		
+Floor Staff (PWA)			Winkelmedewerker (app)		
+Floor Staff Mobile PWA			Mobiele app voor winkelmedewerkers		
+Floor Staff PWA			App voor winkelmedewerkers		
+Floor Tasks			Vloertaken		
+Floor associates conduct guided cycle counts, scan shelf health with device cameras, and log damaged goods with instantaneous optimistic synchronization.			Medewerkers voeren begeleide tellingen uit, scannen schappen met de camera en registreren beschadigde goederen met directe synchronisatie.		
+Floor staff counts shelf: 8 units physically observed. Observation recorded WITHOUT directly modifying on-hand.			Medewerker telt het schap: 8 stuks waargenomen. Waarneming vastgelegd ZONDER de voorraad direct te wijzigen.		
+Floor staff will see it in their task list.			Winkelmedewerkers zien dit in hun takenlijst.		
+Flow: POS sale / floor scan → Edge Function (validate, dedupe) →			Stroom: kassaverkoop / scan op de vloer → Edge Function (controleren, ontdubbelen) →		
+Flush rate: No telemetry available			Verwerkingssnelheid: geen telemetrie beschikbaar		
+Forecast and confidence health:			Status van prognose en betrouwbaarheid:		
+Forecast error (WAPE)			Prognosefout (WAPE)		
+Forecast quality (30 days)			Kwaliteit van de prognose (30 dagen)		
+Forecasts in drift			Afwijkende prognoses		
+Forecasts measured (30 days)			Gemeten prognoses (30 dagen)		
+Forgot?			Vergeten?		
+Format			Formaat		
+Former colleague			Oud-collega		
+Found damaged units (moved to quarantine, not counted)			Beschadigde stuks gevonden (naar quarantaine, niet geteld)		
+Freezer			Vriezer		
+Friday			Vrijdag		
+From			Van		
+From here SmartStock jobs read from this SAP system.			Vanaf nu lezen SmartStock-taken uit dit SAP-systeem.		
+From prevented stockouts			Door voorkomen uitverkoop		
+From shelf-edge camera audits to multi-store supply chain replenishment, each module works seamlessly to keep your store operating at peak margin.			Van cameracontrole van schappen tot bevoorrading over meerdere winkels: elke module houdt je winkel op topmarge.		
+Frozen			Diepvries		
+Fulfillment options			Leveringsopties		
+Full Name			Volledige naam		
+Full Stack Architecture			Volledige technische architectuur		
+Full name (optional)			Volledige naam (optioneel)		
+Full write-up:			Volledige uitwerking:		
+Gap			Gat		
+Gateway client / adapter latency are not persisted in erp_configurations			Latentie van gatewayclient en adapter wordt niet in erp_configurations opgeslagen		
+Ghost Inventory			Spookvoorraad		
+Ghost stock found			Spookvoorraad gevonden		
+Global barcode number printed on the product, scanned at POS and by the floor app.			Wereldwijd streepjescodenummer op het product, gescand aan de kassa en in de vloer-app.		
+Glossary			Begrippenlijst		
+Go live			Live gaan		
+Go to connections			Naar koppelingen		
+Good afternoon			Goedemiddag		
+Good evening			Goedenavond		
+Good morning			Goedemorgen		
+Goods Receipt			Goederenontvangst		
+Goods movements: damage, scrap, receipts, transfers			Goederenbewegingen: schade, afval, ontvangsten, verplaatsingen		
+Goods receipts			Goederenontvangsten		
+Goods receipts (and posting status checks)			Goederenontvangsten (en controles van boekingsstatus)		
+Goods receipts and open purchase orders, matched to SmartStock orders.			Goederenontvangsten en openstaande inkooporders, gekoppeld aan SmartStock-bestellingen.		
+Goods received			Goederen ontvangen		
+Goods receiving			Goederen ontvangen		
+Got it			Begrepen		
+Governance			Beheer		
+Grant create authorization for requisitions; make the Web Dispatcher/proxy pass X-CSRF-Token and Set-Cookie unchanged.			Verleen de aanmaakautorisatie voor aanvragen; laat de Web Dispatcher/proxy X-CSRF-Token en Set-Cookie ongewijzigd doorgeven.		
+Grid of role × module × access level (none / view / edit / approve).			Raster van rol × module × toegangsniveau (geen / bekijken / bewerken / goedkeuren).		
+Guarantee that re-sending the same transaction does not post it twice.			Garandeert dat opnieuw verzenden van dezelfde transactie niet twee keer boekt.		
+Guardrails			Vangrails		
+Guided Cycle Count			Begeleide telling		
+HTTP 401 on every service			HTTP 401 op elke service		
+HTTP 403 on a service			HTTP 403 op een service		
+HTTP 404 / “service not found”			HTTP 404 / “service niet gevonden”		
+Handheld scanners			Handscanners		
+Handled manually			Handmatig afgehandeld		
+Hardware scanner via DataWedge keyboard wedge; small screen → floor views recommended.			Hardwarescanner via DataWedge-toetsenbordinvoer; klein scherm → vloerweergaven aanbevolen.		
+Header name			Headernaam		
+Health of every POS feed: last event, reconciliation, sequence gaps and unmapped products.			Status van elke kassafeed: laatste gebeurtenis, afstemming, gaten in de reeks en niet-gekoppelde producten.		
+Healthy			Gezond		
+Held for review: nothing is sent to SAP until an administrator releases it, or closes it after checking SAP.			Vastgehouden voor controle: er gaat niets naar SAP totdat een beheerder het vrijgeeft of na controle in SAP sluit.		
+Help the Decision Intelligence learning loop by recording the reason for rejecting this recommendation:			Help het systeem leren door de reden voor het afwijzen van dit voorstel vast te leggen:		
+Hide Technical Diagnostics			Technische diagnose verbergen		
+Hierarchy			Hiërarchie		
+High priority			Hoge prioriteit		
+High velocity promotion active. Emergency stock transport scheduled from Moerdijk Distribution Center.			Actie met hoge verkoopsnelheid actief. Spoedtransport gepland vanuit distributiecentrum Moerdijk.		
+Holding area for transactions that failed after all retries; reviewed and replayed by an admin.			Wachtruimte voor transacties die na alle pogingen zijn mislukt; een beheerder controleert en verwerkt ze opnieuw.		
+Hourly once schedules are on; "Run" in this guide			Elk uur zodra de schema's aan staan; "Uitvoeren" in deze handleiding		
+How SmartStock connects to SAP			Hoe SmartStock met SAP verbindt		
+How SmartStock is built: client tiers, services, the PostgreSQL database and its schema domains, integrations and key design decisions.			Hoe SmartStock is opgebouwd: clientlagen, services, de PostgreSQL-database en haar schemadomeinen, integraties en belangrijke ontwerpkeuzes.		
+How it connects			Hoe het verbindt		
+How was this resolved?			Hoe is dit opgelost?		
+Human gates:			Menselijke controles:		
+Hypermarket			Hypermarkt		
+I confirm plant mapping and org units are business-correct			Ik bevestig dat de vestigingskoppeling en organisatie-eenheden zakelijk kloppen		
+IM (location only)			IM (alleen opslaglocatie)		
+Idempotency			Idempotentie		
+Identifier			Identificatie		
+Identifier type			Type identificatie		
+If the token server rejects the request, switch "Send client credentials" to "In request body".			Als de tokenserver het verzoek weigert, zet "Clientgegevens verzenden" op "In request body".		
+If you trust SAP for this item, “Accept SAP quantity” sets SmartStock to the SAP figure without a count.			Vertrouw je SAP voor dit artikel, dan zet “SAP-aantal accepteren” SmartStock zonder telling op het SAP-cijfer.		
+Ignore			Negeren		
+Ignore holidays			Feestdagen negeren		
+Ignore promotions			Acties negeren		
+Ignore weather			Weer negeren		
+Ignored			Genegeerd		
+Illustrative preview — sample data			Voorbeeld ter illustratie — testgegevens		
+Immediate release of critical requisitions			Kritieke aanvragen direct vrijgeven		
+Immutable Event Ledger			Onveranderlijk gebeurtenissenlogboek		
+Immutable audit trail; positions can be rebuilt/replayed; no lost updates under concurrent POS sales.			Onveranderlijk auditspoor; voorraden kunnen opnieuw worden opgebouwd; geen verloren updates bij gelijktijdige kassaverkopen.		
+In SAP			In SAP		
+In SmartStock			In SmartStock		
+In Transit			Onderweg		
+In bin			In vak		
+In progress			Bezig		
+In request body			In request body		
+In review			In beoordeling		
+In stock			Op voorraad		
+In the Mplus back office, subscribe completeSession and creditSession to the address shown after saving.			Abonneer in de Mplus-backoffice completeSession en creditSession op het adres dat na het opslaan verschijnt.		
+In transit			Onderweg		
+Inactive			Inactief		
+Inactive (testing)			Inactief (testen)		
+Inbound			Inkomend		
+Include explained differences			Verklaarde verschillen meenemen		
+Include units on the shelf, in the back room and on displays. This count replaces the figure for the whole store, not for one location. If you cannot reach every location, choose &quot;Could not reach every location&quot; below.			Tel ook de stuks in het schap, het magazijn en op displays. Deze telling vervangt het cijfer voor de hele winkel, niet voor één locatie. Kun je niet elke locatie bereiken, kies dan hieronder “Niet elke locatie was bereikbaar”.		
+Increase			Verhogen		
+IndexedDB Queue: Not yet probed			IndexedDB-wachtrij: nog niet gecontroleerd		
+IndexedDB queue in PWA, SQLite queue at edge			IndexedDB-wachtrij in de app, SQLite-wachtrij in de winkel		
+IndexedDB queue state lives in each browser and is not written to any Supabase table			De IndexedDB-wachtrij leeft in elke browser en wordt niet in een Supabase-tabel opgeslagen		
+Insights			Inzichten		
+Installable, offline-first (IndexedDB queue + service worker), camera barcode scanning			Installeerbaar, werkt eerst offline (IndexedDB-wachtrij + service worker), streepjescodes scannen met de camera		
+Integration			Integratie		
+Integration Admin			Integratiebeheerder		
+Integration Control Tower			Integratieoverzicht		
+Integration Health &amp; Outbox Pipeline			Status van integraties en outbox		
+Integration reliability			Betrouwbaarheid van integraties		
+Intelligence			Inzicht		
+Intelligent Radar			Slimme radar		
+Intelligent Radar Metrics			Cijfers van de slimme radar		
+Interactive Operations			Interactieve bediening		
+Internal request to buy; approved by a buyer/manager before becoming a purchase order.			Intern verzoek om in te kopen; een inkoper of manager keurt het goed voordat het een inkooporder wordt.		
+Internal van transport unavailable today			Intern busvervoer vandaag niet beschikbaar		
+Intraday SAP Checkpoint Reconciled			SAP-controlepunt van vandaag afgestemd		
+Inventory			Voorraad		
+Inventory & Ledger			Voorraad en logboek		
+Inventory Adjustment Delta:			Voorraadcorrectie:		
+Inventory Confidence			Voorraadbetrouwbaarheid		
+Inventory Ledger			Voorraadlogboek		
+Inventory Reconciled:			Voorraad afgestemd:		
+Inventory Reconciliation Console			Afstemming van voorraad		
+Inventory data is inaccurate			Voorraadgegevens kloppen niet		
+Inventory ledger			Voorraadlogboek		
+Inventory model			Voorraadmodel		
+Inventory position			Voorraadpositie		
+Investigate and retry the SAP posting			SAP-boeking onderzoeken en opnieuw proberen		
+Invite & roles			Uitnodigen en rollen		
+Invite a user			Een gebruiker uitnodigen		
+Invite people, set their role and the stores they work in.			Nodig mensen uit en stel hun rol en winkels in.		
+Invite people, set their role and the stores they work in. Changes are applied on the server and written to the audit log.			Nodig mensen uit en stel hun rol en winkels in. Wijzigingen worden op de server toegepast en in het auditlogboek vastgelegd.		
+Invite user			Gebruiker uitnodigen		
+Isolation of malformed or suspicious inbound events before they reach the ledger.			Misvormde of verdachte inkomende berichten apart houden voordat ze het logboek bereiken.		
+Issue a client certificate for SmartStock (from the customer CA) and import that CA in STRUST (SSL server standard).			Geef een clientcertificaat uit voor SmartStock (van de CA van de klant) en importeer die CA in STRUST (SSL-serverstandaard).		
+It is approved for you to raise in SAP.			Goedgekeurd om zelf in SAP in te voeren.		
+It is not in SAP and must not be posted			Staat niet in SAP en mag niet worden geboekt		
+It is posted in SAP (enter the document number)			Is in SAP geboekt (voer het documentnummer in)		
+It is sent to SAP now as a purchase requisition.			Wordt nu als inkoopaanvraag naar SAP verzonden.		
+Item			Artikel		
+Item Replenishment Settings			Instellingen voor bijbestellen per artikel		
+Item settings in force			Geldende artikelinstellingen		
+Items			Artikelen		
+Items at risk			Artikelen met risico		
+Items closest to running out			Artikelen die bijna op zijn		
+Items configured			Ingestelde artikelen		
+Items set to auto-reorder get purchase requisitions staged automatically when they reach their reorder point.			Artikelen op automatisch bijbestellen krijgen automatisch een inkoopaanvraag klaargezet wanneer ze hun bestelpunt bereiken.		
+Items tracked			Gevolgde artikelen		
+Items with a confidence score			Artikelen met een betrouwbaarheidsscore		
+Items with no available stock that still sell, with daily demand at cost and what is on order.			Artikelen zonder beschikbare voorraad die wel verkopen, met dagvraag tegen kostprijs en wat er besteld is.		
+Items with own settings			Artikelen met eigen instellingen		
+Items without a forecast			Artikelen zonder prognose		
+JWT with custom claims (tenant, role, store scopes) → used by RLS			JWT met eigen claims (tenant, rol, winkels) → gebruikt door RLS		
+Jump			Springen		
+Key architecture decisions			Belangrijkste architectuurkeuzes		
+Keys are stored on the server and cannot be read back.			Sleutels worden op de server bewaard en kunnen niet worden teruggelezen.		
+LICENSING BASIS			LICENTIEGRONDSLAG		
+Lag			Vertraging		
+Lag p95 (ms)			Vertraging p95 (ms)		
+Language			Taal		
+Last			Laatste		
+Last Event:			Laatste gebeurtenis:		
+Last Sale:			Laatste verkoop:		
+Last count			Laatste telling		
+Last event			Laatste gebeurtenis		
+Last event:			Laatste gebeurtenis:		
+Last health check:			Laatste statuscontrole:		
+Last movement			Laatste beweging		
+Last reconciled:			Laatst afgestemd:		
+Last reconciliation			Laatste afstemming		
+Last scanned			Laatst gescand		
+Last seen			Laatst gezien		
+Last sign-in			Laatst ingelogd		
+Last success:			Laatst gelukt:		
+Last successfully processed position in a data feed, used to resume sync without gaps or duplicates.			Laatst verwerkte positie in een gegevensfeed, om de synchronisatie zonder gaten of dubbelen te hervatten.		
+Last sync:			Laatste synchronisatie:		
+Latency not recorded			Latentie niet geregistreerd		
+Latency p50 (ms)			Latentie p50 (ms)		
+Latency p95 (ms)			Latentie p95 (ms)		
+Latency:			Latentie:		
+Latest stock events			Laatste voorraadbewegingen		
+Launch Intelligent Radar			Slimme radar openen		
+Launch POS Control Tower →			Kassaoverzicht openen →		
+Lead time			Levertijd		
+Lead time (days)			Levertijd (dagen)		
+Lead-time var. %			Variatie levertijd %		
+Lead-time variability (%)			Variatie in levertijd (%)		
+Lean WM			Lean WM		
+Leave a day empty if the store is closed.			Laat een dag leeg als de winkel dicht is.		
+Leave empty for the sandbox or when the URL fixes the client.			Leeg laten voor de sandbox of als de URL de client vastlegt.		
+Legally binding order sent to a vendor.			Juridisch bindende bestelling aan een leverancier.		
+Level			Niveau		
+Level 1: Recommend			Niveau 1: adviseren		
+Level 2: SAP requisitions			Niveau 2: SAP-aanvragen		
+Likely cause			Waarschijnlijke oorzaak		
+Link			Koppelen		
+Link barcode			Streepjescode koppelen		
+Link between a SKU’s shelf location and its back-store bin, with min-shelf trigger and capacities.			Koppeling tussen de schaplocatie van een artikel en zijn magazijnvak, met minimum op het schap en capaciteiten.		
+Link to product			Aan product koppelen		
+Listening... Say: "Coca Cola 330ml 24"			Luisteren... Zeg: "Coca Cola 330ml 24"		
+Live Camera Active			Camera staat aan		
+Live Console			Actueel overzicht		
+Live Operational Alerts (			Actuele meldingen (		
+Live counts by			Actuele tellingen door		
+Live interactive walkthrough of a complete exception detection, floor observation, STO dispatch, and SAP recovery cycle.			Interactieve rondleiding door een volledige cyclus: uitzondering ontdekken, waarneming op de vloer, verplaatsing verzenden en herstel in SAP.		
+Live stock pushes to dashboards; file drops (CSV/XML POS exports, report archives)			Actuele voorraad naar dashboards; bestanden (CSV/XML-kassa-exports, rapportarchieven)		
+Live: changes stock			Actief: wijzigt voorraad		
+Load opening stock from SAP			Beginvoorraad uit SAP laden		
+Load opening stock: preview, then apply			Beginvoorraad laden: eerst bekijken, dan toepassen		
+Loaded			Geladen		
+Loading POS connections...			Kassakoppelingen laden...		
+Loading count tasks...			Teltaken laden...		
+Loading event stream...			Gebeurtenissen laden...		
+Loading live data…			Actuele gegevens laden…		
+Loading metrics…			Cijfers laden…		
+Loading open cases…			Openstaande zaken laden…		
+Loading operational records...			Operationele gegevens laden...		
+Loading scanner…			Scanner laden…		
+Loading task…			Taak laden…		
+Loading…			Laden…		
+Local			Lokaal		
+Local events, next 30 days (			Lokale evenementen, komende 30 dagen (		
+Location (optional)			Locatie (optioneel)		
+Location not set			Locatie niet ingesteld		
+Log-on methods			Inlogmethoden		
+Login / Session			Inloggen / sessie		
+Login failed. Please check your credentials.			Inloggen mislukt. Controleer je gegevens.		
+Low confidence			Lage betrouwbaarheid		
+Low inventory confidence			Lage betrouwbaarheid van de voorraad		
+Low priority			Lage prioriteit		
+Low shelf, empty bin			Weinig op het schap, vak leeg		
+Low-confidence items			Artikelen met lage betrouwbaarheid		
+Lowest level of the product grouping (e.g. 101010 Milk). Drives buyer ownership, reporting and replenishment rules.			Laagste niveau van de productindeling (bijv. 101010 Melk). Bepaalt de verantwoordelijke inkoper, rapportage en bijbestelregels.		
+MC Hierarchy			MC-hiërarchie		
+MOVEMENT TYPES			BEWEGINGSSOORTEN		
+M_BANF_WRK, M_BANF_EKG, M_BANF_EKO, M_BANF_BSA (create)			M_BANF_WRK, M_BANF_EKG, M_BANF_EKO, M_BANF_BSA (aanmaken)		
+M_BEST_WRK, M_BEST_EKO, M_BEST_EKG (display)			M_BEST_WRK, M_BEST_EKO, M_BEST_EKG (inzien)		
+M_MSEG_WMB display / plant-level stock display objects for your release			Inzage in M_MSEG_WMB / voorraad op vestigingsniveau voor jouw release		
+Magic Link			Inloglink		
+Magic sign-in link sent! Check your inbox to log in immediately.			Inloglink verzonden! Controleer je inbox om direct in te loggen.		
+Manage SAP plant codes, storage locations (LGORT), and distribution routing topology.			Beheer SAP-vestigingscodes, opslaglocaties (LGORT) en distributieroutes.		
+Manage geospatial weather, local events, and macro promotional multipliers for demand models.			Beheer weer, lokale evenementen en actiefactoren voor de vraagmodellen.		
+Manage module			Module beheren		
+Manage roles, floor worker permissions, and two-person approval requirements.			Beheer rollen, rechten van winkelmedewerkers en het vierogenprincipe.		
+Manage users →			Gebruikers beheren →		
+Manager			Manager		
+Manager Approves Count Adjustment			Manager keurt telcorrectie goed		
+Manager approves STO transfer of 12 units			Manager keurt verplaatsing van 12 stuks goed		
+Manager approves variance in Exception Inbox. count-approval-handler emits COUNT_ADJUSTMENT (-3).			Manager keurt het verschil goed in de uitzonderingenlijst. count-approval-handler maakt COUNT_ADJUSTMENT (-3).		
+Manager:			Manager:		
+Managers only.			Alleen managers.		
+Manual adjustment			Handmatige correctie		
+Map			Koppelen		
+Map POS products, locations and units SmartStock does not know yet, then replay the parked transactions.			Koppel kassaproducten, locaties en eenheden die SmartStock nog niet kent en verwerk dan de geparkeerde transacties.		
+Map each test store to its SAP plant			Koppel elke testwinkel aan zijn SAP-vestiging		
+Map product			Product koppelen		
+Mapping coverage (shadow)			Dekking van koppelingen (schaduw)		
+Mapping not saved			Koppeling niet opgeslagen		
+Mapping saved			Koppeling opgeslagen		
+Mappings:			Koppelingen:		
+Mark as raised in SAP			Markeren als ingevoerd in SAP		
+Mark raised			Markeren als ingevoerd		
+Mark resolved			Markeren als opgelost		
+Mark reviewed			Markeren als beoordeeld		
+Master Data			Stamgegevens		
+Master data			Stamgegevens		
+Master data sync			Synchronisatie van stamgegevens		
+Matched			Gekoppeld		
+Material group			Materiaalgroep		
+Material groups by daily demand			Materiaalgroepen op dagvraag		
+Material groups not in the hierarchy (			Materiaalgroepen die niet in de hiërarchie staan (		
+Materials, vendors, sourcing, barcodes			Materialen, leveranciers, inkoopbronnen, streepjescodes		
+Matrix			Matrix		
+Matrix reset to defaults			Matrix teruggezet op standaard		
+Max auto order qty			Max. aantal automatisch bestellen		
+Maximum automatic order quantity			Maximaal aantal bij automatisch bestellen		
+Mean bias			Gemiddelde afwijking		
+Measured			Gemeten		
+Measures accuracy across all cycle counts performed during the pilot evaluation period.			Meet de nauwkeurigheid van alle tellingen tijdens de pilotperiode.		
+Measures speed from anomaly detection to physical resolution and ERP sync.			Meet de snelheid van het ontdekken van een afwijking tot fysieke oplossing en ERP-synchronisatie.		
+Median error (WAPE)			Mediane fout (WAPE)		
+Median forecast error (WAPE)			Mediane prognosefout (WAPE)		
+Median lead time			Mediane levertijd		
+Median minimum confidence			Mediane minimale betrouwbaarheid		
+Median review period			Mediane herzieningsperiode		
+Median service level			Mediaan serviceniveau		
+Median time to act			Mediane reactietijd		
+Medium priority			Gemiddelde prioriteit		
+Merchandise Category			Goederengroep		
+Merchandise categories			Goederengroepen		
+Merchandise categories by daily demand			Goederengroepen op dagvraag		
+Merchandise category hierarchy with buyer ownership. SKU counts, stock value and demand come from live stock (at cost).			Hiërarchie van goederengroepen met verantwoordelijke inkoper. Aantallen artikelen, voorraadwaarde en vraag komen uit de actuele voorraad (tegen kostprijs).		
+Merchant code			Verkoperscode		
+Message			Bericht		
+Message kind			Soort bericht		
+Message to the store team			Bericht aan het winkelteam		
+Message:			Bericht:		
+Method			Methode		
+Metric			Meetwaarde		
+Mid-Morning Velocity Surge			Verkooppiek halverwege de ochtend		
+Migration(s)			Migratie(s)		
+Min confidence			Min. betrouwbaarheid		
+Min shelf			Min. op schap		
+Minimum			Minimum		
+Minimum confidence score			Minimale betrouwbaarheidsscore		
+Minimum order quantity, rounding, contract price			Minimale bestelhoeveelheid, afronding, contractprijs		
+Missed sales (units)			Gemiste verkoop (stuks)		
+Missing S_SERVICE or business authorization.			S_SERVICE of zakelijke autorisatie ontbreekt.		
+Missing org data, closed period, number range, release strategy.			Ontbrekende organisatiegegevens, gesloten periode, nummerreeks, vrijgavestrategie.		
+Mobile			Mobiel		
+Mobile Floor Staff Assistant (PWA)			Mobiele assistent voor winkelmedewerkers (app)		
+Model your return on investment based on stockout prevention and shrink reduction.			Bereken je rendement op basis van voorkomen uitverkoop en minder derving.		
+Modify Recommended Quantity			Voorgesteld aantal aanpassen		
+Module			Module		
+Module-wise			Per module		
+Modules			Modules		
+Moerdijk Central DC			Centraal DC Moerdijk		
+Monday			Maandag		
+Morning Stock Baseline Sync			Ochtendsynchronisatie van de beginvoorraad		
+Most urgent actions			Meest urgente acties		
+Move back to bin			Terug naar vak		
+Move not recorded			Verplaatsing niet vastgelegd		
+Move recorded			Verplaatsing vastgelegd		
+Move stock			Voorraad verplaatsen		
+Move to another store			Naar andere winkel verplaatsen		
+Move to shelf			Naar schap verplaatsen		
+Moving stock from back-store to shelf when shelf quantity drops below the minimum shelf level.			Voorraad van magazijn naar schap brengen wanneer het schap onder het minimum zakt.		
+Multi-Factor STO Optimization			Verplaatsing optimaliseren op meerdere factoren		
+Multi-Store Ledger			Logboek over meerdere winkels		
+Multi-tenancy			Meerdere klanten		
+Multi-tenant isolation, roles, store scopes			Gescheiden klantomgevingen, rollen, winkeltoegang		
+My Work			Mijn werk		
+NL: noord, midden or zuid			NL: noord, midden of zuid		
+NO PLANT CODE			GEEN VESTIGINGSCODE		
+NO TELEMETRY			GEEN TELEMETRIE		
+NOT CONFIGURED			NIET INGESTELD		
+Name			Naam		
+Navigation, common actions and new modules are translated; untranslated text falls back to English. Exports are UTF-8 so Hindi, Tamil and Arabic open correctly in Excel. Add languages in			Navigatie, veelgebruikte acties en nieuwe modules zijn vertaald; niet-vertaalde tekst verschijnt in het Engels. Exports zijn UTF-8 zodat Hindi, Tamil en Arabisch goed openen in Excel. Voeg talen toe in		
+Needed			Nodig		
+Needs My Approval			Wacht op mijn goedkeuring		
+Needs attention			Vraagt aandacht		
+Needs custom TLS support in the Supabase Edge runtime (Deno.createHttpClient). Test Connection reports clearly if this runtime does not support it.			Vereist ondersteuning voor eigen TLS in de Supabase Edge-runtime (Deno.createHttpClient). Verbinding testen meldt duidelijk als deze runtime dat niet ondersteunt.		
+Needs investigation			Moet onderzocht worden		
+Needs ordering			Moet besteld worden		
+Net sales (EUR)			Netto verkoop (EUR)		
+Net sales per store			Netto verkoop per winkel		
+Net sales per store (EUR)			Netto verkoop per winkel (EUR)		
+Net variance at cost (EUR)			Netto verschil tegen kostprijs (EUR)		
+Network			Netwerk		
+Network Inventory			Voorraad in het netwerk		
+Network: how SAP must be reachable			Netwerk: hoe SAP bereikbaar moet zijn		
+Never written to SAP (refused by the connector by policy)			Wordt nooit naar SAP geschreven (door beleid geweigerd door de koppeling)		
+New actions are saved on this device.			Nieuwe acties worden op dit apparaat bewaard.		
+New bin			Nieuw vak		
+New task			Nieuwe taak		
+Next			Volgende		
+Next Step			Volgende stap		
+Next step			Volgende stap		
+Next.js 15 / React 19 — managers, buyers, admins (Chrome, Edge, Safari, Firefox)			Next.js 15 / React 19 — managers, inkopers, beheerders (Chrome, Edge, Safari, Firefox)		
+Next.js on Netlify			Next.js op Netlify		
+Nightly; Admin → Reconciliation			Elke nacht; Beheer → Afstemming		
+No			Nee		
+No ERP configuration found			Geen ERP-configuratie gevonden		
+No POS connections yet.			Nog geen kassakoppelingen.		
+No POS feed reported for this store yet.			Voor deze winkel is nog geen kassafeed gemeld.		
+No POS integrations configured			Geen kassakoppelingen ingesteld		
+No POS transactions in the last 14 days for this selection. Sales appear once the POS connector sends transactions.			Geen kassatransacties in de laatste 14 dagen voor deze selectie. Verkopen verschijnen zodra de koppeling transacties stuurt.		
+No SAP comparison has run yet			Er is nog geen SAP-vergelijking uitgevoerd		
+No SAP number given			Geen SAP-nummer opgegeven		
+No Supabase migration persists browser IndexedDB queue depth or flush rate; these values are intentionally not fabricated			Geen Supabase-migratie bewaart de lengte of verwerkingssnelheid van de browserwachtrij; deze waarden worden bewust niet verzonnen		
+No action needed. The difference clears when SAP receives the pending scrap and the store's POS sales and returns.			Geen actie nodig. Het verschil verdwijnt wanneer SAP het openstaande afval en de kassaverkopen en retouren van de winkel ontvangt.		
+No active item without settings in this store matches.			Geen actief artikel zonder instellingen in deze winkel komt overeen.		
+No active primary vendor for this item. Maintain the purchasing info record in SAP and run the master-data sync.			Geen actieve hoofdleverancier voor dit artikel. Onderhoud de inkoopinforecord in SAP en voer de synchronisatie van stamgegevens uit.		
+No alerts match.			Geen meldingen gevonden.		
+No answer from the opening stock function.			Geen antwoord van de beginvoorraadfunctie.		
+No batch has run yet. Approved requisitions are sent by the scheduled batch, or by a manager with “Send approved to SAP now”.			Er is nog geen batch uitgevoerd. Goedgekeurde aanvragen worden door de geplande batch verzonden, of door een manager met “Goedgekeurde nu naar SAP sturen”.		
+No batches at expiry risk for this store.			Geen batches met risico op verlopen in deze winkel.		
+No bins yet.			Nog geen vakken.		
+No cases raised.			Geen zaken aangemaakt.		
+No categories yet.			Nog geen categorieën.		
+No comparison in the last 7 days			Geen vergelijking in de laatste 7 dagen		
+No comparison yet			Nog geen vergelijking		
+No connector telemetry			Geen telemetrie van koppelingen		
+No counts in the last 7 days.			Geen tellingen in de laatste 7 dagen.		
+No data for this selection.			Geen gegevens voor deze selectie.		
+No deliveries matched to purchase orders yet. They are measured when goods receipts are synced from SAP.			Nog geen leveringen aan inkooporders gekoppeld. Ze worden gemeten wanneer goederenontvangsten uit SAP worden gesynchroniseerd.		
+No deliveries matched to purchase orders yet. They are measured when goods receipts sync from SAP.			Nog geen leveringen aan inkooporders gekoppeld. Ze worden gemeten wanneer goederenontvangsten uit SAP binnenkomen.		
+No differences to investigate.			Geen verschillen te onderzoeken.		
+No draft profile was created by discovery.			Het uitlezen heeft geen conceptprofiel gemaakt.		
+No empty shelf has been reported.			Er is nog geen leeg schap gemeld.		
+No events recorded for this item.			Geen gebeurtenissen voor dit artikel.		
+No events recorded for this material.			Geen gebeurtenissen voor dit materiaal.		
+No failed postings.			Geen mislukte boekingen.		
+No failed requisitions.			Geen mislukte aanvragen.		
+No feed has run yet			Er is nog geen feed verwerkt		
+No forecast has matured yet. forecast-evaluation compares each forecast with actual sales once its period has passed.			Nog geen prognose is toetsbaar. forecast-evaluation vergelijkt elke prognose met de werkelijke verkoop zodra de periode voorbij is.		
+No holidays or calendar events loaded.			Geen feestdagen of kalendergebeurtenissen geladen.		
+No inventory loaded yet			Nog geen voorraad geladen		
+No inventory quantity was changed.			Er is geen voorraad gewijzigd.		
+No item has its own settings yet, so every item uses the standard rules: 95% service level, 7-day review period, 7-day lead time, 20% lead-time variability, minimum stock confidence 70, no automatic ordering.			Nog geen artikel heeft eigen instellingen, dus gelden voor alle de standaardregels: 95% serviceniveau, herzieningsperiode 7 dagen, levertijd 7 dagen, variatie in levertijd 20%, minimale voorraadbetrouwbaarheid 70, niet automatisch bestellen.		
+No item has settings in			Geen artikel heeft instellingen in		
+No items match the search			Geen artikelen gevonden		
+No items match this filter.			Geen artikelen voor dit filter.		
+No local events loaded.			Geen lokale evenementen geladen.		
+No log entries match these filters.			Geen logregels voor deze filters.		
+No match.			Niets gevonden.		
+No matching records for "			Geen resultaten voor "		
+No matured forecasts yet			Nog geen toetsbare prognoses		
+No messages in the last 14 days.			Geen berichten in de laatste 14 dagen.		
+No metrics yet — telemetry arrives when users load pages.			Nog geen cijfers — telemetrie komt binnen wanneer gebruikers pagina's laden.		
+No moves recorded.			Geen verplaatsingen vastgelegd.		
+No open actions for this store.			Geen openstaande acties voor deze winkel.		
+No open cases match the active work filter.			Geen openstaande zaken voor dit werkfilter.		
+No open cases. Cases appear here when the case engine, confidence engine or an SAP comparison finds an exception.			Geen openstaande zaken. Zaken verschijnen hier als het systeem of een SAP-vergelijking een uitzondering vindt.		
+No open reorder alerts for this store.			Geen openstaande bijbestelmeldingen voor deze winkel.		
+No open reorder alerts.			Geen openstaande bijbestelmeldingen.		
+No open reorder alerts. The reorder engine raises one when an item falls below its reorder point.			Geen openstaande bijbestelmeldingen. Er komt er een wanneer een artikel onder zijn bestelpunt zakt.		
+No other store has stock above its own reorder point for this item.			Geen andere winkel heeft van dit artikel meer dan het eigen bestelpunt.		
+No persisted health signal			Geen opgeslagen statussignaal		
+No price			Geen prijs		
+No products mapped yet. Add bins, then map each product to its shelf and bin.			Nog geen producten gekoppeld. Voeg vakken toe en koppel dan elk product aan schap en vak.		
+No products match.			Geen producten gevonden.		
+No purchase cost.			Geen inkoopprijs.		
+No records found			Geen gegevens gevonden		
+No release strategy that blocks test requisitions, or someone who can release them.			Geen vrijgavestrategie die testaanvragen blokkeert, of iemand die ze kan vrijgeven.		
+No requisitions in the last 30 days.			Geen aanvragen in de laatste 30 dagen.		
+No rule triggered: stock, SAP matching, replenishment and vendors are within their limits.			Geen regel geraakt: voorraad, SAP-vergelijking, bijbestellen en leveranciers zitten binnen de grenzen.		
+No shelf is below its minimum with stock in the back room. Shelf minimums and bins are set on the Back-store page.			Geen schap staat onder het minimum terwijl er voorraad in het magazijn is. Minimums en vakken stel je in op de magazijnpagina.		
+No shelf map yet for this store. Set it up under Back-store.			Nog geen schapindeling voor deze winkel. Stel die in bij Magazijn.		
+No stock events in this period.			Geen voorraadbewegingen in deze periode.		
+No stock positions yet.			Nog geen voorraadposities.		
+No stock positions yet. They appear after the first SAP stock sync or POS sale.			Nog geen voorraadposities. Ze verschijnen na de eerste SAP-synchronisatie of kassaverkoop.		
+No stock positions yet. They appear after the first SAP sync or POS sale.			Nog geen voorraadposities. Ze verschijnen na de eerste SAP-synchronisatie of kassaverkoop.		
+No store holds a position for this item.			Geen winkel heeft een positie voor dit artikel.		
+No store selected			Geen winkel gekozen		
+No stores			Geen winkels		
+No stores yet. Run the SAP master-data sync first.			Nog geen winkels. Voer eerst de synchronisatie van SAP-stamgegevens uit.		
+No stores yet. Stores are created by the SAP master-data sync, or by an administrator below.			Nog geen winkels. Ze worden aangemaakt door de SAP-synchronisatie, of hieronder door een beheerder.		
+No stores.			Geen winkels.		
+No telemetry available			Geen telemetrie beschikbaar		
+No tenant			Geen tenant		
+No tenant claim could be resolved from the current session, so ERP configuration is read unscoped (first available row) and is not asserted to be tenant-specific.			Uit de huidige sessie kon geen tenantclaim worden bepaald, dus de ERP-configuratie wordt zonder beperking gelezen (eerste rij) en is niet gegarandeerd van deze tenant.		
+No terms match “			Geen begrippen gevonden voor “		
+No unit price from SAP for this material; values are not estimated.			SAP geeft geen stukprijs voor dit materiaal; waarden worden niet geschat.		
+No unknown barcodes reported.			Geen onbekende streepjescodes gemeld.		
+No users found.			Geen gebruikers gevonden.		
+None (In Sync)			Geen (gelijk)		
+None assigned			Niet toegewezen		
+None set up.			Niets ingesteld.		
+None yet.			Nog geen.		
+None.			Geen.		
+Not a product			Geen product		
+Not changed			Niet gewijzigd		
+Not deleted: only an administrator can change master data.			Niet verwijderd: alleen een beheerder kan stamgegevens wijzigen.		
+Not done			Niet gedaan		
+Not in the product catalogue			Niet in de productcatalogus		
+Not managed			Niet beheerd		
+Not needed			Niet nodig		
+Not re-queued			Niet opnieuw in de wachtrij		
+Not reported			Niet gemeld		
+Not reset			Niet teruggezet		
+Not saved			Niet opgeslagen		
+Not saved: only an administrator can add mappings.			Niet opgeslagen: alleen een beheerder kan koppelingen toevoegen.		
+Not saved: only an administrator can change master data.			Niet opgeslagen: alleen een beheerder kan stamgegevens wijzigen.		
+Not saved: only an administrator can link barcodes.			Niet opgeslagen: alleen een beheerder kan streepjescodes koppelen.		
+Not saved: this row is not writable for your role.			Niet opgeslagen: jouw rol mag deze regel niet wijzigen.		
+Not saved: your role cannot change stores.			Niet opgeslagen: jouw rol mag geen winkels wijzigen.		
+Not scored yet. The confidence engine scores every position on its next run.			Nog niet gescoord. Het systeem scoort elke positie bij de volgende ronde.		
+Not supported			Niet ondersteund		
+Not supported — no modern JS / service worker support.			Niet ondersteund — geen moderne JS / service worker.		
+Not trusted			Niet vertrouwd		
+Not updated			Niet bijgewerkt		
+Not yet probed			Nog niet gecontroleerd		
+Not yet recorded			Nog niet geregistreerd		
+Note (what you checked)			Opmerking (wat je hebt gecontroleerd)		
+Nothing due. Items appear here by value, past differences and time since their last count.			Niets te tellen. Artikelen verschijnen hier op basis van waarde, eerdere verschillen en tijd sinds de laatste telling.		
+Nothing here.			Hier staat niets.		
+Nothing is sent to SAP; approved requisitions wait.			Er gaat niets naar SAP; goedgekeurde aanvragen wachten.		
+Nothing needs a reduction.			Niets hoeft afgeprijsd te worden.		
+Nothing on order			Niets besteld		
+Nothing ordered yet.			Nog niets besteld.		
+Nothing selected.			Niets geselecteerd.		
+Nothing to approve.			Niets goed te keuren.		
+Nothing to fetch.			Niets op te halen.		
+Nothing to raise			Niets in te voeren		
+Nothing waiting. Staged requisitions appear here for a manager to approve.			Niets in de wacht. Klaargezette aanvragen verschijnen hier zodat een manager ze kan goedkeuren.		
+Nothing waiting: every POS identifier is mapped.			Niets in de wacht: elke kassa-identificatie is gekoppeld.		
+Number / currency			Getal / valuta		
+Number of Retail Stores:			Aantal winkels:		
+OAuth client ID			OAuth-client-ID		
+OAuth client secret			OAuth-clientgeheim		
+OAuth token URL			OAuth-token-URL		
+OData / BAPI — material master, PR/PO, GR (MIGO), STO; outbox + idempotency + dead-letter			OData / BAPI — materiaalstam, PR/PO, GR (MIGO), STO; outbox + idempotentie + onverwerkbare berichten		
+OS / browsers			Besturingssysteem / browsers		
+Of your Lightspeed application; it signs each message.			Van je Lightspeed-applicatie; die ondertekent elk bericht.		
+Offline			Offline		
+Offline Damage Log			Offline schaderegistratie		
+Offline mode			Offlinemodus		
+Offline-First IDB Active			Offline opslag actief		
+On Hand			Voorraad		
+On hand			Voorraad		
+On order			In bestelling		
+On shelf			Op het schap		
+On shelf / min / cap			Op schap / min. / cap.		
+On-Shelf Availability			Beschikbaarheid in het schap		
+On-prem store agent with SQLite queue for legacy POS databases & file watch			Lokale winkelagent met SQLite-wachtrij voor oude kassadatabases en bestandsbewaking		
+On-premise SAP: check that SOAUTH2 offers the "Client Credentials" grant in your release. If it only offers SAML bearer or authorization code, use Basic or X.509 instead.			SAP op eigen servers: controleer of SOAUTH2 in jouw release de grant "Client Credentials" biedt. Zo niet, gebruik Basic of X.509.		
+On-premise:			Eigen servers:		
+Onboard SAP (Preflight)			SAP aansluiten (voorcontrole)		
+Once			Eenmalig		
+One change set per document			Eén wijzigingsset per document		
+One plant per test store, with a storage location (usually 0001).			Eén vestiging per testwinkel, met een opslaglocatie (meestal 0001).		
+One retailer’s isolated data space in the multi-tenant platform.			De afgeschermde gegevensruimte van één winkelbedrijf op het platform.		
+One supplier that can be ordered from, ideally with a purchasing info record and price.			Eén leverancier bij wie besteld kan worden, liefst met inkoopinforecord en prijs.		
+Online			Online		
+Only a system or tenant administrator can manage users. Your role:			Alleen een systeem- of tenantbeheerder kan gebruikers beheren. Jouw rol:		
+Only administrators can add mappings and replay transactions.			Alleen beheerders kunnen koppelingen toevoegen en transacties opnieuw verwerken.		
+Only administrators can change the org structure.			Alleen beheerders kunnen de organisatiestructuur wijzigen.		
+Only administrators can change them.			Alleen beheerders kunnen ze wijzigen.		
+Only administrators can re-queue or close items.			Alleen beheerders kunnen opnieuw in de wachtrij zetten of sluiten.		
+Only an administrator can add a till connection.			Alleen een beheerder kan een kassakoppeling toevoegen.		
+Only an administrator can change a till connection.			Alleen een beheerder kan een kassakoppeling wijzigen.		
+Only an administrator can change this.			Alleen een beheerder kan dit wijzigen.		
+Only an administrator can do this.			Alleen een beheerder kan dit doen.		
+Only if SAP&apos;s certificate is from a private CA.			Alleen als het certificaat van SAP van een eigen CA komt.		
+Only mine			Alleen van mij		
+Only the V4 version of a service is exposed.			Alleen de V4-versie van een service is gepubliceerd.		
+Open			Open		
+Open Action Matrix			Actiematrix openen		
+Open Actions inbox			Actielijst openen		
+Open Dashboard			Dashboard openen		
+Open Floor PWA			Vloer-app openen		
+Open Floor Staff PWA			App voor winkelmedewerkers openen		
+Open Manager Portal			Managerportaal openen		
+Open Navigation Menu			Menu openen		
+Open POS Control Tower			Kassaoverzicht openen		
+Open actions			Openstaande acties		
+Open alerts			Openstaande meldingen		
+Open in Actions			Openen in Acties		
+Open purchase orders and inbound quantities			Openstaande inkooporders en inkomende aantallen		
+Open reorder alerts			Openstaande bijbestelmeldingen		
+Opening hours			Openingstijden		
+Opening hours saved.			Openingstijden opgeslagen.		
+Opening stock			Beginvoorraad		
+Operational Actions			Operationele acties		
+Operational Estimate			Operationele schatting		
+Operational Event Ledger &amp; Digital Twin Audit Trail			Gebeurtenissenlogboek en auditspoor		
+Operational Gateways Active			Koppelingen actief		
+Operational Notes (Optional)			Opmerkingen (optioneel)		
+Operational reports computed from live SmartStock data. Export any report to Excel (with a summary sheet), CSV, or PDF (with charts).			Operationele rapporten uit actuele SmartStock-gegevens. Exporteer elk rapport naar Excel (met overzichtsblad), CSV of PDF (met grafieken).		
+Operational reports with charts; export to Excel, CSV and PDF.			Operationele rapporten met grafieken; export naar Excel, CSV en PDF.		
+Operations			Bedrijfsvoering		
+Operations Home			Startpagina		
+Optional			Optioneel		
+Optional: one batch-managed material with a shelf-life expiry date.			Optioneel: één batchbeheerd materiaal met een houdbaarheidsdatum.		
+Options			Opties		
+Order moving stock between plants (DC → store or store → store).			Order om voorraad tussen vestigingen te verplaatsen (DC → winkel of winkel → winkel).		
+Order qty			Bestelaantal		
+Order quantity			Bestelhoeveelheid		
+Order this item			Dit artikel bestellen		
+Ordered (MOQ			Besteld (MOQ		
+Ordered in SAP			Besteld in SAP		
+Ordering rules configured for your items and the automation pause switches.			Ingestelde bestelregels voor je artikelen en de pauzeschakelaars.		
+Org Structure			Organisatiestructuur		
+Org structure (new)			Organisatiestructuur (nieuw)		
+Other till (signed webhook)			Andere kassa (ondertekende webhook)		
+Out of stock			Uitverkocht		
+Out of stock now			Nu uitverkocht		
+Outbox, retries, dead letters, reconciliation			Outbox, herhalingen, onverwerkbare berichten, afstemming		
+Outcome			Resultaat		
+Outcome Unknown			Resultaat onbekend		
+Outcomes by module			Resultaten per module		
+Outcomes by module (last 30 days)			Resultaten per module (laatste 30 dagen)		
+Outcomes per module from the transaction log, last 30 days.			Resultaten per module uit het transactielogboek, laatste 30 dagen.		
+Overdue			Te laat		
+Oversees several stores; regional approvals and reporting.			Houdt toezicht op meerdere winkels; regionale goedkeuringen en rapportage.		
+Overview			Overzicht		
+Owns merchandise categories; raises and reviews purchase requisitions.			Verantwoordelijk voor goederengroepen; maakt en beoordeelt inkoopaanvragen.		
+PFCG: give it a role with the authorizations listed under "Authorizations" below (S_SERVICE for each service).			PFCG: geef een rol met de autorisaties die hieronder bij "Autorisaties" staan (S_SERVICE per service).		
+PO limit			Inkooporderlimiet		
+POS / SAP Integration			Kassa- / SAP-integratie		
+POS / SAP connectors, quarantine, dead-letter and transaction logs.			Kassa- en SAP-koppelingen, quarantaine, onverwerkbare berichten en transactielogboek.		
+POS Connector Registry			Register van kassakoppelingen		
+POS Control Tower			Kassaoverzicht		
+POS Identity Quarantine			Quarantaine voor onbekende kassa-identificaties		
+POS Ingestion			Kassa-inname		
+POS Ingestion Gateway Event Stream:			Gebeurtenissen van de kassa-inname:		
+POS Interoperability Gateway			Kassakoppelingsgateway		
+POS Mapping Studio			Kassakoppelingen instellen		
+POS Quarantine			Kassaquarantaine		
+POS Reconciliation			Kassa-afstemming		
+POS Sales Trend			Verloop van kassaverkoop		
+POS Sequence Gaps & Stalls			Gaten en stilstand in kassareeksen		
+POS Stream Gateway			Kassastroomgateway		
+POS Stream Reconciliation			Afstemming van de kassastroom		
+POS Terminal 02			Kassa 02		
+POS Tower			Kassaoverzicht		
+POS connectors			Kassakoppelingen		
+POS feed			Kassafeed		
+POS feed stalled			Kassafeed staat stil		
+POS feeds			Kassafeeds		
+POS ingestion			Kassa-inname		
+POS mapping added			Kassakoppeling toegevoegd		
+POS sales and returns not yet in SAP (			Kassaverkopen en retouren nog niet in SAP (		
+POS transactions with an identifier SmartStock cannot map are parked here instead of changing stock. Add the mapping, then the parked transactions are replayed.			Kassatransacties met een identificatie die SmartStock niet kent, worden hier geparkeerd in plaats van de voorraad te wijzigen. Voeg de koppeling toe, dan worden ze verwerkt.		
+POST SAFETY			VEILIG BOEKEN		
+PROMO UPLIFT			EXTRA DOOR ACTIE		
+PROTECTED REVENUE / YR			BESCHERMDE OMZET / JAAR		
+PWA Offline Sync			Offline synchronisatie		
+Parent			Bovenliggend		
+Parked transactions			Geparkeerde transacties		
+Partial			Gedeeltelijk		
+Password			Wachtwoord		
+Password (6+ characters)			Wachtwoord (6 tekens of meer)		
+Password must be at least 6 characters.			Het wachtwoord moet minstens 6 tekens hebben.		
+Password reset instructions sent to your email.			Instructies voor wachtwoordherstel zijn naar je e-mail gestuurd.		
+Pause			Pauzeren		
+Pause automatic actions and check the quality of the signals they rely on.			Pauzeer automatische acties en controleer de kwaliteit van de signalen waarop ze steunen.		
+Pause automatic actions during an SAP cutover, a data problem or an incident. The engines check these switches on every run.			Pauzeer automatische acties tijdens een SAP-overgang, gegevensprobleem of incident. De motoren controleren deze schakelaars bij elke ronde.		
+Pause switches			Pauzeschakelaars		
+Paused			Gepauzeerd		
+Pending Outbound			Nog te verzenden		
+Per line item			Per regel		
+Percentage of time/SKUs that are available on the shelf for customers.			Percentage van tijd/artikelen dat voor klanten in het schap ligt.		
+Performance			Prestaties		
+Performance Dashboard			Prestatiedashboard		
+Performance Hillclimb			Prestaties verbeteren		
+Perishable			Bederfelijk		
+Permission changed			Rechten gewijzigd		
+Personal Work Queues			Persoonlijke werklijsten		
+Physical count			Fysieke telling		
+Physical site that holds stock — a store, dark store or distribution centre. Inventory is always tracked per plant.			Fysieke plek met voorraad — een winkel, dark store of distributiecentrum. Voorraad wordt altijd per vestiging bijgehouden.		
+Pick one. All four are supported by the connector; the settings form below shows only the fields the chosen method needs.			Kies er één. Alle vier worden ondersteund; het formulier hieronder toont alleen de velden die de gekozen methode nodig heeft.		
+Pin			Vastzetten		
+Planogram			Planogram		
+Plant			Vestiging		
+Plant / Store			Vestiging / winkel		
+Plant map (JSON, proposed only)			Vestigingskoppeling (JSON, alleen voorgesteld)		
+Plants to validate (comma separated)			Te controleren vestigingen (komma's ertussen)		
+Please enter your account email			Voer het e-mailadres van je account in		
+Please fill in all required fields.			Vul alle verplichte velden in.		
+Point of Sale Integrations			Kassakoppelingen		
+Point-of-Sale system at the checkout. Sales events are streamed to SmartStock to decrement stock in near real-time.			Kassasysteem bij de afrekenbalie. Verkopen worden naar SmartStock gestuurd om de voorraad bijna direct te verlagen.		
+Post			Boeken		
+Post a goods receipt in SAP (MIGO) for a test material, then run this and check it appears.			Boek in SAP een goederenontvangst (MIGO) voor een testmateriaal, voer dit dan uit en controleer of het verschijnt.		
+PostgreSQL (managed by Supabase)			PostgreSQL (beheerd door Supabase)		
+Posting Worker & SAP			Boekingsproces en SAP		
+Posting that increases stock when a delivery is received against a PO or STO.			Boeking die de voorraad verhoogt wanneer een levering op een inkooporder of verplaatsingsorder wordt ontvangen.		
+Posting worker			Boekingsproces		
+Postings SAP refused or whose outcome is unknown, and requisitions the batch could not create.			Boekingen die SAP weigerde of waarvan de uitkomst onbekend is, en aanvragen die de batch niet kon aanmaken.		
+Prefer scheduled vendor delivery over store transfer			Geplande levering van de leverancier verkiezen boven verplaatsing tussen winkels		
+Preflight test failed.			Voorcontrole mislukt.		
+Preview shows SAP's unrestricted stock per item for the store's plant. Apply it before the store's tills go live.			Het voorbeeld toont per artikel de vrije SAP-voorraad voor de vestiging. Pas toe voordat de kassa's van de winkel live gaan.		
+Previous			Vorige		
+Prioritized exception queue ·			Werklijst op prioriteit ·		
+Private key Edge secret *			Edge-secret van privésleutel *		
+Probably empty on shelf			Waarschijnlijk leeg op het schap		
+Probably empty on the shelf			Waarschijnlijk leeg op het schap		
+Probe Gateways			Gateways controleren		
+Probing…			Controleren…		
+Problem			Probleem		
+Procurement			Inkoop		
+Procurement & Replenishment			Inkoop en bijbestellen		
+Procurement & replenishment			Inkoop en bijbestellen		
+Procurement Hub			Inkoopcentrum		
+Procurement, level 2 only			Inkoop, alleen niveau 2		
+Procurement, level 2 only; dry run first			Inkoop, alleen niveau 2; eerst een proefrun		
+Product			Product		
+Production. SAP S/4HANA Cloud, on-premise systems with OAuth (SOAUTH2), or SAP BTP / IAS in front of SAP.			Productie. SAP S/4HANA Cloud, eigen systemen met OAuth (SOAUTH2), of SAP BTP / IAS vóór SAP.		
+Products mapped			Gekoppelde producten		
+Products, descriptions, units, EAN, prices			Producten, omschrijvingen, eenheden, EAN, prijzen		
+Products, suppliers and a stock baseline per plant.			Producten, leveranciers en een beginvoorraad per vestiging.		
+Profile: icm/HTTPS/verify_client = 1 so the ICM asks for client certificates; the Web Dispatcher must pass them through.			Profiel: icm/HTTPS/verify_client = 1 zodat de ICM om clientcertificaten vraagt; de Web Dispatcher moet ze doorgeven.		
+Protected permission			Beschermd recht		
+Protection: €1,120 Lost Sales			Bescherming: € 1.120 gemiste verkoop		
+Public HTTPS (SAP Web Dispatcher or reverse proxy)			Openbare HTTPS (SAP Web Dispatcher of reverse proxy)		
+Public HTTPS address of the Gateway or Web Dispatcher, without /sap/opu/odata. Must be reachable from Supabase.			Openbaar HTTPS-adres van de Gateway of Web Dispatcher, zonder /sap/opu/odata. Moet bereikbaar zijn vanaf Supabase.		
+Purchase Order			Inkooporder		
+Purchase Organization			Inkooporganisatie		
+Purchase Requisition			Inkoopaanvraag		
+Purchase orders (buyers convert requisitions in SAP)			Inkooporders (inkopers zetten aanvragen om in SAP)		
+Purchase requisitions (purchasing level 2)			Inkoopaanvragen (inkoopniveau 2)		
+Purchase requisitions SAP refused or whose outcome is unknown, and earlier postings.			Inkoopaanvragen die SAP weigerde of waarvan de uitkomst onbekend is, en eerdere boekingen.		
+Purchase requisitions: dry run (level 1)			Inkoopaanvragen: proefrun (niveau 1)		
+Purchasing Group / Buyer			Inkoopgroep / inkoper		
+Purchasing group			Inkoopgroep		
+Purchasing group (EKGRP)			Inkoopgroep (EKGRP)		
+Purchasing org			Inkooporg.		
+Purchasing org (EKORG)			Inkooporg. (EKORG)		
+Purchasing organisation			Inkooporganisatie		
+Purchasing organisations			Inkooporganisaties		
+Purpose			Doel		
+Push notifications			Pushmeldingen		
+Push requires the PWA installed to home screen (iOS 16.4+).			Voor pushmeldingen moet de app op het beginscherm staan (iOS 16.4+).		
+Python ML services			Python ML-services		
+Qty			Aantal		
+Quantity			Aantal		
+Quantity Multiplier:			Vermenigvuldiger:		
+Quantity is below supplier Minimum Order Quantity (MOQ = 10 units)			Het aantal is lager dan de minimale bestelhoeveelheid van de leverancier (MOQ = 10 stuks)		
+Quantity the system believes is on hand (ledger). Compared with physical count to compute variance.			Aantal dat volgens het systeem op voorraad is (logboek). Vergeleken met de fysieke telling geeft dat het verschil.		
+Quarantine			Quarantaine		
+Quarantine Manager			Quarantainebeheer		
+Quarantine ignored			Quarantaine genegeerd		
+Quarantine replayed			Quarantaine opnieuw verwerkt		
+Quarantine →			Quarantaine →		
+Quarantined Events			Berichten in quarantaine		
+RBAC matrix (role × module × level) + store scope			RBAC-matrix (rol × module × niveau) + winkeltoegang		
+RBAC · Separation of Duties			RBAC · Functiescheiding		
+REST-based protocol used to read and post data to SAP S/4HANA.			REST-protocol om gegevens uit SAP S/4HANA te lezen en ernaar te schrijven.		
+ROI Impact			Effect op rendement		
+ROP / SS			Bestelpunt / VV		
+Raise it in SAP and mark it Raised.			Voer het in SAP in en markeer het als ingevoerd.		
+Raise them in SAP and mark them Raised in SAP; transfers create store tasks.			Voer ze in SAP in en markeer ze als ingevoerd; verplaatsingen maken winkeltaken aan.		
+Raised			Ingevoerd		
+Raised in SAP			Ingevoerd in SAP		
+Raw:			Ruw:		
+Re-queue			Opnieuw in wachtrij		
+Re-queued			Opnieuw in wachtrij gezet		
+Re-slot			Herindelen		
+Re-slot to another bin			Naar een ander vak verplaatsen		
+Re-verify profile			Profiel opnieuw controleren		
+Read			Lezen		
+Read (write only if enabled)			Lezen (schrijven alleen indien ingeschakeld)		
+Read + create requisition			Lezen + aanvraag aanmaken		
+Read by			Gelezen door		
+Read goods receipts			Goederenontvangsten lezen		
+Read material master			Materiaalstam lezen		
+Read purchase orders and goods receipts			Inkooporders en goederenontvangsten lezen		
+Read stock and batches			Voorraad en batches lezen		
+Read suppliers			Leveranciers lezen		
+Read-only access			Alleen-lezen toegang		
+Read-only access to ledgers, reports and audit logs.			Alleen-lezen toegang tot logboeken, rapporten en auditlogboek.		
+Read-only discovery			Alleen-lezen uitlezen		
+Read-only.			Alleen lezen.		
+Read-only. READY or CONDITIONAL is fine; CONDITIONAL lists SAP sign-offs (posting periods, number ranges) it cannot see.			Alleen lezen. READY of CONDITIONAL is goed; CONDITIONAL noemt SAP-akkoorden (boekingsperiodes, nummerreeksen) die niet zichtbaar zijn.		
+Read-only: only planners and administrators can change item settings.			Alleen lezen: alleen planners en beheerders kunnen artikelinstellingen wijzigen.		
+Reading SAP…			SAP uitlezen…		
+Reads			Leest		
+Reads each service's $metadata and a sample, checks write tokens, proposes field maps. Never writes.			Leest van elke service $metadata en een voorbeeld, controleert schrijftokens en stelt veldkoppelingen voor. Schrijft nooit.		
+Reads products, suppliers and stock baselines. Check the counts against SAP (e.g. MM60 / MMBE).			Leest producten, leveranciers en beginvoorraad. Controleer de aantallen tegen SAP (bijv. MM60 / MMBE).		
+Reads retry three times with back-off; a circuit breaker pauses calls after five failures in a row.			Lezen wordt drie keer herhaald met oplopende wachttijd; na vijf fouten op rij worden de aanroepen gepauzeerd.		
+Ready to elevate your retail operations?			Klaar om je winkels naar een hoger niveau te tillen?		
+Real-time feed health, SAP S/4HANA OData gateway status, and durable outbox telemetry.			Actuele status van feeds, de SAP S/4HANA OData-gateway en de duurzame outbox.		
+Realtime + Storage			Realtime + opslag		
+Reason			Reden		
+Reason & Policy Justification:			Reden en motivatie:		
+Reason:			Reden:		
+Rebalance to Sister Store:			Herverdelen naar zusterwinkel:		
+Receives goods, maintains back-store bins and replenishes the shelf.			Ontvangt goederen, beheert magazijnvakken en vult het schap bij.		
+Receiving Dock			Ontvangstperron		
+Recent moves			Recente verplaatsingen		
+Recipients			Ontvangers		
+Recipients saved.			Ontvangers opgeslagen.		
+Recommendation: STO Transfer (12 units)			Advies: verplaatsing tussen winkels (12 stuks)		
+Recommended			Aanbevolen		
+Recommended action			Aanbevolen actie		
+Recommended for test and rented systems. Expose only /sap/opu/odata/ (and the OAuth token path). The certificate must be from a public CA, or add a custom CA.			Aanbevolen voor test- en huursystemen. Stel alleen /sap/opu/odata/ open (en het OAuth-tokenpad). Het certificaat moet van een openbare CA zijn, of voeg een eigen CA toe.		
+Recommended quantity is too high for shelf space			Het voorgestelde aantal is te groot voor de schapruimte		
+Reconciled			Afgestemd		
+Reconciliation			Afstemming		
+Reconciliation Engine			Afstemmingsmotor		
+Reconciliation:			Afstemming:		
+Record			Vastleggen		
+Record move			Verplaatsing vastleggen		
+Record of every transaction’s outcome (success / warning / error) per module, with reference and message.			Overzicht van de uitkomst van elke transactie (gelukt / waarschuwing / fout) per module, met referentie en bericht.		
+Recording…			Vastleggen…		
+Reduce the price			Afprijzen		
+Ref			Ref		
+Reference			Referentie		
+Reference to search in SAP:			Referentie om in SAP te zoeken:		
+Reference:			Referentie:		
+Refill shelf			Schap bijvullen		
+Refresh View			Weergave vernieuwen		
+Refresh token			Refreshtoken		
+Region			Regio		
+Regional Manager			Regiomanager		
+Register			Registreren		
+Register an API client with Lightspeed, authorise it for your account, and enter the refresh token it returns.			Registreer een API-client bij Lightspeed, autoriseer die voor je account en voer het refreshtoken in dat je terugkrijgt.		
+Registers			Kassa's		
+Reject			Afwijzen		
+Reject Decision Recommendation			Voorstel afwijzen		
+Reject count			Telling afwijzen		
+Reject requisition			Aanvraag afwijzen		
+Rejected			Afgewezen		
+Rejected by SAP			Geweigerd door SAP		
+Rejected by SAP (30 d)			Geweigerd door SAP (30 d)		
+Rejected by manager in the Actions inbox			Afgewezen door een manager in de actielijst		
+Rejected here			Hier afgewezen		
+Release to SAP			Vrijgeven naar SAP		
+Released			Vrijgegeven		
+Released APIs only			Alleen vrijgegeven API's		
+Reload queue			Wachtrij herladen		
+Remaining items are SAP-side sign-offs (posting periods, number ranges).			De overige punten zijn akkoorden aan SAP-kant (boekingsperiodes, nummerreeksen).		
+Reopen			Heropenen		
+Reorder			Bijbestellen		
+Reorder Point			Bestelpunt		
+Reorder alerts			Bijbestelmeldingen		
+Reorder alerts (			Bijbestelmeldingen (		
+Reorder alerts are still raised, but no requisition is staged automatically; planners stage them by hand.			Bijbestelmeldingen komen nog wel, maar er wordt niet automatisch een aanvraag klaargezet; planners doen dat handmatig.		
+Reorder point			Bestelpunt		
+Reorder, PR/PO staging, STO, goods receipts			Bijbestellen, PR/PO klaarzetten, verplaatsingsorders, goederenontvangsten		
+Repeating task			Terugkerende taak		
+Replay			Opnieuw verwerken		
+Replay Verified			Herverwerking gecontroleerd		
+Replay failed			Herverwerking mislukt		
+Replenish from backroom or order			Bijvullen uit magazijn of bestellen		
+Replenishment			Bijbestellen		
+Replenishment Engine			Bijbestelmotor		
+Replenishment Policies			Bijbestelregels		
+Replenishment in transit			Bevoorrading onderweg		
+Replenishment required			Bijbestellen nodig		
+Replenishment, last 30 days			Bijbestellen, laatste 30 dagen		
+Replenishment, procurement and FEFO across the network.			Bijbestellen, inkoop en FEFO over alle winkels.		
+Replenishment, vendors, counts, expiry			Bijbestellen, leveranciers, tellingen, houdbaarheid		
+Report catalog			Rapportenoverzicht		
+Report to back office			Melden aan backoffice		
+Reported to the back office for identification.			Gemeld aan de backoffice ter identificatie.		
+Reports			Rapporten		
+Reports & Exports			Rapporten en exports		
+Request transfer			Verplaatsing aanvragen		
+Required			Verplicht		
+Required. Stored with the case.			Verplicht. Wordt bij de zaak opgeslagen.		
+Requisition batch			Batch met aanvragen		
+Requisition rejected (M7… / ME… messages)			Aanvraag geweigerd (meldingen M7… / ME…)		
+Requisition staged			Aanvraag klaargezet		
+Requisition staged for approval			Aanvraag klaargezet ter goedkeuring		
+Requisitions and SAP batches			Aanvragen en SAP-batches		
+Requisitions and transfers raised from reorder alerts, last 30 days plus everything still open			Aanvragen en verplaatsingen uit bijbestelmeldingen, laatste 30 dagen plus alles wat nog openstaat		
+Requisitions go to SAP in the next batch; transfers create store tasks.			Aanvragen gaan in de volgende batch naar SAP; verplaatsingen maken winkeltaken aan.		
+Requisitions not created (			Niet aangemaakte aanvragen (		
+Requisitions only			Alleen aanvragen		
+Reservation released			Reservering vrijgegeven		
+Reserved			Gereserveerd		
+Reset			Terugzetten		
+Reset every role to the standard permissions?			Alle rollen terugzetten naar de standaardrechten?		
+Resolve			Oplossen		
+Resolved			Opgelost		
+Responsive · PWA · RTL ready			Responsief · PWA · klaar voor rechts-naar-links		
+Restock			Bijvullen		
+Restrict by company code, plant and purchasing organisation. Never use SAP_ALL. Object names vary by release: confirm with an authorization trace while running Test Connection.			Beperk op bedrijfsnummer, vestiging en inkooporganisatie. Gebruik nooit SAP_ALL. Objectnamen verschillen per release: controleer met een autorisatietrace tijdens Verbinding testen.		
+Resume			Hervatten		
+Retry			Opnieuw proberen		
+Retrying Backoff			Wachten op nieuwe poging		
+Returns			Retouren		
+Returns / Damaged			Retouren / beschadigd		
+Returns Centre			Retourencentrum		
+Review			Beoordelen		
+Review (days)			Herziening (dagen)		
+Review FEFO			FEFO bekijken		
+Review FEFO Actions			FEFO-acties bekijken		
+Review period (days)			Herzieningsperiode (dagen)		
+Review the case			Bekijk de zaak		
+Review the floor count and approve or reject the adjustment			Bekijk de telling en keur de correctie goed of af		
+Reviewed from preflight wizard			Beoordeeld via de controlewizard		
+Reviewing creates an audited reviewed version without touching the active configuration. Activation requires a written confirmation and is blocked while discovery reports a blocking finding.			Beoordelen maakt een gelogde beoordeelde versie zonder de actieve configuratie te raken. Activeren vereist een schriftelijke bevestiging en is geblokkeerd zolang er een blokkerende bevinding is.		
+Role			Rol		
+Role View			Weergave per rol		
+Role catalog, module × role access matrix			Rollen en toegangsmatrix per module		
+Role catalog, role × module access matrix (view / edit / approve) and user role assignment.			Rollen, toegangsmatrix rol × module (bekijken / bewerken / goedkeuren) en roltoewijzing aan gebruikers.		
+Role view switched			Rolweergave gewisseld		
+Role-Based Access Control — permissions are granted to roles, and users get roles.			Toegang op basis van rollen: rechten horen bij rollen en gebruikers krijgen rollen.		
+Roles & Access			Rollen en toegang		
+Roles & Authorizations			Rollen en autorisaties		
+Roles & authorizations (new)			Rollen en autorisaties (nieuw)		
+Roles and store access of individual users are managed on the Users page.			Rollen en winkeltoegang per gebruiker beheer je op de pagina Gebruikers.		
+Route			Route		
+Route rows are ordered by P95 descending — focus on the top few outliers first.			Routes staan op P95 van hoog naar laag — richt je eerst op de bovenste uitschieters.		
+Route through which goods reach the customer: store/retail, e-commerce, wholesale, click & collect.			Weg waarlangs goederen de klant bereiken: winkel, webshop, groothandel, click & collect.		
+Row-Level Security in PostgreSQL/Supabase — the database only returns rows the user’s tenant/store is allowed to see.			Beveiliging op rijniveau in PostgreSQL/Supabase — de database geeft alleen rijen terug die de tenant/winkel van de gebruiker mag zien.		
+Rows written last run:			Regels geschreven bij de laatste keer:		
+Rule that the same person cannot both perform and approve a sensitive transaction (e.g. count and approve its variance).			Regel dat dezelfde persoon een gevoelige transactie niet zowel mag uitvoeren als goedkeuren (bijv. tellen en het verschil goedkeuren).		
+Rules			Regels		
+Run SAP comparison			SAP-vergelijking uitvoeren		
+Run an authorization trace (STAUTHTRACE / ST01) for the technical user while repeating Test Connection.			Voer een autorisatietrace (STAUTHTRACE / ST01) uit voor de technische gebruiker terwijl je Verbinding testen herhaalt.		
+Run batch sync			Batchsynchronisatie uitvoeren		
+Run goods receipts			Goederenontvangsten uitvoeren		
+Run master sync			Stamgegevens synchroniseren		
+Run preflight discovery			Voorcontrole uitvoeren		
+Run the SAP stock comparison			Voer de SAP-voorraadvergelijking uit		
+Run the batch & expiry sync (if batch-managed)			Voer de synchronisatie van batches en houdbaarheid uit (bij batchbeheer)		
+Run the master data sync			Voer de synchronisatie van stamgegevens uit		
+Running			Bezig		
+Running FEFO expiry risk model against active store batches...			Houdbaarheidsrisico van actieve batches berekenen...		
+Running preflight…			Voorcontrole bezig…		
+Running…			Bezig…		
+Runout: 0.6 days			Op over: 0,6 dagen		
+Runs one store: approves counts, adjustments, STOs and assigns staff tasks.			Leidt één winkel: keurt tellingen, correcties en verplaatsingen goed en verdeelt taken.		
+Runs out			Raakt op		
+Runs out in			Raakt op over		
+Runs out within lead time			Raakt op binnen de levertijd		
+S/4HANA (on-premise, private or public cloud) or ECC with the same OData V2 services.			S/4HANA (eigen servers, private of public cloud) of ECC met dezelfde OData V2-services.		
+S/4HANA Cloud: create a Communication User, a Communication System for SmartStock (inbound, OAuth 2.0 client credentials), and a Communication Arrangement for each scenario listed under "Services".			S/4HANA Cloud: maak een Communication User, een Communication System voor SmartStock (inkomend, OAuth 2.0 client credentials) en een Communication Arrangement voor elk scenario onder "Services".		
+SAP BTP / IAS: create the OAuth client there; the token URL is the BTP/IAS one (…/oauth/token).			SAP BTP / IAS: maak daar de OAuth-client; de token-URL is die van BTP/IAS (…/oauth/token).		
+SAP Business Accelerator Hub sandbox (sample data, to check the integration end to end without a system), or an API gateway (SAP API Management, Azure APIM, …) that holds the SAP credentials itself.			SAP Business Accelerator Hub-sandbox (voorbeeldgegevens, om de koppeling zonder systeem te testen), of een API-gateway (SAP API Management, Azure APIM, …) die zelf de SAP-inloggegevens beheert.		
+SAP Checkpoint			SAP-controlepunt		
+SAP Connection			SAP-verbinding		
+SAP Connection Guide			Handleiding SAP-verbinding		
+SAP Connection Preflight			Voorcontrole SAP-verbinding		
+SAP Document:			SAP-document:		
+SAP Gateway base URL			Basis-URL van SAP Gateway		
+SAP Gateway base URL *			Basis-URL van SAP Gateway *		
+SAP Recorded			Vastgelegd in SAP		
+SAP S/4HANA (preflight)			SAP S/4HANA (voorcontrole)		
+SAP S/4HANA / ECC Connection Settings			Verbindingsinstellingen SAP S/4HANA / ECC		
+SAP S/4HANA Cloud (public or private edition)			SAP S/4HANA Cloud (public of private edition)		
+SAP S/4HANA Integration			Koppeling met SAP S/4HANA		
+SAP S/4HANA Sync			Synchronisatie met SAP S/4HANA		
+SAP S/4HANA System of Record			SAP S/4HANA als bronsysteem		
+SAP Stock Transfer Order 4500019281			SAP-verplaatsingsorder 4500019281		
+SAP T001: legal entities.			SAP T001: rechtspersonen.		
+SAP T024. Buyers own merchandise categories.			SAP T024. Inkopers zijn verantwoordelijk voor goederengroepen.		
+SAP aligned			Gelijk met SAP		
+SAP batch not sent			SAP-batch niet verzonden		
+SAP batch runs			SAP-batchrondes		
+SAP check			SAP-controle		
+SAP client (MANDT)			SAP-client (MANDT)		
+SAP client / MANDT (optional)			SAP-client / MANDT (optioneel)		
+SAP client: the three-digit client, e.g. 100.			SAP-client: de driecijferige client, bijv. 100.		
+SAP commits STO 4500019281 but network connection drops. SmartStock probes status and marks SAP_ACCEPTED without duplicate.			SAP verwerkt verplaatsingsorder 4500019281 maar de verbinding valt weg. SmartStock vraagt de status op en markeert als geaccepteerd zonder duplicaat.		
+SAP comparison failed			SAP-vergelijking mislukt		
+SAP connection saved and active. SmartStock jobs will use it.			SAP-verbinding opgeslagen en actief. SmartStock-taken gebruiken haar.		
+SAP connection saved as inactive. Run "Test Connection", fix any blockers, then set it to Active.			SAP-verbinding als inactief opgeslagen. Voer "Verbinding testen" uit, los blokkades op en zet haar dan op Actief.		
+SAP connection, preflight checks, sync status, onboarding and API performance.			SAP-verbinding, voorcontroles, synchronisatiestatus, aansluiten en API-prestaties.		
+SAP could not be asked for its last POS posting on this run; an earlier value was used.			SAP kon bij deze ronde niet naar de laatste kassaboeking worden gevraagd; een eerdere waarde is gebruikt.		
+SAP differences			SAP-verschillen		
+SAP document			SAP-document		
+SAP document number			SAP-documentnummer		
+SAP inbound delivery			Inkomende levering uit SAP		
+SAP integration			SAP-koppeling		
+SAP match (7 d)			SAP-overeenkomst (7 d)		
+SAP match rate			Mate van SAP-overeenkomst		
+SAP material			SAP-materiaal		
+SAP materials are not in SmartStock.			SAP-materialen staan niet in SmartStock.		
+SAP not reachable from the internet, firewall, or IP allow-list.			SAP niet bereikbaar vanaf internet, firewall of IP-toegangslijst.		
+SAP plant			SAP-vestiging		
+SAP plants (WERKS) and their storage locations (LGORT), with live stock coverage per store.			SAP-vestigingen (WERKS) en hun opslaglocaties (LGORT), met actuele voorraaddekking per winkel.		
+SAP posting failed			SAP-boeking mislukt		
+SAP postings (			SAP-boekingen (		
+SAP recorded			Vastgelegd in SAP		
+SAP refused this or it failed too often. Fix the cause (master data, configuration), then re-queue it.			SAP weigerde dit of het mislukte te vaak. Los de oorzaak op (stamgegevens, configuratie) en zet het opnieuw in de wachtrij.		
+SAP requisition number (optional)			SAP-aanvraagnummer (optioneel)		
+SAP services			SAP-services		
+SAP services to activate			Te activeren SAP-services		
+SAP stock checkpoint			SAP-voorraadcontrolepunt		
+SAP stock comparison			SAP-voorraadvergelijking		
+SAP system time zone (IANA)			Tijdzone van het SAP-systeem (IANA)		
+SAP system type			Type SAP-systeem		
+SAP team finishes the SAP side			Het SAP-team rondt de SAP-kant af		
+SAP unrestricted stock			Vrije SAP-voorraad		
+SAP user *			SAP-gebruiker *		
+SHADOW MODE			SCHADUWMODUS		
+SHOPIFY & CLOVER FEED			SHOPIFY- EN CLOVER-FEED		
+SHRINK REDUCTION / YR			MINDER DERVING / JAAR		
+SICF: make sure /sap/opu/odata allows logon with user and password (the standard logon procedure does).			SICF: zorg dat /sap/opu/odata inloggen met gebruiker en wachtwoord toestaat (de standaard inlogprocedure doet dat).		
+SKU / Article			SKU / artikel		
+SKU or description of an item without settings here			SKU of omschrijving van een artikel zonder instellingen hier		
+SKU or name			SKU of naam		
+SKU or name, then Enter			SKU of naam, dan Enter		
+SKU unavailable to customers. May be a true stockout (no stock at all) or shelf-out (stock still in back-store).			Artikel niet verkrijgbaar voor klanten. Kan echt uitverkocht zijn (geen voorraad) of alleen leeg op het schap (nog in het magazijn).		
+SKU, name, shelf or bin			SKU, naam, schap of vak		
+SKU-DRINK-001 · 12 Units Sellable · Stockout Risk			SKU-DRINK-001 · 12 stuks verkoopbaar · risico op uitverkoop		
+SKUs			Artikelen		
+SKUs needing attention			Artikelen die aandacht vragen		
+SKUs out of stock			Uitverkochte artikelen		
+SKUs, stock value, daily demand value and days of cover per material group.			Artikelen, voorraadwaarde, waarde van dagvraag en dagen voorraad per materiaalgroep.		
+SLO targets come from the latest review; see			SLO-doelen komen uit de laatste beoordeling; zie		
+SOC2 & GDPR Art. 30			SOC2 en AVG art. 30		
+STAFF HOURS SAVED			BESPAARDE PERSONEELSUREN		
+SU01: create a technical user, e.g. SMARTSTOCK_INT, with user type "System" (no dialog logon, password does not expire).			SU01: maak een technische gebruiker, bijv. SMARTSTOCK_INT, van type "Systeem" (geen dialooglogin, wachtwoord verloopt niet).		
+S_SERVICE (one entry per service), Gateway routing authorizations			S_SERVICE (één regel per service), autorisaties voor Gateway-routering		
+Safari (Add to Home Screen)			Safari (Zet op beginscherm)		
+Safety Stock			Veiligheidsvoorraad		
+Safety stock			Veiligheidsvoorraad		
+Sale			Verkoop		
+Sale reversed			Verkoop teruggedraaid		
+Sales / day			Verkoop / dag		
+Sales Organization			Verkooporganisatie		
+Sales at risk per day			Omzet in gevaar per dag		
+Sales channel			Verkoopkanaal		
+Sales floor (count postings)			Winkelvloer (telboekingen)		
+Sales org			Verkooporg.		
+Sales org × channel			Verkooporg. × kanaal		
+Sales organisations			Verkooporganisaties		
+Sales transactions			Verkooptransacties		
+Sales transactions per day			Verkooptransacties per dag		
+Sales-floor position from the planogram, e.g. SF-03-B (aisle 3, bay B).			Plek in de winkel volgens het planogram, bijv. SF-03-B (gang 3, vak B).		
+Sample			Voorbeeld		
+Samples			Metingen		
+Sandbox: log on at api.sap.com and copy your API key ("Show API Key"). Base URL: https://sandbox.api.sap.com/s4hanacloud. No SAP client.			Sandbox: log in op api.sap.com en kopieer je API-sleutel ("Show API Key"). Basis-URL: https://sandbox.api.sap.com/s4hanacloud. Geen SAP-client.		
+Saturday			Zaterdag		
+Save			Opslaan		
+Save SAP Configuration			SAP-configuratie opslaan		
+Save and replay			Opslaan en opnieuw verwerken		
+Save connection			Verbinding opslaan		
+Save hours			Tijden opslaan		
+Save recipients			Ontvangers opslaan		
+Saved			Opgeslagen		
+Saved as a partial count. Nothing is adjusted; the whole store needs counting again.			Opgeslagen als gedeeltelijke telling. Er wordt niets gecorrigeerd; de hele winkel moet opnieuw geteld worden.		
+Saved to			Opgeslagen in		
+Saving...			Opslaan...		
+Saving…			Opslaan…		
+Scans			Scans		
+Scans)			scans)		
+Scans, counts, moves bins, logs damage and completes daily tasks.			Scant, telt, verplaatst, registreert schade en rondt dagtaken af.		
+Scheduled cycle count			Geplande telling		
+Scope			Bereik		
+Scope (optional)			Bereik (optioneel)		
+Score			Score		
+Scrap recorded, not yet posted to SAP (			Afval geregistreerd, nog niet in SAP geboekt (		
+Search			Zoeken		
+Search SKU or description			Zoek op SKU of omschrijving		
+Search SKU, actions, docs...			Zoek artikelen, acties, documenten...		
+Search SKU, description or EAN			Zoek op SKU, omschrijving of EAN		
+Search SKU, name or category			Zoek op SKU, naam of categorie		
+Search SKU, product, action, SAP document, PO, or STO...			Zoek op SKU, product, actie, SAP-document, PO of verplaatsingsorder...		
+Search action, entity, ref, message…			Zoek op actie, entiteit, referentie, bericht…		
+Search name, email, role…			Zoek op naam, e-mail, rol…		
+Search this store's items			Zoek in de artikelen van deze winkel		
+Secure			Beveiligd		
+Secure Cage			Beveiligde kooi		
+Secured by Supabase Auth · Built on released SAP S/4HANA OData APIs			Beveiligd met Supabase Auth · gebouwd op vrijgegeven SAP S/4HANA OData-API's		
+Security			Beveiliging		
+See Cycle Counts			Cyclische tellingen bekijken		
+See also:			Zie ook:		
+See the order			Bestelling bekijken		
+Seen			Gezien		
+Select all			Alles selecteren		
+Self-signed or private-CA certificate.			Zelfondertekend certificaat of van een eigen CA.		
+Sellable			Verkoopbaar		
+Sellable Available			Verkoopbaar beschikbaar		
+Send Magic Sign-In Link			Inloglink versturen		
+Send Reset Link			Herstellink versturen		
+Send approved to SAP now			Goedgekeurde nu naar SAP sturen		
+Send client credentials			Clientgegevens verzenden		
+Send each sale as JSON to the address shown after saving.			Stuur elke verkoop als JSON naar het adres dat na het opslaan verschijnt.		
+Send invitation			Uitnodiging versturen		
+Send now			Nu versturen		
+Send to SAP (approved before switch)			Naar SAP sturen (goedgekeurd vóór de overstap)		
+Sending link...			Link versturen...		
+Sending requisitions to SAP			Aanvragen naar SAP sturen		
+Sending saved actions			Bewaarde acties versturen		
+Sending to SAP is paused by an administrator.			Verzenden naar SAP is door een beheerder gepauzeerd.		
+Sending...			Versturen...		
+Sends queued SAP work and confirms unknown outcomes with SAP before closing them.			Verzendt wachtend SAP-werk en controleert onbekende uitkomsten bij SAP voordat ze worden gesloten.		
+Sent			Verzonden		
+Sent and processed (last 30 days)			Verzonden en verwerkt (laatste 30 dagen)		
+Sent by till			Verzonden door kassa		
+Sent to SAP			Verzonden naar SAP		
+Separation of Duties			Functiescheiding		
+Separation of duties violation: You cannot approve a physical count you performed yourself			Functiescheiding: je kunt een telling die je zelf hebt uitgevoerd niet goedkeuren		
+Sequence			Reeks		
+Sequence gaps			Gaten in de reeks		
+Server-written			Door de server geschreven		
+Service			Service		
+Service level %			Serviceniveau %		
+Service level (%)			Serviceniveau (%)		
+Service not activated or not registered in this system.			Service niet geactiveerd of niet geregistreerd in dit systeem.		
+Set the SAP plant code on the store. Stores without a plant are skipped by every SAP job.			Stel de SAP-vestigingscode in bij de winkel. Winkels zonder vestiging worden door elke SAP-taak overgeslagen.		
+Set the connection to Active			Zet de verbinding op Actief		
+Sets each item's starting stock from SAP once per store. Preview first.			Zet de beginvoorraad van elk artikel eenmalig uit SAP per winkel. Eerst een voorbeeld.		
+Shadow mode: transactions are processed and compared but do not change stock.			Schaduwmodus: transacties worden verwerkt en vergeleken maar wijzigen de voorraad niet.		
+Shadow: stock unchanged			Schaduw: voorraad ongewijzigd		
+Shared schema + tenant_id + RLS			Gedeeld schema + tenant_id + RLS		
+Shared secret			Gedeeld geheim		
+Shared terminology for store teams, buyers, IT and auditors — with SAP field / transaction equivalents.			Gedeelde begrippen voor winkelteams, inkopers, IT en auditors — met de SAP-veld- of transactienaam.		
+Shared terminology with SAP equivalents.			Gedeelde begrippen met SAP-equivalenten.		
+Shelf			Schap		
+Shelf Health Vision			Camerabeeld van het schap		
+Shelf Location			Schaplocatie		
+Shelf Replenishment			Schappen bijvullen		
+Shelf Vision Health			Staat van de schappen via camera		
+Shelf and back-store quantities per SKU with replenishment status.			Aantallen op schap en in magazijn per artikel met bijvulstatus.		
+Shelf availability			Beschikbaarheid in het schap		
+Shelf cap			Schapcapaciteit		
+Shelf location			Schaplocatie		
+Shelf low, bin empty			Weinig op schap, vak leeg		
+Shelf qty			Aantal op schap		
+Shelf refill from the back room			Schap bijvullen uit het magazijn		
+Shelf refills due			Schappen om bij te vullen		
+Shelf versus back-store quantity			Schap tegenover magazijn		
+Shelf vs Back-Store Stock Position			Voorraad op schap en in magazijn		
+Shelf vs back-store quantity (			Schap tegenover magazijn (		
+Shelf ↔ back-store bin mapping, bin utilisation and bin movements.			Koppeling schap ↔ magazijnvak, bezetting van vakken en verplaatsingen.		
+Shelves to refill			Schappen om bij te vullen		
+Shift note			Dienstnotitie		
+Shop ID			Winkel-ID		
+Shop domain			Winkeldomein		
+Shopify, Square, Clover, Lightspeed, generic webhook / file / polling			Shopify, Square, Clover, Lightspeed, algemene webhook / bestand / polling		
+Show Technical Diagnostics			Technische diagnose tonen		
+Showing 1,000 of			1.000 getoond van		
+Showing the latest			De nieuwste getoond:		
+Showing the newest			De nieuwste getoond:		
+Shown in the Mplus back office under Settings, Webhooks.			Te vinden in de Mplus-backoffice onder Instellingen, Webhooks.		
+Shrink suspected			Vermoeden van derving		
+Sign In			Inloggen		
+Sign Out			Uitloggen		
+Sign each message body with HMAC-SHA256 in the x-webhook-signature header.			Onderteken elk bericht met HMAC-SHA256 in de header x-webhook-signature.		
+Signal quality			Kwaliteit van signalen		
+Signals missing or stale:			Ontbrekende of verouderde signalen:		
+Signature key			Handtekeningsleutel		
+Signed in as			Ingelogd als		
+Silence limit			Maximale stilte		
+Simulated data.			Gesimuleerde gegevens.		
+Single-source-of-truth bi-temporal ledger tracking every unit across on-hand, reserved, in-transit, and sellable states.			Eén bron van waarheid: een logboek met twee tijdlijnen dat elk stuk volgt als op voorraad, gereserveerd, onderweg en verkoopbaar.		
+Situation			Situatie		
+Six Enterprise Modules. One Unified Digital Twin.			Zes modules. Eén digitale tweeling.		
+Slope of p95 latency by route			Trend van p95-latentie per route		
+Smallest addressable storage place, e.g. BS-A-01-02 = Back-store · Ambient zone · rack 01 · level 02.			Kleinste opslagplek, bijv. BS-A-01-02 = magazijn · ambient-zone · stelling 01 · niveau 02.		
+Smallest legal entity with its own balance sheet. Every store, purchase and posting belongs to exactly one company code.			Kleinste rechtspersoon met een eigen balans. Elke winkel, inkoop en boeking hoort bij precies één bedrijfsnummer.		
+Smart Cycle Counts			Slimme cyclische tellingen		
+SmartStock Detail			SmartStock-details		
+SmartStock Digital Twin			Digitale tweeling van SmartStock		
+SmartStock Edge agent			SmartStock-winkelagent		
+SmartStock Glossary			SmartStock-begrippenlijst		
+SmartStock does not know whether SAP posted this. Check SAP for the document first: record it if it exists, cancel if not.			SmartStock weet niet of SAP dit heeft geboekt. Zoek eerst het document in SAP: leg het vast als het bestaat, annuleer als dat niet zo is.		
+SmartStock estimate:			Schatting van SmartStock:		
+SmartStock on hand			Voorraad in SmartStock		
+SmartStock recommended			Advies van SmartStock		
+SmartStock shows sellable stock, but no sale for at least			SmartStock toont verkoopbare voorraad, maar er is niets verkocht sinds minstens		
+SmartStock stops creating requisitions in SAP. Approved requisitions are raised in SAP by a buyer and marked Raised in SAP.			SmartStock maakt geen aanvragen meer aan in SAP. Een inkoper voert goedgekeurde aanvragen zelf in SAP in en markeert ze.		
+SmartStock&apos;s stock compared with SAP unrestricted-use stock, per store and material.			Voorraad in SmartStock vergeleken met de vrij beschikbare SAP-voorraad, per winkel en materiaal.		
+SoD			Functiescheiding		
+Solution layers & data flow			Lagen van de oplossing en gegevensstroom		
+Solution layers, PostgreSQL schema domains and key design decisions.			Lagen van de oplossing, PostgreSQL-schemadomeinen en belangrijke ontwerpkeuzes.		
+Source			Bron		
+Source DOS			Dagen voorraad bij de bron		
+Source store needs stock for local demand			De bronwinkel heeft de voorraad zelf nodig		
+Spike of 13 sales events ingested. Projection worker updates digital twin in sub-second time.			Piek van 13 verkopen ontvangen. De digitale tweeling wordt binnen een seconde bijgewerkt.		
+Square does not appear to serve Dutch businesses. Subscribe order.created, order.updated and refund.created.			Square lijkt geen Nederlandse bedrijven te bedienen. Abonneer op order.created, order.updated en refund.created.		
+Staff Hub PWA			App voor medewerkers		
+Stage			Fase		
+Stage PR			Aanvraag klaarzetten		
+Stage for daily SAP batch			Klaarzetten voor de dagelijkse SAP-batch		
+Standard released SAP APIs under /sap/opu/odata/sap/. No RFC, IDoc or database access.			Standaard vrijgegeven SAP-API's onder /sap/opu/odata/sap/. Geen RFC, IDoc of databasetoegang.		
+Standardized retail transaction feeds streaming from cloud webhooks, store edge agents, and file drops.			Gestandaardiseerde transactiefeeds uit cloudwebhooks, winkelagents en bestanden.		
+Star schema (dim_* / fact_*), SCD-2, decision & feature registries for reporting and ML			Sterschema (dim_* / fact_*), SCD-2, registers van besluiten en kenmerken voor rapportage en ML		
+Star schema for reports & ML			Sterschema voor rapporten en ML		
+Start			Starten		
+Start count			Tellen starten		
+Started from			Gestart vanuit		
+Status			Status		
+Status:			Status:		
+Step			Stap		
+Stock			Voorraad		
+Stock Transfer Order			Verplaatsingsorder		
+Stock across stores			Voorraad over winkels		
+Stock corrections from floor counts			Voorraadcorrecties uit tellingen		
+Stock does not change until you switch the connection to live.			De voorraad verandert niet totdat je de koppeling actief zet.		
+Stock ledger			Voorraadlogboek		
+Stock level that triggers a replenishment order: demand during lead time + safety stock.			Voorraadniveau waarbij wordt bijbesteld: vraag tijdens de levertijd + veiligheidsvoorraad.		
+Stock on hand divided by average daily sales — how many days current stock will last.			Voorraad gedeeld door de gemiddelde dagverkoop — hoeveel dagen de voorraad meegaat.		
+Stock per plant, opening stock, SAP comparison, batch stock			Voorraad per vestiging, beginvoorraad, SAP-vergelijking, batchvoorraad		
+Stock position			Voorraadpositie		
+Stock problems raised (30 days)			Gemelde voorraadproblemen (30 dagen)		
+Stock reserved, none available			Voorraad gereserveerd, niets beschikbaar		
+Stock that exists in the system but not physically — causes hidden stockouts because no reorder is triggered.			Voorraad die in het systeem staat maar er niet is — veroorzaakt verborgen uitverkoop omdat er niet wordt bijbesteld.		
+Stock transport orders (not implemented)			Transportorders (niet gebouwd)		
+Stock value			Voorraadwaarde		
+Stock value (on hand)			Voorraadwaarde (op voorraad)		
+Stock value at cost (EUR)			Voorraadwaarde tegen kostprijs (EUR)		
+Stock value share			Aandeel in voorraadwaarde		
+Stock value share by material group			Aandeel in voorraadwaarde per materiaalgroep		
+Stockout			Uitverkocht		
+Stockout Risk & Confidence Degradation			Risico op uitverkoop en dalende betrouwbaarheid		
+Stockout expected at sales velocity 0.8 units/hr. 4 units sellable remaining. Amsterdam Zuid has 36 units surplus buffer.			Uitverkoop verwacht bij 0,8 stuks per uur. Nog 4 stuks verkoopbaar. Amsterdam Zuid heeft 36 stuks over.		
+Stockout imminent			Bijna uitverkocht		
+Stockout risk			Risico op uitverkoop		
+Stockouts by situation			Uitverkoop per situatie		
+Storage Location			Opslaglocatie		
+Storage locations			Opslaglocaties		
+Store			Winkel		
+Store Back-Store			Magazijn van de winkel		
+Store Hierarchy			Winkelhiërarchie		
+Store ID:			Winkel-ID:		
+Store Manager			Winkelmanager		
+Store Manager View			Weergave winkelmanager		
+Store Network & Storage Locations			Winkelnetwerk en opslaglocaties		
+Store Operations			Winkelactiviteiten		
+Store comparison			Winkels vergelijken		
+Store plant assignment			Vestiging per winkel		
+Store stock room holding reserve stock that is not yet on the sales floor.			Magazijn van de winkel met reservevoorraad die nog niet op de winkelvloer ligt.		
+Store tasks			Winkeltaken		
+Store tasks are keyed by plant. Set it under Admin → Stores.			Winkeltaken zijn gekoppeld aan de vestiging. Stel die in bij Beheer → Winkels.		
+Store tasks by employee and task type, last 14 days.			Winkeltaken per medewerker en taaktype, laatste 14 dagen.		
+Store tasks could not load:			Winkeltaken konden niet worden geladen:		
+Store teams			Winkelteams		
+Store the client secret as an Edge secret: npx supabase secrets set SAP_CLIENT_SECRET="…".			Bewaar het clientgeheim als Edge-secret: npx supabase secrets set SAP_CLIENT_SECRET="…".		
+Store the key as an Edge secret: npx supabase secrets set SAP_API_KEY="…".			Bewaar de sleutel als Edge-secret: npx supabase secrets set SAP_API_KEY="…".		
+Store the password as an Edge secret: npx supabase secrets set SAP_PASSWORD="…", and enter SAP_PASSWORD as the secret name.			Bewaar het wachtwoord als Edge-secret: npx supabase secrets set SAP_PASSWORD="…", en vul SAP_PASSWORD in als secretnaam.		
+Store the secret(s) as Edge secrets			Bewaar de geheimen als Edge-secrets		
+Store transfer arrives in 1.3h compared to 72h vendor lead time.			De verplaatsing komt over 1,3 uur aan tegenover 72 uur levertijd van de leverancier.		
+Store-to-store transfers are never automatic: they always need a manager&apos;s approval.			Verplaatsingen tussen winkels gaan nooit automatisch: een manager moet ze altijd goedkeuren.		
+Stored server-side and never readable from the browser. An Edge secret is still preferred for production.			Op de server bewaard en nooit leesbaar vanuit de browser. Voor productie heeft een Edge-secret de voorkeur.		
+Stores			Winkels		
+Stores keep scanning and counting during connectivity loss.			Winkels blijven scannen en tellen als de verbinding wegvalt.		
+Structural fields are proposed automatically. Business meaning below is never auto-applied.			Structuurvelden worden automatisch voorgesteld. De zakelijke betekenis hieronder wordt nooit automatisch toegepast.		
+Subdivision of a plant’s stock, e.g. 0001 sales floor, 0002 back-store, 0003 quarantine/damaged.			Onderverdeling van de voorraad van een vestiging, bijv. 0001 winkelvloer, 0002 magazijn, 0003 quarantaine/beschadigd.		
+Submit Adjusted Order			Aangepaste bestelling indienen		
+Submit count			Telling indienen		
+Subscribe orders/paid, orders/updated, orders/cancelled and refunds/create to the address shown after saving.			Abonneer orders/paid, orders/updated, orders/cancelled en refunds/create op het adres dat na het opslaan verschijnt.		
+Success			Gelukt		
+Success & Error Logs			Logboek van successen en fouten		
+Success / Error Logs			Logboek van successen en fouten		
+Success rate			Slagingspercentage		
+Success rate %			Slagingspercentage %		
+Success, error and warning counts by module			Aantallen gelukt, fout en waarschuwing per module		
+Success, warning and error outcomes for every transaction (POS ingestion, SAP postings, bin movements, counts, approvals) grouped by module, with references, durations and error messages.			Uitkomst (gelukt, waarschuwing, fout) van elke transactie (kassa-inname, SAP-boekingen, verplaatsingen, tellingen, goedkeuringen) per module, met referenties, duur en foutmeldingen.		
+Suggestions from the expiry date and daily sales. Change the price at the till or shelf yourself.			Voorstellen op basis van vervaldatum en dagverkoop. Pas de prijs zelf aan op de kassa of het schap.		
+Sum of sequence_gap_count across reported feeds			Som van sequence_gap_count over de gemelde feeds		
+Summary			Samenvatting		
+Sunday			Zondag		
+Supabase Edge Functions (cloud). Every SAP call is made server-side; browsers never talk to SAP.			Supabase Edge Functions (cloud). Elke SAP-aanroep gebeurt op de server; browsers praten nooit met SAP.		
+Supabase Edge Functions run on the public internet and have no fixed outbound IP addresses, so an IP allow-list or VPN-only system cannot be reached.			Supabase Edge Functions draaien op het openbare internet zonder vaste uitgaande IP-adressen, dus een systeem met IP-toegangslijst of alleen via VPN is niet bereikbaar.		
+Supabase Event Projections			Projecties van Supabase-gebeurtenissen		
+Suppliers			Leveranciers		
+Supply Analytics			Analyse van de bevoorrading		
+Supply Chain			Toeleveringsketen		
+Supplying site			Leverende vestiging		
+Supported			Ondersteund		
+Supported devices, operating systems and browsers, a live check of this device, and the languages available in SmartStock.			Ondersteunde apparaten, besturingssystemen en browsers, een controle van dit apparaat en de beschikbare talen in SmartStock.		
+Supports EAN-13, GS1-128, UPC-A, and Variable Weight Barcodes			Ondersteunt EAN-13, GS1-128, UPC-A en streepjescodes met variabel gewicht		
+Switch			Wisselen		
+Switch to Recommend			Overschakelen op adviseren		
+Switch to SAP requisitions			Overschakelen op SAP-aanvragen		
+Switch to level 1: Recommend			Overschakelen naar niveau 1: adviseren		
+Switch to level 2, create one requisition, check the number in SAP (ME53N), then return to level 1 until UAT sign-off.			Schakel naar niveau 2, maak één aanvraag, controleer het nummer in SAP (ME53N) en ga terug naar niveau 1 tot de UAT is goedgekeurd.		
+Switch to level 2: SAP requisitions			Overschakelen naar niveau 2: SAP-aanvragen		
+Symptom			Symptoom		
+System			Systeem		
+System & Auth			Systeem en inloggen		
+System & Integration Administration			Systeem- en integratiebeheer		
+System Admin			Systeembeheerder		
+System Admin must keep access to Users & Roles (prevents lock-out).			De systeembeheerder moet toegang houden tot Gebruikers en rollen (voorkomt buitensluiten).		
+System of record: event-sourced inventory ledger + projections, master data, org structure, RBAC, audit & transaction logs, tasks			Bronsysteem: voorraadlogboek op gebeurtenissen + projecties, stamgegevens, organisatie, RBAC, audit- en transactielogboeken, taken		
+System showed stock, shelf was empty			Systeem toonde voorraad, schap was leeg		
+System stock:			Voorraad volgens systeem:		
+System transactions			Systeemtransacties		
+TLS / certificate error			TLS- / certificaatfout		
+Tables			Tabellen		
+Tablet			Tablet		
+Takes effect at the user’s next sign-in or token refresh (within an hour).			Gaat in bij de volgende keer inloggen of tokenvernieuwing van de gebruiker (binnen een uur).		
+Tap microphone to count by voice			Tik op de microfoon om met je stem te tellen		
+Target			Doel		
+Target Quantity (Physical Count)			Doelaantal (fysieke telling)		
+Target quantity (SAP)			Doelaantal (SAP)		
+Target quantity (count)			Doelaantal (telling)		
+Targeted AI-prioritized count tasks focusing associate effort on discrepancy-prone SKUs rather than full store shutdowns.			Gerichte teltaken die de aandacht richten op artikelen met kans op verschillen, in plaats van de hele winkel te sluiten.		
+Task not created			Taak niet aangemaakt		
+Task not found, or it belongs to another store.			Taak niet gevonden, of hij hoort bij een andere winkel.		
+Task not found.			Taak niet gevonden.		
+Task sent to the floor			Taak naar de winkelvloer gestuurd		
+Task type			Soort taak		
+Task unavailable			Taak niet beschikbaar		
+Tasks assigned and completed by employee			Toegewezen en afgeronde taken per medewerker		
+Tasks by employee			Taken per medewerker		
+Tasks by type			Taken per soort		
+Team messages			Teamberichten		
+Technical user authorizations and test data			Autorisaties van de technische gebruiker en testgegevens		
+Technical user, log-on method, services activated, authorizations and test data (sections above).			Technische gebruiker, inlogmethode, geactiveerde services, autorisaties en testgegevens (secties hierboven).		
+Telemetry probe incomplete:			Telemetriecontrole onvolledig:		
+Tell SmartStock the user name and password, and the SAP client (MANDT) the user lives in.			Geef SmartStock de gebruikersnaam, het wachtwoord en de SAP-client (MANDT) van de gebruiker.		
+Temperature zone			Temperatuurzone		
+Tenancy & security			Klantscheiding en beveiliging		
+Tenant			Tenant		
+Term			Begrip		
+Test Connection (read-only)			Verbinding testen (alleen lezen)		
+Test Connection button; Onboard SAP wizard			Knop Verbinding testen; wizard SAP aansluiten		
+Test Connection until there are no blockers			Verbinding testen tot er geen blokkades meer zijn		
+Test Shelf Vision			Schapcamera testen		
+Test, DEV/QA and rented SAP systems. The quickest way to connect.			Test-, DEV/QA- en gehuurde SAP-systemen. De snelste manier om te verbinden.		
+That alert is no longer open.			Die melding staat niet meer open.		
+The alert is closed. The reorder engine raises a new one if the item is still below its reorder point on the next run.			De melding is gesloten. Bij de volgende ronde komt er een nieuwe als het artikel nog onder zijn bestelpunt zit.		
+The context feeds have not run for this organisation yet. They run on the context-ingest schedule (see the deployment guide); until then forecasts use no external signals and those signals count as unavailable, which blocks automatic ordering.			De contextbronnen zijn voor deze organisatie nog niet verwerkt. Ze draaien volgens het schema context-ingest (zie de installatiehandleiding); tot dan gebruiken prognoses geen externe signalen en tellen die als niet beschikbaar, wat automatisch bestellen blokkeert.		
+The count matched SmartStock. No adjustment needed.			De telling kwam overeen met SmartStock. Geen correctie nodig.		
+The count was recorded.			De telling is vastgelegd.		
+The difference has been sent to your manager for approval.			Het verschil is ter goedkeuring naar je manager gestuurd.		
+The engine had no recommended quantity for this item.			Het systeem had geen voorgesteld aantal voor dit artikel.		
+The gateway holds the SAP credentials; SmartStock uses an API key or OAuth against the gateway.			De gateway beheert de SAP-inloggegevens; SmartStock gebruikt een API-sleutel of OAuth bij de gateway.		
+The held posting is sent to SAP on the next posting run. Check the figures above first, and say why it is right to release it.			De vastgehouden boeking gaat bij de volgende ronde naar SAP. Controleer eerst de cijfers hierboven en leg uit waarom vrijgeven juist is.		
+The one shop whose sales belong to this store.			De ene webshop waarvan de verkopen bij deze winkel horen.		
+The ordering rules currently configured for your items, and the switches that pause automatic actions.			De bestelregels die nu voor je artikelen gelden en de schakelaars om automatische acties te pauzeren.		
+The ordering rules for each item in one store. Planners and administrators can edit them; everyone else sees them read-only.			De bestelregels per artikel in één winkel. Planners en beheerders kunnen ze aanpassen; anderen kunnen ze alleen lezen.		
+The posting worker sends it on its next run.			Het boekingsproces verzendt het bij de volgende ronde.		
+The posting worker sends it to SAP on its next run.			Het boekingsproces verzendt het bij de volgende ronde naar SAP.		
+The public sandbox is read-only and shared: write checks in Test Connection will fail there, and no requisition can be created.			De openbare sandbox is alleen-lezen en gedeeld: schrijfcontroles bij Verbinding testen mislukken daar en er kan geen aanvraag worden aangemaakt.		
+The reorder alert is reopened so the need is planned again.			De bijbestelmelding is heropend zodat de behoefte opnieuw wordt ingepland.		
+The reorder alert is reopened.			De bijbestelmelding is heropend.		
+The requisition was marked rejected. Raise it again from Procurement once the cause is fixed, then close this item.			De aanvraag is als afgewezen gemarkeerd. Dien haar opnieuw in vanuit Inkoop zodra de oorzaak is verholpen en sluit dan dit item.		
+The selected store has no SAP plant code, so its tasks cannot be matched.			De gekozen winkel heeft geen SAP-vestigingscode, dus de taken kunnen niet worden gekoppeld.		
+The selected store has no SAP plant code, so no shelf map can be matched.			De gekozen winkel heeft geen SAP-vestigingscode, dus er kan geen schapindeling worden gekoppeld.		
+Their reorder alerts are reopened so the need is planned again.			Hun bijbestelmeldingen zijn heropend zodat de behoefte opnieuw wordt ingepland.		
+These SAP material groups have stock but no merchandise category yet, so they are missing from category roll-ups.			Deze SAP-materiaalgroepen hebben voorraad maar nog geen goederengroep en ontbreken daarom in de categorietotalen.		
+They are sent when the connection returns.			Ze worden verzonden zodra de verbinding terug is.		
+This adjusts the stock record in SmartStock only. It does not post a document to SAP.			Dit past alleen de voorraad in SmartStock aan. Er wordt geen document in SAP geboekt.		
+This barcode is already linked to a product.			Deze streepjescode is al aan een product gekoppeld.		
+This case changed while you were reviewing it			Deze zaak is gewijzigd terwijl je hem bekeek		
+This corrects SmartStock's figure. SAP is not changed; SAP stock corrections stay with your SAP stocktake process.			Dit corrigeert het cijfer van SmartStock. SAP verandert niet; voorraadcorrecties in SAP lopen via je SAP-inventarisatie.		
+This device			Dit apparaat		
+This is a large quantity.			Dit is een groot aantal.		
+This is more than SmartStock thinks is in the store.			Dit is meer dan er volgens SmartStock in de winkel ligt.		
+This is more than half of the stock of this item.			Dit is meer dan de helft van de voorraad van dit artikel.		
+This item is not linked to a material, so the count cannot be saved.			Dit artikel is niet aan een materiaal gekoppeld, dus de telling kan niet worden opgeslagen.		
+This screen shows built-in sample figures to illustrate the workflow. It is not connected to your SAP system or live store data yet.			Dit scherm toont ingebouwde voorbeeldcijfers om de werkwijze te laten zien. Het is nog niet verbonden met je SAP-systeem of actuele winkelgegevens.		
+This store			Deze winkel		
+This store has no SAP plant code			Deze winkel heeft geen SAP-vestigingscode		
+This store has no SAP plant code, so its shelf and bin mapping cannot be read.			Deze winkel heeft geen SAP-vestigingscode, dus de koppeling van schap en vak kan niet worden gelezen.		
+This store has no SAP plant code. Tasks and messages are kept per plant; set it under Admin → Stores.			Deze winkel heeft geen SAP-vestigingscode. Taken en berichten worden per vestiging bewaard; stel die in bij Beheer → Winkels.		
+This store has no SAP plant code; bins are kept per plant. Set it under Admin → Stores.			Deze winkel heeft geen SAP-vestigingscode; vakken worden per vestiging bewaard. Stel die in bij Beheer → Winkels.		
+This task is already done			Deze taak is al klaar		
+Thursday			Donderdag		
+Tick each step as you go; progress is kept in this browser. Read-only steps first; the only SAP write is one test requisition at the end.			Vink elke stap af terwijl je bezig bent; de voortgang wordt in deze browser bewaard. Eerst de stappen die alleen lezen; de enige schrijfactie in SAP is één testaanvraag aan het eind.		
+Till system			Kassasysteem		
+Time To First Byte			Tijd tot eerste byte		
+Time zone			Tijdzone		
+Timeouts			Time-outs		
+Timestamp (UTC)			Tijdstip (UTC)		
+Title			Titel		
+To approve			Goed te keuren		
+To bin			Naar vak		
+To count			Te tellen		
+To do			Te doen		
+To shelf			Naar schap		
+Today			Vandaag		
+Today in this store			Vandaag in deze winkel		
+Today's Smart Count List			Slimme tellijst van vandaag		
+Toggle Density			Weergavedichtheid wisselen		
+Toggle voice count mode			Tellen met stem aan/uit		
+Token URL *			Token-URL *		
+Token server refuses the client credentials.			De tokenserver weigert de clientgegevens.		
+Top material groups by daily demand (EUR at cost)			Grootste materiaalgroepen op dagvraag (EUR tegen kostprijs)		
+Top merchandise categories by daily demand (EUR at cost)			Grootste goederengroepen op dagvraag (EUR tegen kostprijs)		
+Topic			Onderwerp		
+Total			Totaal		
+Total Selling Stockout Hours			Totaal aantal uren uitverkocht		
+Track latency, bytes transferred and overall lag — trends are only actionable when they trend down.			Volg latentie, verzonden bytes en totale vertraging — trends zijn pas bruikbaar als ze dalen.		
+Transaction Log			Transactielogboek		
+Transaction Logs			Transactielogboeken		
+Transaction Success & Error Log			Logboek van gelukte en mislukte transacties		
+Transaction Success / Error Summary			Overzicht gelukte / mislukte transacties		
+Transaction outcomes by module			Uitkomsten van transacties per module		
+Transaction outcomes per module — POS, SAP, bin movements, counts, tasks — with error messages.			Uitkomsten van transacties per module — kassa, SAP, verplaatsingen, tellingen, taken — met foutmeldingen.		
+Transactional outbox + idempotency keys			Transactionele outbox + idempotentiesleutels		
+Transactions			Transacties		
+Transfer Cost			Verplaatsingskosten		
+Transfer approved – tasks created			Verplaatsing goedgekeurd – taken aangemaakt		
+Transfer from a store			Verplaatsen vanuit een winkel		
+Transfer in			Inkomende verplaatsing		
+Transfer of stock between a bin and the shelf, or between bins (re-slotting). Logged with who/when/qty.			Verplaatsen van voorraad tussen vak en schap, of tussen vakken. Vastgelegd met wie, wanneer en hoeveel.		
+Transfer out			Uitgaande verplaatsing		
+Transfer ·			Verplaatsing ·		
+Trend window			Trendperiode		
+Troubleshooting			Problemen oplossen		
+Try again			Opnieuw proberen		
+Tuesday			Dinsdag		
+Tune automated reorder thresholds, confidence calibration weights, and approval hierarchies.			Stel drempels voor automatisch bestellen, wegingen van betrouwbaarheid en goedkeuringsniveaus af.		
+Turn on the schedules			De schema's aanzetten		
+Type			Type		
+Type at least 2 characters of a SKU or description.			Typ minstens 2 tekens van een SKU of omschrijving.		
+Typical authorization objects			Gebruikelijke autorisatieobjecten		
+UI, route handlers (/api/*), role-aware navigation, i18n			Gebruikersinterface, routes (/api/*), navigatie per rol, vertalingen		
+Unable to load SAP configuration (admin role required).			SAP-configuratie laden niet mogelijk (beheerdersrol nodig).		
+Unable to probe integration telemetry.			Telemetrie van koppelingen kan niet worden gelezen.		
+Unassigned			Niet toegewezen		
+Unblock			Deblokkeren		
+Unconfirmed posts are never retried			Onbevestigde boekingen worden nooit herhaald		
+Unexplained			Onverklaard		
+Unexplained SAP difference			Onverklaard verschil met SAP		
+Unexplained SAP differences			Onverklaarde verschillen met SAP		
+Unexplained differences			Onverklaarde verschillen		
+Unexplained:			Onverklaard:		
+Unit of Measure			Eenheid		
+Unit price			Stukprijs		
+Unit responsible for selling goods and negotiating sales conditions; owned by one company code.			Eenheid die verkoopt en verkoopvoorwaarden afspreekt; hoort bij één bedrijfsnummer.		
+Unit that negotiates purchasing conditions with vendors. Can be central, local or cross-company.			Eenheid die inkoopvoorwaarden met leveranciers afspreekt. Kan centraal, lokaal of bedrijfsoverstijgend zijn.		
+Unit-Level Inventory Accuracy			Voorraadnauwkeurigheid per stuk		
+Units			Stuks		
+Units counted			Getelde stuks		
+Units counted in the whole store (shelf, back room, displays)			Getelde stuks in de hele winkel (schap, magazijn, displays)		
+Units per scan			Stuks per scan		
+Universal POS Gateway			Universele kassagateway		
+Unknown			Onbekend		
+Unknown (no unit price from SAP)			Onbekend (geen stukprijs uit SAP)		
+Unknown Barcode			Onbekende streepjescode		
+Unknown barcodes scanned on the floor (			Onbekende streepjescodes gescand op de vloer (		
+Unknown item			Onbekend artikel		
+Unknown location			Onbekende locatie		
+Unknown product			Onbekend product		
+Unknown store			Onbekende winkel		
+Unknown unit of measure			Onbekende eenheid		
+Unknown user			Onbekende gebruiker		
+Unmapped identifiers			Niet-gekoppelde identificaties		
+Unpin			Losmaken		
+UoM			Eenheid		
+Updated			Bijgewerkt		
+Urgent requisition			Spoedaanvraag		
+Urgent requisition approved			Spoedaanvraag goedgekeurd		
+Urgent requisition now			Nu spoedaanvraag		
+Urgent requisition sent to SAP			Spoedaanvraag naar SAP verzonden		
+Urgent requisition staged			Spoedaanvraag klaargezet		
+Urgent requisitions			Spoedaanvragen		
+Use Add to create the first one.			Gebruik Toevoegen om de eerste aan te maken.		
+Use a publicly trusted certificate on the Web Dispatcher, or set a custom CA Edge secret (runtime support permitting).			Gebruik een openbaar vertrouwd certificaat op de Web Dispatcher, of stel een Edge-secret met eigen CA in (als de runtime dat ondersteunt).		
+Use only over HTTPS. Prefer OAuth or a certificate for production.			Alleen via HTTPS gebruiken. Voor productie liever OAuth of een certificaat.		
+Use the form above. Inactive means no scheduled job uses it yet.			Gebruik het formulier hierboven. Inactief betekent dat nog geen geplande taak het gebruikt.		
+Use “Fetch sales now” on the connections screen to try it.			Probeer het met “Verkopen nu ophalen” op het koppelingenscherm.		
+Use ↑↓ keys to navigate			Gebruik ↑↓ om te navigeren		
+Used for			Gebruikt voor		
+User			Gebruiker		
+User + system			Gebruiker + systeem		
+User Access & Separation of Duties			Gebruikerstoegang en functiescheiding		
+User Directory			Gebruikerslijst		
+User actions			Acties van gebruikers		
+User may read but not change via this service, or a proxy strips the X-CSRF-Token header / cookies.			De gebruiker mag via deze service lezen maar niet wijzigen, of een proxy verwijdert de X-CSRF-Token-header / cookies.		
+Users & Access			Gebruikers en toegang		
+Users & Roles			Gebruikers en rollen		
+Users, roles, org structure, master data and all configuration.			Gebruikers, rollen, organisatie, stamgegevens en alle instellingen.		
+Usual daily sales × price			Gebruikelijke dagverkoop × prijs		
+VERIFY_INVENTORY task assigned to Floor Staff			Taak VERIFY_INVENTORY toegewezen aan winkelmedewerker		
+VPN / private network only			Alleen VPN / privénetwerk		
+Valid from			Geldig vanaf		
+Validate step by step			Stap voor stap controleren		
+Validation progress:			Voortgang van de controle:		
+Value			Waarde		
+Value Simulator			Waardesimulator		
+Value of unexplained units:			Waarde van onverklaarde stuks:		
+Variance %			Verschil %		
+Variance qty			Verschil in aantal		
+Variance value at cost (EUR)			Waarde van verschil tegen kostprijs (EUR)		
+Velocity analysis predicts stockout in 3h 12m. Confidence drops to 61% due to count age. Exception generated.			De verkoopsnelheid voorspelt uitverkoop over 3u 12m. De betrouwbaarheid daalt naar 61% doordat de telling oud is. Uitzondering aangemaakt.		
+Vendor delivery (90 days)			Levering door leveranciers (90 dagen)		
+Vendor delivery, last 90 days			Levering door leveranciers, laatste 90 dagen		
+Vendor requisition			Aanvraag bij leverancier		
+Verify stock of			Controleer de voorraad van		
+Verify stock on the shelf			Controleer de voorraad op het schap		
+Via FEFO dynamic pricing			Via dynamische FEFO-prijzen		
+View Ledger			Logboek bekijken		
+View POS Gateway			Kassagateway bekijken		
+View authorization matrix →			Autorisatiematrix bekijken →		
+Vision Shelf Health			Schapcontrole met camera		
+Vision Shelf Scanner			Schapscanner met camera		
+Voice Match Confirmed			Stemherkenning bevestigd		
+Voice recognition not supported on this browser/device			Stemherkenning wordt door deze browser of dit apparaat niet ondersteund		
+Waiting			Wachten		
+Waiting for a manager			Wacht op een manager		
+Waiting for you			Wacht op jou		
+Warehouse			Magazijn		
+Warehouse Number			Magazijnnummer		
+Warehouse management			Magazijnbeheer		
+Warehouses			Magazijnen		
+Warning			Waarschuwing		
+Warning emails			Waarschuwingsmails		
+Waste and empty shelves			Derving en lege schappen		
+Watermark			Watermerk		
+We will email you a secure link to reset your password.			We sturen je een beveiligde link om je wachtwoord te herstellen.		
+Weather forecast coverage			Dekking van de weersverwachting		
+Webhook secret			Webhookgeheim		
+Wednesday			Woensdag		
+What			Wat		
+What is exchanged			Wat wordt uitgewisseld		
+What the SAP team sets up, how SmartStock logs on, what it reads and writes, and how to validate the connection step by step. Written for SAP Basis, security and the SmartStock administrator.			Wat het SAP-team instelt, hoe SmartStock inlogt, wat het leest en schrijft en hoe je de verbinding stap voor stap controleert. Voor SAP Basis, beveiliging en de SmartStock-beheerder.		
+What you checked or did (required)			Wat je hebt gecontroleerd of gedaan (verplicht)		
+When			Wanneer		
+When (UTC)			Wanneer (UTC)		
+Which company code, sales and purchasing organisation each store plant belongs to, and which site supplies it.			Bij welk bedrijfsnummer en welke verkoop- en inkooporganisatie elke winkelvestiging hoort, en welke locatie haar bevoorraadt.		
+Who			Wie		
+Who did which transaction, in which module, and when — filterable and exportable.			Wie welke transactie deed, in welke module en wanneer — te filteren en te exporteren.		
+Who/what/when + success/error per module			Wie/wat/wanneer + gelukt/fout per module		
+Who/what/when evidence for SOC2, GDPR Art. 30 and internal audit.			Bewijs van wie/wat/wanneer voor SOC2, AVG art. 30 en interne audit.		
+Why			Waarom		
+Why is this not a real exception?			Waarom is dit geen echte uitzondering?		
+Why this priority?			Waarom deze prioriteit?		
+Windows PC / laptop			Windows-pc / laptop		
+With a difference			Met een verschil		
+Work Email			Zakelijk e-mailadres		
+Work them in the Actions inbox			Verwerk ze in de actielijst		
+Working…			Bezig…		
+Write off expired stock			Verlopen voorraad afboeken		
+Write-off Value			Waarde van afboekingen		
+Writes only purchase requisitions			Schrijft alleen inkoopaanvragen		
+Writes to SAP			Schrijft naar SAP		
+Written confirmation (required for activation)			Schriftelijke bevestiging (nodig om te activeren)		
+Written off (30 days)			Afgeboekt (30 dagen)		
+Wrong user/password, expired OAuth secret, wrong SAP client.			Verkeerde gebruiker/wachtwoord, verlopen OAuth-geheim, verkeerde SAP-client.		
+X.509 client certificate			X.509-clientcertificaat		
+Yes			Ja		
+You			Jij		
+You can compare options. Acting on them needs a planner, buyer or manager role.			Je kunt opties vergelijken. Ernaar handelen vereist de rol planner, inkoper of manager.		
+You can view replenishment. Staging requisitions needs a planner, buyer or manager role.			Je kunt bijbestellen bekijken. Aanvragen klaarzetten vereist de rol planner, inkoper of manager.		
+You cannot change your own role.			Je kunt je eigen rol niet wijzigen.		
+Your account has no store assigned yet, so no count list is available.			Aan je account is nog geen winkel toegewezen, dus er is geen tellijst.		
+Your account is not assigned to a store yet			Je account is nog niet aan een winkel toegewezen		
+Your account is not assigned to a tenant			Je account is niet aan een tenant toegewezen		
+Your account is not assigned to a tenant or store yet. Ask an administrator to provision it, then sign in again.			Je account is nog niet aan een tenant of winkel toegewezen. Vraag een beheerder dit te doen en log daarna opnieuw in.		
+Your role and store access are assigned by your SmartStock administrator after registration.			Je rol en winkeltoegang worden na registratie door je SmartStock-beheerder toegewezen.		
+Your role does not have access to this module.			Je rol heeft geen toegang tot deze module.		
+Your stores			Jouw winkels		
+Zero Actions in this Queue			Geen acties in deze wachtrij		
+Zone			Zone		
+a colleague			een collega		
+a planner can add one.			een planner kan er een toevoegen.		
+accepted by SAP			geaccepteerd door SAP		
+active users			actieve gebruikers		
+adapter.healthCheck() latency is not stored in erp_configurations; only the check timestamp is persisted			de latentie van adapter.healthCheck() wordt niet in erp_configurations opgeslagen; alleen het tijdstip van de controle		
+after sending. A manager approves; pick and receive tasks go to both stores. The stock transport is booked in SAP by your SAP team (not posted automatically).			na verzending. Een manager keurt goed; pick- en ontvangsttaken gaan naar beide winkels. Het transport wordt door je SAP-team in SAP geboekt (niet automatisch).		
+another store			een andere winkel		
+another user			een andere gebruiker		
+approved, not yet in SAP			goedgekeurd, nog niet in SAP		
+at Physical-Store Velocity.			op de snelheid van een fysieke winkel.		
+at risk ·			met risico ·		
+attempts ·			pogingen ·		
+base units			basiseenheden		
+based on projected demand velocity. Specify your adjusted approved quantity:			op basis van de verwachte vraag. Geef je aangepaste goedgekeurde aantal op:		
+by the admin-only			door de alleen voor beheerders beschikbare		
+can spare			kan missen		
+case update			zaak bijgewerkt		
+closed ·			gesloten ·		
+comparison records. Choose a store to narrow the view.			vergelijkingsregels. Kies een winkel om te beperken.		
+count(s) to approve			telling(en) goed te keuren		
+d overdue			d te laat		
+days left			dagen over		
+days ·			dagen ·		
+estimated exposure			geschatte blootstelling		
+events today			gebeurtenissen vandaag		
+expires today			verloopt vandaag		
+feeds healthy			feeds gezond		
+first 10 SKUs			eerste 10 SKU's		
+function. Secrets are write-only and never shown again.			functie. Geheimen kunnen alleen geschreven worden en worden nooit meer getoond.		
+have no stock in SAP.			hebben geen voorraad in SAP.		
+in SmartStock · sells			in SmartStock · verkoopt		
+invalid metrics payload			ongeldige meetgegevens		
+invite pending			uitnodiging in afwachting		
+items SmartStock already tracks are left alone.			artikelen die SmartStock al volgt, blijven ongemoeid.		
+items from SAP;			artikelen uit SAP;		
+items will get SAP&apos;s stock as their starting figure.			artikelen krijgen de SAP-voorraad als beginstand.		
+last movement			laatste beweging		
+lateness unknown			vertraging onbekend		
+left ·			over ·		
+low confidence ·			lage betrouwbaarheid ·		
+merchandise categories			goederengroepen		
+no contract price			geen contractprijs		
+no detail recorded			geen details vastgelegd		
+no due date			geen einddatum		
+no price			geen prijs		
+no sale in 14 days			geen verkoop in 14 dagen		
+no sales rate			geen verkoopsnelheid		
+no vendor			geen leverancier		
+not in SmartStock&apos;s material master and were not compared (for example			niet in de materiaalstam van SmartStock en niet vergeleken (bijvoorbeeld		
+not scored			niet gescoord		
+on shelf			op schap		
+on time			op tijd		
+open action			openstaande actie		
+open actions			openstaande acties		
+order(s) to approve			bestelling(en) goed te keuren		
+out of stock			uitverkocht		
+overall app latency			totale vertraging van de app		
+perceived responsiveness			ervaren snelheid		
+pos_feed_health has no rows for this tenant. Registers, last-sale time and sequence gaps are only reported once a POS connector publishes feed health.			pos_feed_health heeft geen rijen voor deze tenant. Kassa's, laatste verkooptijd en gaten in de reeks worden pas gemeld als een koppeling de feedstatus doorgeeft.		
+products, suppliers, stock, batches, goods receipts and open purchase orders.			producten, leveranciers, voorraad, batches, goederenontvangsten en openstaande inkooporders.		
+raised in SAP			ingevoerd in SAP		
+raised ·			ingevoerd ·		
+refused. Tap to review.			geweigerd. Tik om te bekijken.		
+rejected transactions in 24h			afgewezen transacties in 24 uur		
+rows; the export has all of them.			regels; de export bevat ze allemaal.		
+saved action			bewaarde actie		
+sent to SAP			verzonden naar SAP		
+services · run			services · voer uit		
+since the last SAP stock snapshot (SAP has no POS postings for this store)			sinds de laatste SAP-voorraadmomentopname (SAP heeft geen kassaboekingen voor deze winkel)		
+since this list was loaded.			sinds deze lijst geladen is.		
+sold,			verkocht,		
+store plants			winkelvestigingen		
+telemetry source:			bron van telemetrie:		
+the primary vendor			de hoofdleverancier		
+the vendor			de leverancier		
+units are in transit to the store. They are in neither SAP's available stock nor SmartStock's, so they explain nothing here.			stuks zijn onderweg naar de winkel. Ze staan niet in de beschikbare voorraad van SAP of SmartStock en verklaren hier dus niets.		
+until refresh			tot vernieuwen		
+upper tail drives UX			de bovenste staart bepaalt de gebruikerservaring		
+users ·			gebruikers ·		
+waiting for approval			wachten op goedkeuring		
+were already tracked and not touched.			werden al gevolgd en zijn niet aangeraakt.		
+without a price are not in the value.			zonder prijs zitten niet in de waarde.		
+without a price)			zonder prijs)		
+yet. Settings are created when an item gets a stock baseline;			nog. Instellingen worden aangemaakt wanneer een artikel een beginvoorraad krijgt;		
+you can add one with “Add item”.			je kunt er een toevoegen met “Artikel toevoegen”.		
+© 2026 SmartStock LiveRetail. Enterprise Inventory Intelligence & ERP Synchronicity.			© 2026 SmartStock LiveRetail. Voorraadinzicht en ERP-synchronisatie.		
+· Approved requisitions are created as purchase requisitions in SAP.			· Goedgekeurde aanvragen worden als inkoopaanvraag in SAP aangemaakt.		
+· Confidence:			· Betrouwbaarheid:		
+· RTL			· RTL		
+· Sellable:			· Verkoopbaar:		
+· SmartStock recommends. A buyer raises approved requisitions in SAP and marks them Raised in SAP. Nothing is written to SAP.			· SmartStock adviseert. Een inkoper voert goedgekeurde aanvragen in SAP in en markeert ze. Er wordt niets naar SAP geschreven.		
+· can spare			· kan missen		
+· counted			· geteld		
+· direction			· richting		
+· due			· uiterlijk		
+· errors 24h:			· fouten 24 u:		
+· ordered			· besteld		
+· quarantined			· in quarantaine		
+· replenishment across your stores			· bijbestellen over je winkels		
+· shelf			· schap		
+· source			· bron		
+× the usual time between sales (and at least a day). Ask the floor to check the shelf; a count fixes the stock if it is not there.			× de normale tijd tussen verkopen (en minstens een dag). Laat het schap controleren; een telling herstelt de voorraad als het artikel er niet ligt.		
+Σ hours where estimated_on_hand = 0 during active store trading hours with positive demand forecast			Σ uren waarin estimated_on_hand = 0 tijdens openingstijden bij verwachte vraag		
+“+n?” = items without a SAP standard price, not in the value.			“+n?” = artikelen zonder SAP-standaardprijs, niet in de waarde.		
+“No usable CSRF token”			“Geen bruikbaar CSRF-token”		
+“OData V4” blocker			Blokkade “OData V4”		
+“SAP OAuth failed: 400/401”			“SAP OAuth mislukt: 400/401”		
+•••••••••••• (saved, write-only)			•••••••••••• (opgeslagen, alleen schrijven)		
+€4,200/store protected monthly			€ 4.200 per winkel per maand beschermd		
+→ Add Service, system alias LOCAL. S/4HANA Cloud: a Communication Arrangement per scenario (check the scenario ID in your release). Verify each with			→ Add Service, systeemalias LOCAL. S/4HANA Cloud: een Communication Arrangement per scenario (controleer het scenario-ID in je release). Controleer elk met		
+→ Realtime to UI → reorder engine →			→ Realtime naar de interface → bijbestelmotor →		
+→ SAP S/4HANA. Every step writes to			→ SAP S/4HANA. Elke stap schrijft naar		
+→ projection worker →			→ projectieproces →		
+↵ to select			↵ om te kiezen		
+● All Systems Nominal			● Alle systemen werken		
+⚠ Variance from SAP			⚠ Verschil met SAP		
+✓ yes			✓ ja		
+✕ no			✕ nee		
+(SLA {0} min)			(SLA {0} min)		
+(about €{0})			(ongeveer € {0})		
+(plant {0})			(vestiging {0})		
+({0} new case{1})			({0} nieuwe zaak/zaken{1})		
+({0} queue)			({0} in wachtrij)		
++ {0} unpriced			+ {0} zonder prijs		
+, {0} failed			, {0} mislukt		
+, {0} rejected			, {0} afgewezen		
+Access for {0}			Toegang voor {0}		
+Alerts wait a median {0} hours before a requisition is raised.			Meldingen wachten mediaan {0} uur voordat er een aanvraag komt.		
+All {0} store{1} you can see · live figures			Alle {0} winkel{1} die je kunt zien · actuele cijfers		
+Amsterdam Central is projected to stock out in {0}h at current velocity.			Amsterdam Centraal is naar verwachting over {0} u uitverkocht bij de huidige snelheid.		
+Approves {0} as urgent, outside the daily batch. In level 2 it is sent to SAP now as a purchase requisition; in level 1 you raise it in SAP. It is recorded against your name.			Keurt {0} goed als spoed, buiten de dagelijkse batch. Op niveau 2 gaat het nu als inkoopaanvraag naar SAP; op niveau 1 voer je het zelf in. Het wordt op jouw naam vastgelegd.		
+Assigned to {0}			Toegewezen aan {0}		
+Background checks have not run since {0}. Scheduled work may have stopped.			Achtergrondcontroles hebben niet gedraaid sinds {0}. Gepland werk is mogelijk gestopt.		
+Bins ({0})			Vakken ({0})		
+Case opened: {0}			Zaak geopend: {0}		
+Changed {0}{1}.			{0}{1} gewijzigd.		
+Changed: {0}			Gewijzigd: {0}		
+Compared {0} materials with SAP			{0} materialen met SAP vergeleken		
+Confidence {0}% on €{1} stock with {2}h stockout horizon yields €{3} expected information value.			Betrouwbaarheid {0}% op € {1} voorraad met uitverkoop binnen {2} u geeft € {3} verwachte informatiewaarde.		
+Confirm the shelf quantity ({0})			Bevestig de schapvoorraad ({0})		
+Could not look up {0}: {1}			Kon {0} niet opzoeken: {1}		
+Could not match "{0}" to any item. Speak description + quantity.			"{0}" hoort bij geen artikel. Spreek omschrijving + aantal in.		
+Count not saved: {0}			Telling niet opgeslagen: {0}		
+Count recorded ({0} units)			Telling vastgelegd ({0} stuks)		
+Counted quantity for {0}			Geteld aantal voor {0}		
+Counted {0}			{0} geteld		
+Create this transfer in SAP: {0} units of {1} to store {2}. SmartStock does not post stock transport orders.			Maak deze verplaatsing in SAP aan: {0} stuks {1} naar winkel {2}. SmartStock boekt geen verplaatsingsorders.		
+DUE IN {0}			OVER {0}		
+Delete {0}			{0} verwijderen		
+Delete {0}?			{0} verwijderen?		
+Done by {0}{1}			Gedaan door {0}{1}		
+Due in {0}			Over {0}		
+Edit {0}			{0} bewerken		
+Events ({0}{1})			Gebeurtenissen ({0}{1})		
+Export {0}			{0} exporteren		
+Forecasts run {0} by {1} on average{2}.			Prognoses liggen gemiddeld {0} met {1}{2}.		
+Ignore {0}? Its parked transactions stay unapplied.			{0} negeren? De geparkeerde transacties worden niet verwerkt.		
+Large difference: {0} units{1}. Have it counted again before approving, unless you know why.			Groot verschil: {0} stuks{1}. Laat opnieuw tellen voordat je goedkeurt, tenzij je weet waarom.		
+Last comparison {0}			Laatste vergelijking {0}		
+Last event: {0}			Laatste gebeurtenis: {0}		
+Let sales from {0} change stock?			Verkopen van {0} de voorraad laten wijzigen?		
+Load {0} items			{0} artikelen laden		
+Mark step {0} done			Stap {0} afvinken		
+Not an email address: {0}			Geen e-mailadres: {0}		
+Not reported: {0}			Niet gemeld: {0}		
+Only {0} of {1} reorder alerts in 30 days became a requisition or transfer.			Slechts {0} van {1} bijbestelmeldingen in 30 dagen werd een aanvraag of verplaatsing.		
+Open alerts ({0})			Openstaande meldingen ({0})		
+Order quantity for {0}			Bestelaantal voor {0}		
+PLANT {0}			VESTIGING {0}		
+Pause {0}			{0} pauzeren		
+Preflight {0} (readiness {1}/100) using {2}.{3}			Voorcontrole {0} (gereedheid {1}/100) met {2}.{3}		
+Preflight {0} (score {1}/100){2} See the SAP connection guide → Troubleshooting.			Voorcontrole {0} (score {1}/100){2} Zie de handleiding SAP-verbinding → Problemen oplossen.		
+Products ({0})			Producten ({0})		
+Quantity for {0}			Aantal voor {0}		
+Reduce by {0}% ({1} may not sell)			Prijs {0}% omlaag ({1} raakt mogelijk niet verkocht)		
+Refill {0}			{0} bijvullen		
+Reject {0} requisition{1}			{0} aanvraag/aanvragen afwijzen{1}		
+Release {0} to SAP			{0} vrijgeven naar SAP		
+Requisitions awaiting approval ({0})			Aanvragen ter goedkeuring ({0})		
+Resolved: {0} transaction{1} applied			Opgelost: {0} transactie{1} verwerkt		
+Role {0} lacks count.approve permission			Rol {0} heeft geen recht count.approve		
+SAP batch: {0}			SAP-batch: {0}		
+SAP comparison: {0}			SAP-vergelijking: {0}		
+SAP requisition {0}			SAP-aanvraag {0}		
+Select {0}			{0} selecteren		
+Sheet{0}			Blad{0}		
+Showing {0}–{1} of {2}			{0}–{1} van {2} getoond		
+SmartStock expected {0}. Sent to the Actions inbox for approval.			SmartStock verwachtte {0}. Ter goedkeuring naar de actielijst gestuurd.		
+SmartStock stock changed by {0} units.			De voorraad in SmartStock is met {0} stuks gewijzigd.		
+SmartStock {0} · SAP {1} · unexplained {2}			SmartStock {0} · SAP {1} · onverklaard {2}		
+Source store would fall below minimum safety stock ({0} DOS floor)			De bronwinkel zou onder de minimale veiligheidsvoorraad komen (ondergrens {0} dagen)		
+Status: {0}			Status: {0}		
+Status: {0}.			Status: {0}.		
+Store {0}			Winkel {0}		
+This is worth about €{0}.			Dit is ongeveer € {0} waard.		
+Toggle table row density (Currently: {0})			Rijdichtheid van de tabel wisselen (nu: {0})		
+Unassigned{0}			Niet toegewezen{0}		
+Voice error: {0}			Spraakfout: {0}		
+avg {0} B/page			gem. {0} B/pagina		
+last sale {0}			laatste verkoop {0}		
+of {0} items tracked			van {0} artikelen gevolgd		
+since SAP's last POS posting, {0}			sinds de laatste kassaboeking in SAP, {0}		
+transfer from {0}			verplaatsing van {0}		
+{0} Active {1}			{0} Actief {1}		
+{0} action{1} saved on this device.			{0} actie{1} op dit apparaat bewaard.		
+{0} added with the standard settings.			{0} toegevoegd met de standaardinstellingen.		
+{0} applied, some still waiting			{0} verwerkt, sommige wachten nog		
+{0} awaiting approval			{0} wacht(en) op goedkeuring		
+{0} below reorder point · {1} items tracked			{0} onder bestelpunt · {1} artikelen gevolgd		
+{0} created, {1} failed			{0} aangemaakt, {1} mislukt		
+{0} days late on average			gemiddeld {0} dagen te laat		
+{0} days left			nog {0} dagen		
+{0} delivered {1} on time ({2} deliveries, {3}). Lead times used for reorder points may be too short.			{0} leverde {1} op tijd ({2} leveringen, {3}). De levertijden voor bestelpunten zijn mogelijk te kort.		
+{0} entries · filters: module={1}, outcome={2}, source={3}, user={4}			{0} regels · filters: module={1}, resultaat={2}, bron={3}, gebruiker={4}		
+{0} failed; run it again to retry them.			{0} mislukt; voer opnieuw uit om ze te herhalen.		
+{0} ghost stock			{0} spookvoorraad		
+{0} has {1} item{2} at or below safety stock.			{0} heeft {1} artikel{2} op of onder de veiligheidsvoorraad.		
+{0} is required.			{0} is verplicht.		
+{0} is still used elsewhere; reassign those records first.			{0} wordt elders nog gebruikt; wijs die gegevens eerst opnieuw toe.		
+{0} item{1} without a price			{0} artikel{1} zonder prijs		
+{0} matched, {1} explained, {2} need investigation			{0} gelijk, {1} verklaard, {2} te onderzoeken		
+{0} measured, median			{0} gemeten, mediaan		
+{0} must be a non-negative number with at most {1} decimal places.			{0} moet een niet-negatief getal zijn met hoogstens {1} decimalen.		
+{0} must be a whole number.			{0} moet een geheel getal zijn.		
+{0} must be between {1} and {2}.			{0} moet tussen {1} en {2} liggen.		
+{0} need attention			{0} vragen aandacht		
+{0} of {1} feeds healthy			{0} van {1} feeds gezond		
+{0} of {1} measured forecasts missed accuracy targets; those items fall back to sales-rate planning.			{0} van {1} gemeten prognoses haalden de nauwkeurigheid niet; die artikelen vallen terug op planning op verkoopsnelheid.		
+{0} of {1} not approved			{0} van {1} niet goedgekeurd		
+{0} open alerts · {1} to approve			{0} openstaande meldingen · {1} goed te keuren		
+{0} open in total			{0} open in totaal		
+{0} open suspected-shrink case{1}{2}.			{0} openstaande zaken met vermoeden van derving{1}{2}.		
+{0} requisition{1} rejected by SAP in 30 days.			{0} aanvraag/aanvragen{1} door SAP geweigerd in 30 dagen.		
+{0} sales read ({1}).			{0} verkopen gelezen ({1}).		
+{0} samples in {1}d window. Fixing the highest P95 row first has the biggest hillclimb.			{0} metingen in {1} d. De rij met de hoogste P95 eerst aanpakken levert het meeste op.		
+{0} severity: {1} (+{2})			{0} ernst: {1} (+{2})		
+{0} staged, {1} dismissed			{0} klaargezet, {1} genegeerd		
+{0} step{1} left			nog {0} stap{1}		
+{0} task created			{0} taak aangemaakt		
+{0} transaction(s) failed to apply; see the transaction log.			{0} transactie(s) niet verwerkt; zie het transactielogboek.		
+{0} {1} from {2}, outside the daily batch. {3} Recorded against your name.			{0} {1} van {2}, buiten de dagelijkse batch. {3} Op jouw naam vastgelegd.		
+{0} {1}. Enter the SAP requisition number if you have it; it can be left empty.			{0} {1}. Voer het SAP-aanvraagnummer in als je dat hebt; mag leeg blijven.		
+{0} · blind counts; differences go to a manager for approval			{0} · blinde tellingen; verschillen gaan ter goedkeuring naar een manager		
+{0} · compare a store transfer, a vendor requisition and an emergency order for each reorder alert			{0} · vergelijk per bijbestelmelding een verplaatsing, een aanvraag bij de leverancier en een spoedorder		
+{0} · every stock event behind the live quantities			{0} · elke voorraadgebeurtenis achter de actuele aantallen		
+{0} · items that should be selling but are not, and shelves due a refill from the back room			{0} · artikelen die zouden moeten verkopen maar dat niet doen, en schappen om uit het magazijn bij te vullen		
+{0} · live stock from POS, SAP and floor events			{0} · actuele voorraad uit kassa, SAP en winkelvloer		
+{0} · reorder alerts from the reorder engine and the requisitions raised from them			{0} · bijbestelmeldingen en de aanvragen die eruit zijn gemaakt		
+{0} · shelf locations, back-room bins and moves between them			{0} · schaplocaties, magazijnvakken en verplaatsingen		
+{0} × {1} from {2}. Recorded against your name.			{0} × {1} van {2}. Op jouw naam vastgelegd.		
+{0} — term, abbreviation, SAP code…			{0} — begrip, afkorting, SAP-code…		
+{0}: closing time must be after opening time.			{0}: sluitingstijd moet na openingstijd liggen.		
+{0}: count matches			{0}: telling klopt		
+{0}: deleted			{0}: verwijderd		
+{0}: difference of {1}{2}			{0}: verschil van {1}{2}		
+{0}: fill in both times, or neither if closed.			{0}: vul beide tijden in, of geen van beide als gesloten.		
+{0}: only {1} of {2} SAP comparisons matched in 7 days.			{0}: slechts {1} van {2} SAP-vergelijkingen klopten in 7 dagen.		
+{0}: processed {1}, inserted {2}, updated {3}, failed {4}			{0}: verwerkt {1}, toegevoegd {2}, bijgewerkt {3}, mislukt {4}		
+{0}d ago			{0} d geleden		
+{0}h ago			{0} u geleden		
+{0}m ago			{0} min geleden		
+{0}s ago			{0} s geleden		
+{0}{1} rows · {2}			{0}{1} regels · {2}		
+· due {0}			· uiterlijk {0}		
+· plant {0}			· vestiging {0}		
+· repeats {0}			· herhaalt {0}		
+· suggestion: {0}			· voorstel: {0}		
+· {0} expected			· {0} verwacht		
+· {0}/day at risk			· {0}/dag in gevaar		

@@ -1,5 +1,6 @@
 'use client';
 
+import { translateString } from '@/i18n/runtime';
 import { ReducePrices } from '@/components/domain/ReducePrices';
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
@@ -38,7 +39,7 @@ export default function DesktopFefoPage() {
   // SmartStock does not post stock transport orders: the SAP adapter refuses UB
   // documents, so the transfer is created in SAP by the planner.
   const handleTransfer = (sku: string, targetStoreId: string, qty: number) => {
-    alert(`Create this transfer in SAP:\n${qty} units of ${sku} to store ${targetStoreId}.\nSmartStock does not post stock transport orders.`);
+    alert(translateString(`Create this transfer in SAP:\n${qty} units of ${sku} to store ${targetStoreId}.\nSmartStock does not post stock transport orders.`));
   };
 
   return (

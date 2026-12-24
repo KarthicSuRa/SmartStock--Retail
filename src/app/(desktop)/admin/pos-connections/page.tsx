@@ -3,6 +3,7 @@
 // /src/app/(desktop)/admin/pos-connections/page.tsx
 // SmartStock LiveRetail V2 — POS Connections Directory & Management
 
+import { translateString } from '@/i18n/runtime';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useStoreContext } from '@/hooks/useStoreContext';
@@ -35,7 +36,7 @@ export default function POSConnectionsPage() {
 
   const switchMode = async (conn: POSConnectionItem) => {
     const next = conn.activation_mode === 'LIVE' ? 'SHADOW' : 'LIVE';
-    if (next === 'LIVE' && !window.confirm(`Let sales from ${conn.pos_name} change stock?`)) return;
+    if (next === 'LIVE' && !window.confirm(translateString(`Let sales from ${conn.pos_name} change stock?`))) return;
     const { data, error } = await supabase.from('pos_configurations')
       .update({ activation_mode: next }).eq('id', conn.id).select('id');
     setNote(error?.message ?? (data?.length ? null : 'Only an administrator can change a till connection.'));

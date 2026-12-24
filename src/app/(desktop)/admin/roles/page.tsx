@@ -3,6 +3,7 @@
 // /src/app/(desktop)/admin/roles/page.tsx
 // SmartStock — Roles, authorization matrix (role × module × access level) and user role assignment.
 
+import { translateString } from '@/i18n/runtime';
 import React from 'react';
 import { RotateCcw, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
@@ -63,7 +64,7 @@ function RolesInner() {
   };
 
   const reset = async () => {
-    if (!tenantId || !window.confirm('Reset every role to the standard permissions?')) return;
+    if (!tenantId || !window.confirm(translateString('Reset every role to the standard permissions?'))) return;
     try {
       await resetMatrix(tenantId);
       logActivity({ module: 'users', action: 'Authorization matrix reset to defaults', entity: 'All roles', status: 'success' });
