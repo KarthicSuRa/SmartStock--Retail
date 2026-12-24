@@ -1,11 +1,16 @@
--- Removes everything seed.sql created, and nothing else.
+-- Removes everything seed.sql created, and nothing else. Demo users lose their
+-- membership; delete their sign-ins under Authentication if no longer wanted.
 DO $$
-DECLARE t uuid := 'de300000-0000-4000-8000-000000000001';
+DECLARE
+  t uuid := 'de300000-0000-4000-8000-000000000001';
+  name text;
 BEGIN
-  DELETE FROM inventory_events WHERE tenant_id = t;
-  DELETE FROM inventory_position WHERE tenant_id = t;
-  DELETE FROM material_master WHERE tenant_id = t;
-  DELETE FROM stores WHERE tenant_id = t;
-  DELETE FROM erp_configurations WHERE tenant_id = t;
+  FOREACH name IN ARRAY ARRAY['pos_transactions', 'pos_configurations', 'store_tasks', 'physical_counts', 'workflow_tasks',
+    'operational_cases', 'lead_time_actuals', 'staged_prs', 'reorder_alerts', 'forecast_accuracy', 'sales_velocity',
+    'reorder_config', 'inventory_batches', 'inventory_events', 'inventory_position', 'material_master', 'vendor_master',
+    'stores', 'erp_configurations']
+  LOOP
+    EXECUTE format('DELETE FROM %I WHERE tenant_id = %L', name, t);
+  END LOOP;
   DELETE FROM tenants WHERE id = t;
 END $$;
