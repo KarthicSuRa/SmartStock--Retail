@@ -215,7 +215,7 @@ function MapDialog({ item, stores, tenantId, onCancel, onMapped }: {
         {item.quarantine_type === 'PRODUCT_MAPPING_REQUIRED' && (
           <label className="block text-xs font-semibold">Identifier type
             <select value={idType} onChange={(e) => setIdType(e.target.value)} className="mt-1 w-full px-2 py-2 border border-[#D0D5DD] rounded-lg text-xs bg-white">
-              {['BARCODE', 'SKU', 'VARIANT_ID', 'PLU', 'CATALOG_ID'].map((t) => <option key={t}>{t}</option>)}
+              {['BARCODE', 'SKU', 'VARIANT_ID', 'PLU', 'CATALOG_ID'].map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
         )}

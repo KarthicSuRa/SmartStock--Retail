@@ -224,7 +224,7 @@ export default function BackstorePage() {
           {newBin && (
             <div className="flex flex-wrap gap-2 mb-3">
               <input className={input} placeholder="Bin code, e.g. BS-A-01-02" value={newBin.bin_code} onChange={(e) => setNewBin({ ...newBin, bin_code: e.target.value })} />
-              <select className={input} value={newBin.zone} onChange={(e) => setNewBin({ ...newBin, zone: e.target.value })} aria-label="Zone">{ZONES.map((z) => <option key={z}>{z}</option>)}</select>
+              <select className={input} value={newBin.zone} onChange={(e) => setNewBin({ ...newBin, zone: e.target.value })} aria-label="Zone">{ZONES.map((z) => <option key={z} value={z}>{z}</option>)}</select>
               <input className={input} type="number" min={1} placeholder="Capacity (units)" value={newBin.capacity_units} onChange={(e) => setNewBin({ ...newBin, capacity_units: e.target.value })} />
               <Button size="sm" isLoading={busy} disabled={!newBin.bin_code.trim() || !(Number(newBin.capacity_units) > 0)} onClick={saveBin}>Save</Button>
               <Button size="sm" variant="ghost" onClick={() => setNewBin(null)}>Cancel</Button>

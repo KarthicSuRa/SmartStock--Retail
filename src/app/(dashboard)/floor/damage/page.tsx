@@ -175,7 +175,7 @@ export default function DamageLogPage() {
           </label>
           <label className="text-xs font-semibold text-[#344054]">Reason
             <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 w-full px-2 py-2.5 text-sm border border-[#D0D5DD] rounded-[6px]">
-              {REASONS.map((r) => <option key={r}>{r}</option>)}
+              {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </label>
         </div>
