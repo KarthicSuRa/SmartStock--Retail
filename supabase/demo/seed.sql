@@ -131,7 +131,7 @@ BEGIN
           INSERT INTO reorder_alerts (id, tenant_id, store_id, material_id, alert_type, severity, current_stock, uom, status, generated_at)
           VALUES (alert, t, s.id, mat, 'REPLENISHMENT_NEEDED', 'medium', rop, 'EA', 'executed', now() - (7 * d || ' days')::interval);
           INSERT INTO staged_prs (tenant_id, store_id, material_id, vendor_id, sku, description, qty_requested, qty_rounded, uom, estimated_unit_price, fulfillment_method, status, alert_id, created_at, raised_at, sap_reference)
-          VALUES (t, s.id, mat, ven, p.sku, p.descr, p.daily * 6, p.daily * 6, 'EA', round(p.price * 0.6, 2), 'EXTERNAL_PR', 'raised_in_sap', alert,
+          VALUES (t, s.id, mat, ven, p.sku, p.descr, p.daily * 6, p.daily * 6, 'EA', round(p.price * 0.6, 2), 'EXTERNAL_PR', 'completed', alert,
                   now() - (7 * d || ' days')::interval + interval '3 hours', now() - (7 * d || ' days')::interval + interval '5 hours', 'DEMO-' || p.n || d || k);
           INSERT INTO lead_time_actuals (tenant_id, material_id, vendor_id, store_id, qty_ordered, order_submitted_at, vendor_promised_date, actual_delivery_date, promised_lead_days, actual_lead_days, drift_days, created_at)
           VALUES (t, mat, ven, s.id, p.daily * 6, now() - (7 * d || ' days')::interval, current_date - 7 * d + 2,
@@ -147,6 +147,15 @@ BEGIN
          jsonb_build_object('action', 'MARKDOWN_OR_TRANSFER', 'reason', format('%s units of batch %s expire on %s.', trim_scale(b.remaining_qty), b.batch_number, to_char(b.expiry_date, 'DD Mon')))
     FROM inventory_batches b JOIN material_master m ON m.id = b.material_id
    WHERE b.tenant_id = t AND b.expiry_date <= current_date + 2;
+
+  -- Two deliveries due in each store, to try the receiving screen.
+  INSERT INTO staged_prs (tenant_id, store_id, material_id, vendor_id, sku, description, qty_requested, qty_rounded, uom, estimated_unit_price, fulfillment_method, status, created_at, raised_at, sap_reference)
+  SELECT t, s2.id, m.id, l.vendor, m.sku, m.description, 24, 24, 'EA', round(m.standard_price * 0.6, 2), 'EXTERNAL_PR', 'raised_in_sap',
+         now() - interval '2 days', now() - interval '2 days', 'DEMO-DUE-' || right(m.sku, 4)
+    FROM stores s2
+    CROSS JOIN (VALUES ('DEMO-COFFEE', 'de300000-0000-4000-8000-000000000022'::uuid), ('DEMO-OAT', 'de300000-0000-4000-8000-000000000022'::uuid)) l(sku, vendor)
+    JOIN material_master m ON m.tenant_id = t AND m.sku = l.sku
+   WHERE s2.tenant_id = t;
 
   -- Sales: 30 days of receipts per store.
   FOR s IN SELECT id, sap_plant_code FROM stores WHERE tenant_id = t LOOP

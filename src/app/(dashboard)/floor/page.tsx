@@ -4,6 +4,7 @@
 // SmartStock — Floor staff task list (live workflow_tasks for the active store).
 
 import React, { useEffect, useState } from 'react';
+import { useI18n, LANGUAGES, type LangCode } from '@/lib/i18n';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { Badge } from '@/components/ui/Badge';
@@ -23,6 +24,7 @@ const TASK_TITLE: Record<string, string> = {
 
 export default function FloorTasksPage() {
   const { tenantId, activeStoreId, availableStores } = useStoreContext();
+  const { lang, setLang } = useI18n();
   const { tasks, loading, error, refresh } = useFloorTasks();
   const [firstName, setFirstName] = useState<string | null>(null);
 
@@ -51,8 +53,15 @@ export default function FloorTasksPage() {
         </Button>
       </div>
 
+      <select value={lang} onChange={(e) => setLang(e.target.value as LangCode)} aria-label="Language"
+        className="text-xs border border-[#D0D5DD] rounded-[6px] px-2 py-1.5 bg-white">
+        {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
+      </select>
+
       {tenantId && (
         <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
+          <Link href="/floor/scan" className="bg-[#FFFAEB] border border-[#FEDF89] rounded-[8px] p-3 text-center">Report an empty shelf</Link>
+          <Link href="/floor/receive" className="bg-white border border-[#E4E7EC] rounded-[8px] p-3 text-center">Receive a delivery</Link>
           <Link href="/floor/count" className="bg-white border border-[#E4E7EC] rounded-[8px] p-3 text-center">Daily count list</Link>
           <Link href="/floor/damage" className="bg-white border border-[#E4E7EC] rounded-[8px] p-3 text-center">Write off damaged stock</Link>
         </div>

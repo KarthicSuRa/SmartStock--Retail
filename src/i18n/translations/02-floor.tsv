@@ -1,0 +1,105 @@
+# Shop-floor screens (Dutch; other languages fall back to English)
+Already recorded.			Al geregistreerd.		
+Already reported.			Al gemeld.		
+Arrived			Ontvangen aantal		
+Ask your manager to assign your tenant, role and store, then sign out and back in.			Vraag je leidinggevende om je rol en winkel toe te wijzen en log daarna opnieuw in.		
+Available here			Hier op voorraad		
+Best before (optional)			THT-datum (optioneel)		
+Blind count			Blinde telling		
+Camera unavailable:			Camera niet beschikbaar:		
+Check the quantity, then tap again to write it off.			Controleer het aantal en tik nogmaals om af te boeken.		
+Check what arrived against the order.			Controleer wat er is binnengekomen tegen de bestelling.		
+Confirm Count			Telling bevestigen		
+Confirm undo			Ongedaan maken bevestigen		
+Could not load tasks			Taken konden niet worden geladen		
+Could not load:			Laden mislukt:		
+Could not reach the server; saved on this device and sent automatically.			Server niet bereikbaar; op dit apparaat bewaard en wordt automatisch verzonden.		
+Could not report it. Try again when online.			Melden mislukt. Probeer het opnieuw met verbinding.		
+Count and verification tasks appear here as soon as they are raised.			Tel- en controletaken verschijnen hier zodra ze worden aangemaakt.		
+Count every unit in the store.			Tel elk stuk in de winkel.		
+Count list			Tellijst		
+Count not saved			Telling niet opgeslagen		
+Daily count list			Tellijst van vandaag		
+Damage and write-off			Schade en afboeken		
+Damaged packaging			Verpakking beschadigd		
+Delivery undone. The order is due again.			Ontvangst ongedaan gemaakt. De bestelling staat weer open.		
+Enter Physical Count:			Voer het getelde aantal in:		
+Enter how many arrived.			Voer in hoeveel er zijn binnengekomen.		
+Expired			Over de datum		
+How did the count go?			Hoe ging de telling?		
+Loading daily count list...			Tellijst laden...		
+Loading tasks…			Taken laden…		
+Look up			Opzoeken		
+Most important items first			Belangrijkste artikelen eerst		
+No deliveries are due.			Er worden geen leveringen verwacht.		
+No items need counting today.			Vandaag hoeft er niets geteld te worden.		
+No live stock for this store			Geen voorraadgegevens voor deze winkel		
+No urgent stock checks			Geen dringende controles		
+Not in the material master			Onbekend artikel		
+Not in the product master. Check the SKU.			Onbekend artikel. Controleer het artikelnummer.		
+Note (optional)			Opmerking (optioneel)		
+Nothing yet today.			Vandaag nog niets.		
+Pest damage			Ongedierte		
+Point the camera at a barcode, or type it above			Richt de camera op een streepjescode of typ die hierboven		
+Receive a delivery			Levering ontvangen		
+Received			Ontvangen		
+Received today			Vandaag ontvangen		
+Removes the stock from SmartStock straight away.			Haalt de voorraad direct uit SmartStock.		
+Report an empty shelf			Leeg schap melden		
+Reported. Check the back store.			Gemeld. Kijk in het magazijn.		
+Reported. No stock is expected; your manager is told.			Gemeld. Er is geen voorraad verwacht; je leidinggevende weet het.		
+Reporting…			Melden…		
+Retry camera			Camera opnieuw proberen		
+SAP is connected, so deliveries are booked in SAP.			SAP is gekoppeld, dus leveringen worden in SAP geboekt.		
+SKU or barcode			Artikelnummer of streepjescode		
+Saved entries the server refused			Geweigerde invoer		
+Scan an item			Scan een artikel		
+Scan or type			Scan of typ		
+Shelf empty			Schap leeg		
+Single Scan			Enkele scan		
+Spillage			Gemorst		
+Start Count			Tellen		
+Stock checks			Voorraadcontroles		
+Stock count			Voorraad tellen		
+Supplier unknown			Leverancier onbekend		
+Temperature damage			Temperatuurschade		
+That is not the quantity ordered. Tap again to book it.			Dit is niet het bestelde aantal. Tik nogmaals om te boeken.		
+Theft			Diefstal		
+Type a barcode or SKU			Typ een streepjescode of artikelnummer		
+Undo			Ongedaan maken		
+Write off			Afboeken		
+Write off damaged stock			Beschadigde voorraad afboeken		
+Write-off undone. Stock figures update when SmartStock processes the change.			Afboeking ongedaan gemaakt. De voorraad wordt zo bijgewerkt.		
+Written off today			Vandaag afgeboekt		
+Yes, book it			Ja, boeken		
+Your tasks			Jouw taken		
+no reason			geen reden		
+urgent stock check			dringende controle		
+waiting to be sent.			wacht op verzending.		
+✓ Confirm Count			✓ Telling bevestigen		
+Hello, {0}			Hallo, {0}		
+Received {0} × {1}. Stock figures update within a minute.			{0} × {1} ontvangen. De voorraad wordt binnen een minuut bijgewerkt.		
+Saved on this device: {0} × {1}. It is sent when you are back online.			Op dit apparaat bewaard: {0} × {1}. Wordt verzonden zodra er verbinding is.		
+Unknown barcode {0}			Onbekende streepjescode {0}		
+Write off {0} {1}			{0} {1} afboeken		
+Written off: {0} × {1}. Stock figures update when SmartStock processes the change.			Afgeboekt: {0} × {1}. De voorraad wordt zo bijgewerkt.		
+Yes, write off {0} {1}			Ja, {0} {1} afboeken		
+Not written off: {0}			Niet afgeboekt: {0}		
+Not undone: {0}			Niet ongedaan gemaakt: {0}		
+Refresh			Vernieuwen		
+at {0}			bij {0}		
+Store tasks today (			Winkeltaken vandaag (		
+Replenish shelf			Schap bijvullen		
+Cleaning			Schoonmaken		
+Bin move			Verplaatsen		
+Receiving			Ontvangst		
+Count			Tellen		
+Other			Overig		
+· anyone			· iedereen		
+anyone			iedereen		
+high			hoog		
+medium			middel		
+low			laag		
+Tasks			Taken		
+Counts			Tellingen		
+Scan			Scannen		

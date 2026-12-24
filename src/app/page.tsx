@@ -6,7 +6,10 @@ export const dynamic = 'force-static';
 // src/app/page.tsx
 // SmartStock LiveRetail — Enterprise Landing Page
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
+import { homeRoute } from '@/lib/home-route';
 import Link from 'next/link';
 import {
   ShieldCheck,
@@ -32,6 +35,14 @@ import {
 } from 'lucide-react';
 
 export default function LandingPage() {
+  // Someone already signed in has no use for the sales page.
+  const router = useRouter();
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const meta = data.session?.user?.app_metadata;
+      if (data.session) router.replace(homeRoute(meta?.live_retail_claims?.role ?? meta?.role));
+    });
+  }, [router]);
   // ROI Simulator State
   const [storeCount, setStoreCount] = useState(15);
   const [avgRevenuePerStore, setAvgRevenuePerStore] = useState(3.5); // millions €

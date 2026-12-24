@@ -3,6 +3,7 @@
 'use client';
 
 import React, { useState, lazy, Suspense } from 'react';
+import { ShelfEmptyButton } from '@/components/domain/ShelfEmptyButton';
 import { useRouter } from 'next/navigation';
 import { useRealtimeInventory } from '@/hooks/useRealtimeInventory';
 import { useOfflineQueue } from '@/hooks/useOfflineQueue';
@@ -78,7 +79,7 @@ export default function ScanPage() {
           {lookups.map((r, idx) => {
             const live = stockFor(r.sku);
             return (
-              <div key={`${r.rawBarcode}-${idx}`} className="flex items-center justify-between text-xs">
+              <div key={`${r.rawBarcode}-${idx}`} className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-mono text-slate-700">{r.isUnknown ? `Unknown barcode ${r.rawBarcode}` : r.sku}</span>
                 <span className="text-slate-500">
                   {r.isUnknown
@@ -87,6 +88,7 @@ export default function ScanPage() {
                       ? `${live.current_calculated_stock} ${live.uom} available`
                       : 'No live stock for this store'}
                 </span>
+                {!r.isUnknown && r.sku && <ShelfEmptyButton sku={r.sku} />}
               </div>
             );
           })}
@@ -97,7 +99,7 @@ export default function ScanPage() {
             }}
             className="text-2xs font-semibold text-teal-700 underline"
           >
-            Log damage for a scanned item
+            Write off damaged stock
           </button>
         </div>
       )}

@@ -136,7 +136,7 @@ export function ProductionBarcodeScanner({ mode, onScan, onBatchComplete }: Prop
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <h2 className="text-xs font-bold text-slate-300">
-              {cameraError ? 'Barcode Scanner Console' : 'Live Camera Active'}
+              {cameraError ? 'Scan an item' : 'Live Camera Active'}
             </h2>
           </div>
           <span className="text-2xs font-mono bg-slate-800 text-emerald-400 px-2 py-0.5 rounded border border-slate-700">

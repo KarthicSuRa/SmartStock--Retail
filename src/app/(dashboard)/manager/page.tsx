@@ -4,6 +4,7 @@
 // Manager overview on the phone: live figures for the active store and the
 // health of every store the manager can see.
 
+import { MorningList } from '@/components/domain/MorningList';
 import React from 'react';
 import Link from 'next/link';
 import { useStoreContext } from '@/hooks/useStoreContext';
@@ -37,6 +38,7 @@ export default function ManagerHomePage() {
         <p className="text-xs text-[#667085]">{activeStoreName}</p>
       </div>
       <ErrorBanner error={error} onRetry={refresh} />
+      <MorningList />
       {loading && !data.stores.length ? <Loading /> : (
         <>
           <div className="stat-strip grid grid-cols-2">
