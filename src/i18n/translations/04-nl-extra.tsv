@@ -24,3 +24,18 @@ Cycle count found {0}; SmartStock expected {1}. Approve to adjust by {2}.			Tell
 High-value item - weekly count required			Duur artikel: wekelijks tellen verplicht		
 Reported empty on the shelf, and SmartStock has none either.			Als leeg schap gemeld, en SmartStock heeft ook niets meer.		
 A unique sellable item (one size/colour/pack). Identified internally by SKU and in SAP by material number.			Een uniek verkoopbaar artikel (één maat/kleur/verpakking). Intern herkend aan de SKU en in SAP aan het materiaalnummer.		
+Good morning, {0}			Goedemorgen, {0}		
+Good afternoon, {0}			Goedemiddag, {0}		
+Good evening, {0}			Goedenavond, {0}		
+HIGH			HOOG		
+MEDIUM			GEMIDDELD		
+LOW			LAAG		
+tenant admin			tenantbeheerder		
+system admin			systeembeheerder		
+store manager			winkelmanager		
+regional manager			regiomanager		
+floor staff			winkelmedewerker		
+buyer			inkoper		
+auditor			auditor		
+(you)			(jij)		
+{0} (you)			{0} (jij)		
