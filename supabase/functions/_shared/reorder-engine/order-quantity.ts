@@ -25,3 +25,12 @@ export function packQuantity(qty: number, roundingValue: number, minOrderQty: nu
   const minimum = Number.isFinite(minOrderQty) && minOrderQty > 0 ? up(minOrderQty, step) : 0;
   return Math.max(up(qty, step), minimum);
 }
+
+/** Why a quantity typed by a person cannot be ordered, or null. */
+export function quantityProblem(qty: number, uom: string | null | undefined, roundingValue: number, minOrderQty: number): string | null {
+  if (!Number.isFinite(qty) || qty <= 0) return 'the quantity must be greater than zero';
+  if (wholeUnits(qty, uom) !== qty) return 'enter a whole number of pieces';
+  const allowed = roundingValue > 0 || minOrderQty > 0 ? packQuantity(qty, roundingValue, minOrderQty) : qty;
+  if (allowed === qty) return null;
+  return `order in packs of ${roundingValue > 0 ? roundingValue : 1}${minOrderQty > 0 ? `, at least ${minOrderQty}` : ''} (next possible: ${allowed})`;
+}

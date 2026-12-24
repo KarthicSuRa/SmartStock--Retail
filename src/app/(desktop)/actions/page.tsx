@@ -23,6 +23,9 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ActionImpactModal, ActionImpactData } from '@/components/domain/ActionImpactModal';
 import { SavedViewsSelector } from '@/components/domain/SavedViewsSelector';
 import { UXTelemetry } from '@/lib/telemetry';
+import { CaseOrderStatus } from '@/components/domain/CaseOrderStatus';
+import { countWarning } from '@/lib/decisions';
+import Link from 'next/link';
 import {
   OPEN_CASE_STATUSES, MANAGER_ROLES, invokeFunction, createCountTask, assignCase, closeCase,
   formatDueIn, formatAgo,
@@ -60,6 +63,7 @@ interface PositionRow {
   reserved_qty: number | null;
   in_transit_qty: number | null;
   erp_checkpoint_qty: number | null;
+  checkpoint_watermark: string | null;
   confidence_score: number | null;
 }
 
@@ -192,7 +196,7 @@ export default function ActionsPage() {
         const [posRes, matRes] = await Promise.all([
           supabase
             .from('inventory_position')
-            .select('location_id, material_id, product_name, estimated_on_hand, sellable_qty, reserved_qty, in_transit_qty, erp_checkpoint_qty, confidence_score')
+            .select('location_id, material_id, product_name, estimated_on_hand, sellable_qty, reserved_qty, in_transit_qty, erp_checkpoint_qty, checkpoint_watermark, confidence_score')
             .in('material_id', ids)
             .in('location_id', locationIds.length ? locationIds : ['00000000-0000-0000-0000-000000000000']),
           supabase.from('material_master').select('id, description, category_l1, standard_price').in('id', ids),
@@ -231,7 +235,7 @@ export default function ActionsPage() {
           dueIn: formatDueIn(c.due_at, now),
           confidence: num(pos?.confidence_score) ?? num(c.confidence),
           sellableQty: num(pos?.sellable_qty),
-          sapQty: num(ra.sap_quantity) ?? num(pos?.erp_checkpoint_qty),
+          sapQty: num(ra.sap_quantity) ?? (pos?.checkpoint_watermark ? num(pos.erp_checkpoint_qty) : null),
           expectedQty: num(pos?.estimated_on_hand) ?? num(ra.expected_quantity),
           reservedQty: num(pos?.reserved_qty),
           inTransitQty: num(pos?.in_transit_qty),
@@ -711,6 +715,21 @@ export default function ActionsPage() {
                 <span>Due: <strong className="text-[#D92D20]">{sel.dueIn ?? 'no due date'}</strong></span>
               </div>
             </div>
+
+            {canApproveCount && countWarning(sel.varianceDelta, sel.expectedQty, sel.unitPrice) && (
+              <p role="alert" className="p-3 rounded-[6px] border border-[#FEDF89] bg-[#FFFAEB] text-xs font-semibold text-[#B54708]">
+                {countWarning(sel.varianceDelta, sel.expectedQty, sel.unitPrice)}
+              </p>
+            )}
+            {['STOCKOUT_RISK', 'REPLENISHMENT_REQUIRED'].includes(sel.caseType) && sel.locationId && sel.materialId && (
+              <CaseOrderStatus storeId={sel.locationId} materialId={sel.materialId} />
+            )}
+            {sel.caseType === 'EXPIRY_RISK' && (
+              <p className="flex gap-4 text-xs font-semibold">
+                <Link href="/fefo" className="text-[#14706B] underline">Move to another store</Link>
+                <Link href={`/floor/damage?sku=${encodeURIComponent(sel.sku)}`} className="text-[#14706B] underline">Write off expired stock</Link>
+              </p>
+            )}
 
             {/* ── POSITION ── */}
             <div className="space-y-2">

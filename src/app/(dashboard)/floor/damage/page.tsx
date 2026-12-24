@@ -37,6 +37,12 @@ export default function DamageLogPage() {
   const [undoing, setUndoing] = useState<string | null>(null);
   const [changes, setChanges] = useState(0);
 
+  // Arriving from a scan or a case: the item is already known.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('sku');
+    if (code) setSku(code);
+  }, []);
+
   // Product name for the scanned or typed SKU, so the wrong item is not written off.
   useEffect(() => {
     const code = sku.trim();
