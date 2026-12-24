@@ -32,3 +32,20 @@ jobs:
         with:
           deno-version: v2.x
       - run: npm run test:edge
+
+  database:
+    name: Migrations, access rules and demo data (local Supabase)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase db start
+      - run: supabase test db
+      - name: Demo data loads and can be removed
+        env:
+          DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/demo/seed.sql
+          psql "$DB" -v ON_ERROR_STOP=1 -f supabase/demo/remove.sql

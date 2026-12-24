@@ -14,7 +14,7 @@ import { PageHeader, ErrorBanner, Stat, Card, NoStore, Loading } from '@/compone
 import { useLive, eur, pct, humanize, downloadCsv, CASE_TYPE_LABEL } from '@/lib/live';
 import {
   fetchStoreHealth, fetchReplenishmentPerformance, fetchVendorPerformance, fetchForecastQuality,
-  fetchSapMatchByStore, fetchCaseMix, StoreHealthRow, ReplenishmentPerformance, VendorPerformance,
+  fetchSapMatchByStore, fetchCaseMix, fetchWasteAndGaps, StoreHealthRow, ReplenishmentPerformance, VendorPerformance,
   ForecastQuality, CaseMixRow,
 } from '@/lib/analytics';
 import { RefreshCw, Download, AlertTriangle, CheckCircle2 } from 'lucide-react';
@@ -26,8 +26,9 @@ interface Data {
   vendors: VendorPerformance[];
   forecast: ForecastQuality | null;
   cases: CaseMixRow[];
+  waste: Awaited<ReturnType<typeof fetchWasteAndGaps>>['stores'];
 }
-const EMPTY: Data = { stores: [], sap: new Map(), repl: null, vendors: [], forecast: null, cases: [] };
+const EMPTY: Data = { stores: [], sap: new Map(), repl: null, vendors: [], forecast: null, cases: [], waste: new Map() };
 
 interface Finding { tone: 'critical' | 'warning' | 'good'; text: string; href?: string; link?: string }
 
@@ -68,11 +69,11 @@ function findings(d: Data): Finding[] {
 export default function InsightsPage() {
   const { tenantId } = useStoreContext();
   const { data, loading, error, refresh } = useLive<Data>(async () => {
-    const [stores, sap, repl, vendors, forecast, cases] = await Promise.all([
+    const [stores, sap, repl, vendors, forecast, cases, waste] = await Promise.all([
       fetchStoreHealth(), fetchSapMatchByStore(7), fetchReplenishmentPerformance(30), fetchVendorPerformance(90),
-      fetchForecastQuality(30), fetchCaseMix(30),
+      fetchForecastQuality(30), fetchCaseMix(30), fetchWasteAndGaps(30),
     ]);
-    return { stores, sap, repl, vendors, forecast, cases };
+    return { stores, sap, repl, vendors, forecast, cases, waste: waste.stores };
   }, [], EMPTY, Boolean(tenantId));
 
   const found = useMemo(() => findings(data), [data]);
@@ -198,6 +199,34 @@ export default function InsightsPage() {
               )}
             </Card>
           </div>
+
+          <Card title="Waste and empty shelves">
+            {data.waste.size === 0 ? <p className="text-xs text-[#667085]">No stock positions yet.</p> : (
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-2xs text-[#667085] border-b border-[#EAECF0]">
+                    <th className="py-2 pr-3">Store</th>
+                    <th className="py-2 pr-3 text-right">Written off (30 days)</th>
+                    <th className="py-2 pr-3 text-right">Value</th>
+                    <th className="py-2 text-right">Out of stock now</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.stores.filter((s) => data.waste.has(s.store_id)).map((s) => {
+                    const w = data.waste.get(s.store_id)!;
+                    return (
+                      <tr key={s.store_id} className="border-b border-[#F2F4F7]">
+                        <td className="py-2 pr-3">{s.store_name}</td>
+                        <td className="py-2 pr-3 text-right font-mono">{Math.round(w.units * 100) / 100}</td>
+                        <td className="py-2 pr-3 text-right font-mono">{eur(w.value)}{w.unpriced ? ' +?' : ''}</td>
+                        <td className="py-2 text-right font-mono">{w.empty} of {w.items}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </Card>
 
           <Card title="Forecast quality (30 days)">
             {!forecast?.measured ? (

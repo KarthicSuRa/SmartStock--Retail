@@ -171,8 +171,9 @@ Deno.serve(async (req: Request) => {
             status: "COMPLETED",
             processed_at: new Date().toISOString(),
             last_error: null,
-            // What a write-off really took out, so that undoing it returns no more.
-            ...(removed !== null && ["DAMAGE", "EXPIRY"].includes(String(item.event_type)) ? { applied_delta: removed } : {}),
+            // What really left stock (it never goes below zero): used to undo a
+            // write-off and to work out past stock.
+            ...(removed !== null && ["SALE", "DAMAGE", "EXPIRY", "TRANSFER_OUT"].includes(String(item.event_type)) ? { applied_delta: removed } : {}),
           })
           .eq("id", item.id);
         processed++;

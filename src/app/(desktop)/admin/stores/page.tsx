@@ -32,6 +32,8 @@ interface OpeningStockResult {
 // Per store: a dry-run preview waiting for confirmation, or the result of a real run.
 interface OpeningStockState { busy: boolean; preview?: OpeningStockResult; done?: OpeningStockResult; error?: string }
 
+import { StoreAlertSettings } from '@/components/domain/StoreAlertSettings';
+
 export default function StoreHierarchyPage() {
   const { tenantId, verifiedRole } = useStoreContext();
   const canEdit = Boolean(verifiedRole && ADMINS.has(verifiedRole));
@@ -144,6 +146,8 @@ export default function StoreHierarchyPage() {
           {stores.length === 0 && <div className="op-card bg-white p-6 text-xs text-[#667085]">No stores yet. Stores are created by the SAP master-data sync, or by an administrator below.</div>}
         </div>
       )}
+
+      {canEdit && <StoreAlertSettings stores={stores} />}
 
       <MasterTable title="Stores" table="stores" module="org" canEdit={canEdit} onChanged={data.refresh} orderBy="name"
         columns={[
