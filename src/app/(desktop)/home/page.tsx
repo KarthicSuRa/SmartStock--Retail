@@ -4,6 +4,7 @@
 // Operations home for the active store: what needs attention now, from live
 // cases, stock positions, reconciliation results and integration health.
 
+import { MorningList } from '@/components/domain/MorningList';
 import React from 'react';
 import Link from 'next/link';
 import { useStoreContext } from '@/hooks/useStoreContext';
@@ -87,6 +88,8 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
+      <MorningList />
+
       <PageHeader
         title={`${greeting}${firstName ? `, ${firstName}` : ''}`}
         subtitle={

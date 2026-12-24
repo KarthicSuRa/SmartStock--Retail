@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
-SELECT plan(23);
+SELECT plan(28);
 
 INSERT INTO tenants (id, name) VALUES ('a0000000-0000-4000-8000-000000000001', 'Test');
 INSERT INTO erp_configurations (id, tenant_id, erp_type, erp_name, base_url, auth_method, auth_config)
@@ -95,7 +95,20 @@ SELECT throws_ok($$SELECT receive_delivery('a0000000-0000-4000-8000-0000000000d2
 SELECT is((receive_delivery('a0000000-0000-4000-8000-0000000000d1', 10, current_date + 5) ->> 'short')::numeric, 2::numeric, 'a short delivery is booked');
 SELECT throws_ok($$SELECT receive_delivery('a0000000-0000-4000-8000-0000000000d1', 10)$$, 'P0001', NULL, 'only once');
 RESET ROLE;
-SELECT is((SELECT count(*)::int FROM inventory_events WHERE source_event_id = 'RECEIPT-a0000000-0000-4000-8000-0000000000d1' AND quantity_delta = 10), 1, 'stock event for what arrived');
+SELECT is((SELECT count(*)::int FROM inventory_events WHERE source_event_id = 'RECEIPT-a0000000-0000-4000-8000-0000000000d1-0' AND quantity_delta = 10), 1, 'stock event for what arrived');
+
+-- Undo the delivery, then receive it properly.
+UPDATE projection_queue SET status = 'COMPLETED' WHERE event_id IN (SELECT id FROM inventory_events WHERE reference_id = 'a0000000-0000-4000-8000-0000000000d1');
+CREATE TEMP TABLE rc AS SELECT id FROM inventory_events WHERE source_event_id = 'RECEIPT-a0000000-0000-4000-8000-0000000000d1-0';
+GRANT SELECT ON rc TO authenticated;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.act_as('floor_staff');
+SELECT is((undo_receipt((SELECT id FROM rc)) ->> 'removed')::numeric, 10::numeric, 'a delivery can be undone');
+SELECT throws_ok(format('SELECT undo_receipt(%L)', (SELECT id FROM rc)), 'P0001', NULL, 'only once');
+SELECT is((SELECT status::text FROM staged_prs WHERE id = 'a0000000-0000-4000-8000-0000000000d1'), 'raised_in_sap', 'the order is due again');
+SELECT is((receive_delivery('a0000000-0000-4000-8000-0000000000d1', 12, current_date + 5) ->> 'short')::numeric, 0::numeric, 'and can be received again');
+RESET ROLE;
+SELECT is((SELECT remaining_qty::numeric FROM inventory_batches WHERE batch_number = 'RCV-a0000000' AND store_id = 'a0000000-0000-4000-8000-00000000000a'), 12::numeric, 'the dated batch holds only what was kept');
 
 SELECT * FROM finish();
 ROLLBACK;

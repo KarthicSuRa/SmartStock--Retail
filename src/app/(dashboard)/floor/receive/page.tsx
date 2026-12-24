@@ -7,11 +7,13 @@ import React, { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useStoreContext } from '@/hooks/useStoreContext';
 import { useLive, must, qty } from '@/lib/live';
+import { MANAGER_ROLES, formatAgo } from '@/lib/operations';
 
 interface Due { id: string; sku: string; description: string | null; qty_rounded: number | null; qty_requested: number; uom: string | null; vendor_master: { vendor_name: string } | null }
 
 export default function ReceivePage() {
-  const { activeStoreId, tenantId } = useStoreContext();
+  const { activeStoreId, tenantId, userId, verifiedRole } = useStoreContext();
+  const [undoing, setUndoing] = useState<string | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [expiry, setExpiry] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -27,6 +29,34 @@ export default function ReceivePage() {
       .order('created_at').limit(100)) as unknown as Due[];
     return { here, rows };
   }, [activeStoreId, changes], { here: true, rows: [] as Due[] }, Boolean(tenantId && activeStoreId));
+
+  const received = useLive(async () => {
+    const start = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+    const [events, undone] = await Promise.all([
+      supabase.from('inventory_events').select('id, quantity_delta, business_timestamp, raw_payload, metadata')
+        .eq('location_id', activeStoreId!).eq('event_type', 'GOODS_RECEIPT').eq('source_system', 'PWA').gte('business_timestamp', start)
+        .order('business_timestamp', { ascending: false }).limit(30),
+      supabase.from('inventory_events').select('causation_id')
+        .eq('location_id', activeStoreId!).eq('reference_type', 'RECEIPT_UNDO').gte('business_timestamp', start),
+    ]);
+    const gone = new Set((must(undone) as { causation_id: string }[]).map((u) => u.causation_id));
+    return (must(events) as { id: string; quantity_delta: number; business_timestamp: string; raw_payload: { sku?: string } | null; metadata: { posted_by?: string } | null }[])
+      .map((e) => ({ ...e, undone: gone.has(e.id) }));
+  }, [activeStoreId, changes], [], Boolean(tenantId && activeStoreId));
+
+  // The server decides; this only hides the button where it would refuse.
+  const mayUndo = (e: { business_timestamp: string; metadata: { posted_by?: string } | null }) => {
+    const age = Date.now() - Date.parse(e.business_timestamp);
+    return (e.metadata?.posted_by === userId && age < 15 * 60_000) || (MANAGER_ROLES.has(verifiedRole ?? '') && age < 24 * 3600_000);
+  };
+
+  const undo = async (id: string) => {
+    if (undoing !== id) return setUndoing(id);
+    const { error } = await supabase.rpc('undo_receipt', { p_event_id: id });
+    setUndoing(null);
+    setMessage(error ? { ok: false, text: error.message } : { ok: true, text: 'Delivery undone. The order is due again.' });
+    setChanges((n) => n + 1);
+  };
 
   const receive = async (d: Due) => {
     const ordered = Number(d.qty_rounded ?? d.qty_requested);
@@ -74,6 +104,24 @@ export default function ReceivePage() {
             </button>
           </div>
         ))}
+      {received.data.length > 0 && (
+        <div className="bg-white border border-[#E4E7EC] rounded-[8px] p-3">
+          <h2 className="text-xs font-semibold text-[#667085] mb-1">Received today</h2>
+          <ul className="divide-y divide-[#F2F4F7] text-xs">
+            {received.data.map((e) => (
+              <li key={e.id} className="py-1.5 flex justify-between gap-2">
+                <span className="font-mono">{e.raw_payload?.sku ?? '—'}</span>
+                <span className="flex items-center gap-2 text-[#667085]">
+                  <span className={`font-mono ${e.undone ? 'line-through' : ''}`}>{Number(e.quantity_delta)} · {formatAgo(e.business_timestamp)}</span>
+                  {e.undone ? <span>undone</span> : mayUndo(e) && (
+                    <button onClick={() => undo(e.id)} className="font-semibold text-[#175CD3] px-1.5 py-1">{undoing === e.id ? 'Confirm undo' : 'Undo'}</button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

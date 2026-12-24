@@ -1,5 +1,6 @@
 'use client';
 
+import { ReducePrices } from '@/components/domain/ReducePrices';
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useStoreContext } from '@/hooks/useStoreContext';
@@ -67,6 +68,8 @@ export default function DesktopFefoPage() {
           {fefoItems.length} Batches at Risk
         </div>
       </div>
+
+      <ReducePrices />
 
       {loading && (
         <div className="flex items-center justify-center py-20 text-slate-500 text-sm gap-3 bg-white rounded-xl border border-slate-200 shadow-xs">

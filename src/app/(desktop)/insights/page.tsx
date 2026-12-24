@@ -6,6 +6,8 @@
 // the mix of stock problems. The findings at the top are fixed rules applied
 // to these figures; each one says which figure triggered it.
 
+import { supabase } from '@/lib/supabase';
+import { fetchShelfReports } from '@/lib/store-day-data';
 import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { useStoreContext } from '@/hooks/useStoreContext';
@@ -27,8 +29,9 @@ interface Data {
   forecast: ForecastQuality | null;
   cases: CaseMixRow[];
   waste: Awaited<ReturnType<typeof fetchWasteAndGaps>>['stores'];
+  shelves: { name: string; reports: number; units: number; value: number }[];
 }
-const EMPTY: Data = { stores: [], sap: new Map(), repl: null, vendors: [], forecast: null, cases: [], waste: new Map() };
+const EMPTY: Data = { stores: [], sap: new Map(), repl: null, vendors: [], forecast: null, cases: [], waste: new Map(), shelves: [] };
 
 interface Finding { tone: 'critical' | 'warning' | 'good'; text: string; href?: string; link?: string }
 
@@ -69,11 +72,17 @@ function findings(d: Data): Finding[] {
 export default function InsightsPage() {
   const { tenantId } = useStoreContext();
   const { data, loading, error, refresh } = useLive<Data>(async () => {
-    const [stores, sap, repl, vendors, forecast, cases, waste] = await Promise.all([
+    const [stores, sap, repl, vendors, forecast, cases, waste, shelves, plants] = await Promise.all([
       fetchStoreHealth(), fetchSapMatchByStore(7), fetchReplenishmentPerformance(30), fetchVendorPerformance(90),
-      fetchForecastQuality(30), fetchCaseMix(30), fetchWasteAndGaps(30),
+      fetchForecastQuality(30), fetchCaseMix(30), fetchWasteAndGaps(30), fetchShelfReports(30),
+      supabase.from('stores').select('id, name, sap_plant_code').order('name'),
     ]);
-    return { stores, sap, repl, vendors, forecast, cases, waste: waste.stores };
+    return { stores, sap, repl, vendors, forecast, cases, waste: waste.stores,
+      shelves: ((plants.data ?? []) as { name: string; sap_plant_code: string }[]).flatMap((p) => {
+        const r = shelves.get(p.sap_plant_code);
+        return r ? [{ name: p.name, ...r }] : [];
+      }),
+    };
   }, [], EMPTY, Boolean(tenantId));
 
   const found = useMemo(() => findings(data), [data]);
@@ -225,6 +234,34 @@ export default function InsightsPage() {
                   })}
                 </tbody>
               </table>
+            )}
+          </Card>
+
+          <Card title="Empty shelves reported (30 days)">
+            {data.shelves.length === 0 ? <p className="text-xs text-[#667085]">No empty shelf has been reported.</p> : (
+              <>
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-2xs text-[#667085] border-b border-[#EAECF0]">
+                      <th className="py-2 pr-3">Store</th>
+                      <th className="py-2 pr-3 text-right">Reports</th>
+                      <th className="py-2 pr-3 text-right">Missed sales (units)</th>
+                      <th className="py-2 text-right">At standard price</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.shelves.map((r) => (
+                      <tr key={r.name} className="border-b border-[#F2F4F7]">
+                        <td className="py-2 pr-3">{r.name}</td>
+                        <td className="py-2 pr-3 text-right font-mono">{r.reports}</td>
+                        <td className="py-2 pr-3 text-right font-mono">{Math.round(r.units)}</td>
+                        <td className="py-2 text-right font-mono">{eur(r.value)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="text-2xs text-[#667085] pt-2">A rough estimate: the item’s daily sales for as long as the refill task stayed open, at most two days.</p>
+              </>
             )}
           </Card>
 
