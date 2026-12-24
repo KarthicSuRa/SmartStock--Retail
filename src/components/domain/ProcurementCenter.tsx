@@ -85,9 +85,14 @@ export function ProcurementCenter() {
 
   const refresh = () => { prs.refresh(); batches.refresh(); settings.refresh(); setSelected(new Set()); };
 
+  // Quantities the approver has changed, by requisition.
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+
   const approveSelected = async () => {
     setBusy('approve');
-    const results = await Promise.all(selectedRows.map((p) => procurementAction({ action: 'approve_pr', staged_pr_id: p.id })));
+    const results = await Promise.all(selectedRows.map((p) => procurementAction({
+      action: 'approve_pr', staged_pr_id: p.id, ...(amounts[p.id] ? { qty: Number(amounts[p.id]) } : {}),
+    })));
     setBusy(null);
     const failed = results.filter((r) => r.error);
     if (failed.length) toast({ type: 'error', title: `${failed.length} of ${results.length} not approved`, description: failed[0].error ?? undefined });
@@ -229,7 +234,16 @@ export function ProcurementCenter() {
                       <p className="text-2xs text-[#667085]"><span className="font-mono">{p.sku}</span>{p.urgency_reason ? ` · ${humanize(p.urgency_reason)}` : ''}</p>
                     </td>
                     {scope === 'all' && <td className="py-2 pr-3">{p.stores?.name ?? '—'}</td>}
-                    <td className="py-2 pr-3 text-right font-mono">{qty(p.qty_rounded ?? p.qty_requested, p.uom)}</td>
+                    <td className="py-2 pr-3 text-right font-mono whitespace-nowrap">
+                      {canApprove && tab === 'awaiting' && p.fulfillment_method !== 'STO' ? (
+                        <>
+                          <input type="number" min={0} inputMode="decimal" aria-label={`Quantity for ${p.sku}`}
+                            value={amounts[p.id] ?? String(p.qty_rounded ?? p.qty_requested ?? '')}
+                            onChange={(e) => setAmounts({ ...amounts, [p.id]: e.target.value })}
+                            className="w-20 border border-[#D0D5DD] rounded px-1.5 py-0.5 text-right" /> {p.uom}
+                        </>
+                      ) : qty(p.qty_rounded ?? p.qty_requested, p.uom)}
+                    </td>
                     <td className="py-2 pr-3">
                       {p.fulfillment_method === 'STO'
                         ? <>Transfer · {p.source?.name ?? 'store'}</>

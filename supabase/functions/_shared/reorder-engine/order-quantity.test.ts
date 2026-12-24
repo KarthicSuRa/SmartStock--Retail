@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { packQuantity, wholeUnits } from "./order-quantity.ts";
+import { packQuantity, quantityProblem, wholeUnits } from "./order-quantity.ts";
 
 Deno.test("counted items are suggested in whole pieces", () => {
   assertEquals(wholeUnits(3.26, "EA"), 4);
@@ -19,4 +19,12 @@ Deno.test("orders follow the supplier's pack and minimum", () => {
   assertEquals(packQuantity(1.2, 0.5, 0), 1.5);
   assertEquals(packQuantity(4.3, 0, 0), 5);
   assertEquals(packQuantity(0, 6, 24), 0);
+});
+
+Deno.test('a typed quantity must fit the supplier pack and minimum', () => {
+  assertEquals(quantityProblem(72, 'EA', 6, 6), null);
+  assertEquals(quantityProblem(70, 'EA', 6, 6), 'order in packs of 6, at least 6 (next possible: 72)');
+  assertEquals(quantityProblem(2.5, 'EA', 0, 0), 'enter a whole number of pieces');
+  assertEquals(quantityProblem(0, 'EA', 6, 6), 'the quantity must be greater than zero');
+  assertEquals(quantityProblem(7, 'EA', 0, 0), null);
 });

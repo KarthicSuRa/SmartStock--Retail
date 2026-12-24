@@ -4,7 +4,7 @@
 //   stage_from_alert  { alert_id, qty? }        planner  → staged_prs (BATCH)
 //   request_transfer  { alert_id, source_store_id, qty }
 //                                               planner  → staged_prs (STO)
-//   approve_pr        { staged_pr_id }          manager  → approved (level 2: sent in the SAP batch;
+//   approve_pr        { staged_pr_id, qty? }    manager  → approved, optionally with a new quantity (level 2: sent in the SAP batch;
 //                                                 level 1: a buyer raises it in SAP)
 //   mark_raised       { staged_pr_id, sap_reference? }
 //                                               planner  → raised_in_sap (approved only)
@@ -27,7 +27,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { ProcurementGenerator } from "../_shared/reorder-engine/procurement-generator.ts"
-import { wholeUnits } from "../_shared/reorder-engine/order-quantity.ts"
+import { quantityProblem, wholeUnits } from "../_shared/reorder-engine/order-quantity.ts"
 import { loadPurchasingSettings, approvalNote } from "../_shared/purchasing-mode.ts"
 import { STORE_REFUSAL, canAccessStore,
   requireAuth, authFailureResponse, resolveTenantScope, hasRole, MANAGER_ROLES, PLANNER_ROLES,
@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
       const denied = needs(MANAGER_ROLES, 'approve requisitions')
       if (denied) return denied
       const { data: pr, error } = await supabase
-        .from('staged_prs').select('id, status, alert_id, created_by, fulfillment_method, store_id, source_store_id, sku, description, qty_rounded, uom')
+        .from('staged_prs').select('id, status, alert_id, created_by, fulfillment_method, store_id, source_store_id, material_id, vendor_id, sku, description, qty_rounded, uom')
         .eq('id', body.staged_pr_id ?? '').eq('tenant_id', tenantId).maybeSingle()
       if (error) throw error
       if (!pr) return json({ error: 'Requisition not found' }, 404)
@@ -247,8 +247,20 @@ Deno.serve(async (req) => {
       if (!['staged', 'manager_review'].includes(pr.status)) return json({ error: `This requisition is already ${pr.status}` }, 409)
 
       if (action === 'approve_pr') {
+        // The approver may order more or less than suggested, in the supplier's packs.
+        let changed: number | null = null
+        if (body.qty != null && Number(body.qty) !== Number(pr.qty_rounded)) {
+          changed = Number(body.qty)
+          if (pr.fulfillment_method === 'STO') return json({ error: 'Reject the transfer and request it again with the quantity you want' }, 400)
+          const { data: link, error: linkErr } = await supabase.from('material_vendor_link')
+            .select('min_order_qty, rounding_value').eq('tenant_id', tenantId).eq('material_id', pr.material_id).eq('vendor_id', pr.vendor_id).maybeSingle()
+          if (linkErr) throw linkErr
+          const problem = quantityProblem(changed, pr.uom, Number(link?.rounding_value), Number(link?.min_order_qty))
+          if (problem) return json({ error: `${pr.sku}: ${problem}` }, 400)
+          pr.qty_rounded = changed
+        }
         const { data: updated } = await supabase.from('staged_prs')
-          .update({ status: 'approved', approved_by: userId, approved_at: new Date().toISOString() })
+          .update({ status: 'approved', approved_by: userId, approved_at: new Date().toISOString(), ...(changed != null ? { qty_rounded: changed } : {}) })
           .eq('id', pr.id).in('status', ['staged', 'manager_review']).select('id')
         if (!updated?.length) return json({ error: 'The requisition changed while you were approving it' }, 409)
         if (pr.fulfillment_method === 'STO') {

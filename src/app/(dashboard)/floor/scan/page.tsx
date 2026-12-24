@@ -91,7 +91,10 @@ export default function ScanPage() {
             );
           })}
           <button
-            onClick={() => router.push('/floor/damage')}
+            onClick={() => {
+              const known = lookups.find((r) => !r.isUnknown);
+              router.push(known ? `/floor/damage?sku=${encodeURIComponent(known.sku ?? '')}` : '/floor/damage');
+            }}
             className="text-2xs font-semibold text-teal-700 underline"
           >
             Log damage for a scanned item

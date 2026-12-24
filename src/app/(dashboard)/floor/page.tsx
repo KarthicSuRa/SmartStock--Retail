@@ -42,7 +42,7 @@ export default function FloorTasksPage() {
         <div>
           <h1 className="text-lg font-bold text-[#101828]">{firstName ? `Hello, ${firstName}` : 'Your tasks'}</h1>
           <p className="text-xs text-[#667085]">
-            <strong className="text-[#101828] font-semibold">{tasks.length} open stock check{tasks.length === 1 ? '' : 's'}</strong>
+            <strong className="text-[#101828] font-semibold">{tasks.length} urgent stock check{tasks.length === 1 ? '' : 's'}</strong>
             {storeName ? ` at ${storeName}` : ''}
           </p>
         </div>
@@ -50,6 +50,13 @@ export default function FloorTasksPage() {
           Refresh
         </Button>
       </div>
+
+      {tenantId && (
+        <div className="grid grid-cols-2 gap-2 text-xs font-semibold">
+          <Link href="/floor/count" className="bg-white border border-[#E4E7EC] rounded-[8px] p-3 text-center">Daily count list</Link>
+          <Link href="/floor/damage" className="bg-white border border-[#E4E7EC] rounded-[8px] p-3 text-center">Write off damaged stock</Link>
+        </div>
+      )}
 
       {tenantId && <FloorStoreTasks />}
 
@@ -65,7 +72,7 @@ export default function FloorTasksPage() {
         ) : error ? (
           <EmptyState title="Could not load tasks" description={error} actionLabel="Try again" onAction={refresh} />
         ) : tasks.length === 0 ? (
-          <EmptyState title="No open stock checks" description="Count and verification tasks appear here as soon as they are raised." isSuccess />
+          <EmptyState title="No urgent stock checks" description="Count and verification tasks appear here as soon as they are raised." isSuccess />
         ) : (
           tasks.map((task) => {
             const due = formatDueIn(task.due_at, now);
