@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
-SELECT plan(13);
+SELECT plan(15);
 
 INSERT INTO tenants (id, name) VALUES ('a0000000-0000-4000-8000-000000000001', 'Test');
 INSERT INTO erp_configurations (id, tenant_id, erp_type, erp_name, base_url, auth_method, auth_config)
@@ -68,6 +68,15 @@ SELECT is((undo_write_off((SELECT mine FROM w)) ->> 'returned')::numeric, 1::num
 SELECT throws_ok(format('SELECT undo_write_off(%L)', (SELECT mine FROM w)), 'P0001', NULL, 'only once');
 SELECT is((SELECT count(*)::int FROM alert_settings), 0, 'floor staff cannot read recipients');
 SELECT throws_ok($$INSERT INTO alert_settings (tenant_id) VALUES ('a0000000-0000-4000-8000-000000000001')$$, '42501', NULL, 'nor add them');
+
+-- Removing a person keeps their work.
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '', true);
+INSERT INTO auth.users (id) VALUES ('a0000000-0000-4000-8000-0000000000f9');
+INSERT INTO physical_counts (tenant_id, store_id, material_id, counted_by, physical_qty, system_qty)
+VALUES ('a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-00000000000b', 'a0000000-0000-4000-8000-0000000000c1', 'a0000000-0000-4000-8000-0000000000f9', 10, 0);
+SELECT lives_ok($$DELETE FROM auth.users WHERE id = 'a0000000-0000-4000-8000-0000000000f9'$$, 'a person with a recorded count can be removed');
+SELECT is((SELECT count(*)::int FROM physical_counts WHERE store_id = 'a0000000-0000-4000-8000-00000000000b' AND counted_by IS NULL), 1, 'their count stays');
 
 SELECT * FROM finish();
 ROLLBACK;
