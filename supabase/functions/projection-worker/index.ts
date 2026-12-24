@@ -146,7 +146,7 @@ Deno.serve(async (req: Request) => {
         }
         if (!materialId) throw new Error("Event has no material and its SKU is not in the material master");
 
-        const outcome = await applyWithRetry(supabase, item, event, materialId, loadMaterial);
+        const { outcome, removed } = await applyWithRetry(supabase, item, event, materialId, loadMaterial);
         if (outcome === "DUPLICATE") duplicates++;
         // Batch depletion (first expiry first out). Runs for DUPLICATE too: the
         // call is idempotent per event id, so it also repairs a crash between
@@ -167,7 +167,13 @@ Deno.serve(async (req: Request) => {
         }
         await supabase
           .from("projection_queue")
-          .update({ status: "COMPLETED", processed_at: new Date().toISOString(), last_error: null })
+          .update({
+            status: "COMPLETED",
+            processed_at: new Date().toISOString(),
+            last_error: null,
+            // What a write-off really took out, so that undoing it returns no more.
+            ...(removed !== null && ["DAMAGE", "EXPIRY"].includes(String(item.event_type)) ? { applied_delta: removed } : {}),
+          })
           .eq("id", item.id);
         processed++;
       } catch (err) {
@@ -255,7 +261,7 @@ async function applyWithRetry(
   event: any,
   materialId: string,
   loadMaterial: (tenantId: string, materialId: string) => Promise<{ sku: string; description: string | null; base_uom: string | null } | null>,
-): Promise<"APPLIED" | "DUPLICATE"> {
+): Promise<{ outcome: "APPLIED" | "DUPLICATE"; removed: number | null }> {
   for (let attempt = 0; attempt < MAX_CONFLICT_RETRIES; attempt++) {
     const { data: pos, error: posErr } = await supabase
       .from("inventory_position")
@@ -315,7 +321,8 @@ async function applyWithRetry(
     // No fallback write: applying the event outside the RPC would bypass the
     // idempotency registry and double-count it when the item is retried.
     if (error) throw new Error(`apply_projection_event_v2 failed: ${error.message}`);
-    if (result === "APPLIED" || result === "DUPLICATE") return result;
+    if (result === "APPLIED") return { outcome: result, removed: current.estimated_on_hand - next.estimated_on_hand };
+    if (result === "DUPLICATE") return { outcome: result, removed: null };
     // CONFLICT: another worker moved the position; loop re-reads it.
   }
   throw new Error(`Position kept changing; gave up after ${MAX_CONFLICT_RETRIES} attempts`);
