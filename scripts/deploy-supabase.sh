@@ -105,6 +105,9 @@ $SUPABASE secrets list --project-ref "$PROJECT_REF" || true
 echo "Make sure ALLOW_MOCK_ERP is NOT set on this project, and that any secret named"
 echo "in erp_configurations.auth_config.client_secret_env exists."
 
+# A deploy can report success and keep old code: compare what is live.
+SUPABASE_CLI="${SUPABASE_CLI:-supabase}" node scripts/check-deployed.mjs "$PROJECT_REF"
+
 cat <<'EOT'
 
 == Done. Next steps

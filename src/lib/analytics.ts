@@ -5,6 +5,7 @@
 // counts; where the data does not exist yet the value is null, never a guess.
 
 import { supabase } from '@/lib/supabase';
+import { wasteByStore, type WasteRow } from './waste';
 import { fetchAllRows, num, OPEN_STATUSES } from '@/lib/live';
 
 export interface StoreHealthRow {
@@ -274,4 +275,27 @@ export async function fetchCaseMix(days = 30): Promise<CaseMixRow[]> {
     by.set(r.case_type, e);
   }
   return [...by.values()].sort((a, b) => b.raised - a.raised);
+}
+
+/** Waste over `days` per store, and items with nothing left right now. */
+export async function fetchWasteAndGaps(days = 30): Promise<{ stores: Map<string, WasteRow & { empty: number; items: number }> }> {
+  const since = new Date(Date.now() - days * 86400_000).toISOString();
+  const [events, undos, materials, positions] = await Promise.all([
+    fetchAllRows<any>((from, to) => supabase.from('inventory_events').select('id, location_id, material_id, quantity_delta')
+      .in('event_type', ['DAMAGE', 'EXPIRY']).gte('business_timestamp', since).order('id').range(from, to) as any, 50_000),
+    fetchAllRows<any>((from, to) => supabase.from('inventory_events').select('reference_id')
+      .eq('reference_type', 'DAMAGE_UNDO').gte('business_timestamp', since).order('id').range(from, to) as any, 50_000),
+    fetchAllRows<any>((from, to) => supabase.from('material_master').select('id, standard_price').order('id').range(from, to) as any, 50_000),
+    fetchAllRows<any>((from, to) => supabase.from('inventory_position').select('location_id, estimated_on_hand').order('location_id').order('material_id').range(from, to) as any, 100_000),
+  ]);
+  const price = new Map<string, number>(materials.flatMap((m) => (m.standard_price == null ? [] : [[m.id, Number(m.standard_price)]])));
+  const waste = wasteByStore(events, new Set(undos.map((u) => u.reference_id)), price);
+  const out = new Map<string, WasteRow & { empty: number; items: number }>();
+  for (const p of positions) {
+    const row = out.get(p.location_id) ?? { ...(waste.get(p.location_id) ?? { units: 0, value: 0, unpriced: 0 }), empty: 0, items: 0 };
+    row.items++;
+    if (Number(p.estimated_on_hand) <= 0) row.empty++;
+    out.set(p.location_id, row);
+  }
+  return { stores: out };
 }
