@@ -15,6 +15,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { STORE_REFUSAL, canAccessStore, requireAuth, resolveTenantScope, authFailureResponse, isAdmin } from "../_shared/security/require-auth.ts";
 import { eventWasRecorded } from "../_shared/pos/held-events.ts";
+import { canApprove, canReject } from "../_shared/approval/rules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -78,30 +79,45 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    if (opCase.status === "RESOLVED" || opCase.status === "APPROVED") {
-      return new Response(
-        JSON.stringify({ error: "Case is already approved or resolved" }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 409 }
-      );
+    const refuse = (error: string) =>
+      new Response(JSON.stringify({ error }), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 409 });
+    if (!(approved ? canApprove(opCase) : canReject(opCase))) {
+      return refuse(`This case is not waiting for approval (it is ${String(opCase.status).replace(/_/g, " ").toLowerCase()})`);
     }
+    const varianceDelta = Number(opCase.recommended_action?.variance_delta ?? opCase.recommended_action?.unexplained_units ?? 0);
+    if (approved && !(Number.isFinite(varianceDelta) && varianceDelta !== 0)) {
+      return refuse("This case has no difference to apply");
+    }
+
+    // Takes the case only if it has not changed since it was read, so that an
+    // approval and a rejection arriving together cannot both act on it.
+    const claim = async (values: Record<string, unknown>) => {
+      const { data, error } = await supabase
+        .from("operational_cases")
+        .update({ ...values, updated_at: new Date().toISOString() })
+        .eq("id", case_id)
+        .eq("tenant_id", scope.tenantId)
+        .eq("status", opCase.status)
+        .eq("updated_at", opCase.updated_at)
+        .select("id");
+      if (error) throw error;
+      return Boolean(data?.length);
+    };
 
     // 2. Handle Rejection
     if (!approved) {
-      await supabase
-        .from("operational_cases")
-        .update({
-          status: "REJECTED",
-          resolution: { rejected_by: approver_id, reason: rejection_reason, rejected_at: new Date().toISOString() },
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", case_id)
-        .eq("tenant_id", scope.tenantId);
+      const rejected = await claim({
+        status: "REJECTED",
+        resolution: { rejected_by: approver_id, reason: rejection_reason, rejected_at: new Date().toISOString() },
+      });
+      if (!rejected) return refuse("The case changed while you were rejecting it");
 
       if (task_id) {
         await supabase
           .from("workflow_tasks")
           .update({ status: "REJECTED", rejection_reason, updated_at: new Date().toISOString() })
           .eq("id", task_id)
+          .eq("operational_case_id", case_id)
           .eq("tenant_id", scope.tenantId);
       }
 
@@ -111,8 +127,8 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // 3. Handle Approval: Extract variance delta
-    const varianceDelta = Number(opCase.recommended_action?.variance_delta ?? opCase.recommended_action?.unexplained_units ?? 0);
+    // 3. Handle Approval: take the case before touching stock.
+    if (!(await claim({ status: "APPROVED" }))) return refuse("The case changed while you were approving it");
 
     // 4. Emit canonical COUNT_ADJUSTMENT event via ingestion-gateway
     const gatewayUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/ingestion-gateway`;
@@ -136,6 +152,11 @@ Deno.serve(async (req: Request) => {
       metadata: { approver_id, original_case_type: opCase.case_type },
     };
 
+    // If the entry is not recorded the case goes back to where it was.
+    const release = () => supabase.from("operational_cases")
+      .update({ status: opCase.status, updated_at: new Date().toISOString() })
+      .eq("id", case_id).eq("tenant_id", scope.tenantId).eq("status", "APPROVED");
+
     const gatewayRes = await fetch(gatewayUrl, {
       method: "POST",
       headers: {
@@ -145,13 +166,14 @@ Deno.serve(async (req: Request) => {
         "x-tenant-id": opCase.tenant_id,
       },
       body: JSON.stringify(adjustmentEvent),
-    });
+    }).catch(async (err) => { await release(); throw err; });
 
     const gatewayData = await gatewayRes.json().catch(() => ({}));
     if (!gatewayRes.ok || !eventWasRecorded(gatewayData)) {
       // The adjustment was not recorded, so the case must stay open: marking it
       // resolved would tell the manager the stock was corrected when it was not.
       console.error("[count-approval-handler] ingestion-gateway rejected adjustment:", gatewayRes.status, gatewayData);
+      await release();
       return new Response(
         JSON.stringify({
           error: "The inventory adjustment could not be recorded; the case is unchanged.",
@@ -188,6 +210,7 @@ Deno.serve(async (req: Request) => {
           updated_at: new Date().toISOString(),
         })
         .eq("id", task_id)
+        .eq("operational_case_id", case_id)
         .eq("tenant_id", scope.tenantId);
     }
 

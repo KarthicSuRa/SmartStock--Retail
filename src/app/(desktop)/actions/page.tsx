@@ -172,7 +172,8 @@ export default function ActionsPage() {
       let q = supabase
         .from('operational_cases')
         .select('id, case_type, severity, status, location_id, material_id, sku, confidence, financial_exposure, detected_at, due_at, assigned_role, assigned_user, recommended_action, updated_at')
-        .in('status', [...OPEN_CASE_STATUSES])
+        // APPROVED: an approval that did not finish; approving again completes it.
+        .in('status', [...OPEN_CASE_STATUSES, 'APPROVED'])
         .order('detected_at', { ascending: false })
         .limit(500);
       if (storeFilter) q = q.eq('location_id', storeFilter);
@@ -240,7 +241,7 @@ export default function ActionsPage() {
           recommendationReason: ra.reason ?? CASE_TYPE_LABEL[c.case_type] ?? humanize(c.case_type),
           assignedTo: assignedToMe ? 'You' : c.assigned_user ? 'Another user' : `Unassigned${c.assigned_role ? ` (${humanize(c.assigned_role)} queue)` : ''}`,
           isAssignedToMe: assignedToMe,
-          needsMyApproval: isManager && c.status === 'AWAITING_APPROVAL',
+          needsMyApproval: isManager && (c.status === 'AWAITING_APPROVAL' || c.status === 'APPROVED'),
           priorityScore: score,
           priorityReasons: reasons,
           lastUpdated: formatAgo(c.updated_at, now),
@@ -485,8 +486,8 @@ export default function ActionsPage() {
   }), [actions, activeFilter]);
 
   const sel = selectedAction;
-  const canAcceptSap = Boolean(sel && isManager && sel.caseType === 'SAP_VARIANCE' && sel.varianceDelta && sel.status !== 'AWAITING_APPROVAL');
-  const canApproveCount = Boolean(sel && isManager && sel.status === 'AWAITING_APPROVAL');
+  const canAcceptSap = Boolean(sel && isManager && sel.caseType === 'SAP_VARIANCE' && sel.varianceDelta && !['AWAITING_APPROVAL', 'APPROVED'].includes(sel.status));
+  const canApproveCount = Boolean(sel && isManager && ['AWAITING_APPROVAL', 'APPROVED'].includes(sel.status));
   const activeStoreName = activeStoreId ? storeNames.get(activeStoreId) ?? activeStoreId : null;
 
   return (
